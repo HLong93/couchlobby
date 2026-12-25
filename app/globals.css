@@ -82,3 +82,4 @@ progress{accent-color:var(--accent);margin:24px auto}
 .sketch{display:block;width:min(100%,400px);margin:12px auto;touch-action:none;background:white;border-radius:12px}.tileSet{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tablePlay{max-width:560px;margin:auto;overflow-wrap:anywhere}.tablePlay button{margin:5px;min-height:44px}.tileSet button{margin:0;min-width:0;padding:6px}.tablePlay button:disabled{background:#dbe5e4;color:#193638}
 .skip-game{left:var(--ss-gutter,5vw);margin-inline-start:16px}
 #main:has(#picker) .ss-section.ss-lines > *{grid-column:feature}
+main > .ss-hero:has(.ss-tool) ~ .ss-section.ss-lines > .ss-container:has(> .ss-head > h2 + .ss-lead){margin-inline:0!important}

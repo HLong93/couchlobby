@@ -10,7 +10,6 @@ export default function MoleRound({n,t,sample=false,onExit}:{n:number,t:UiString
  const [step,next]=useState(0)
  const [shown,show]=useState(false)
  const [votes,setVotes]=useState<number[]>(sample?[3,3,3,0]:[])
- const [exported,setExported]=useState(false)
  const [choice,pick]=useState(-1)
  const [totals,setTotals]=useState(()=>Array(n).fill(0) as number[])
  useEffect(()=>{
@@ -33,15 +32,14 @@ export default function MoleRound({n,t,sample=false,onExit}:{n:number,t:UiString
  }else next(step+1)
  show(false)
  }
- return <div className="round" data-clarity-mask="true" data-shipsite-sample={sample||undefined}>
+ return <div className="round" data-capability="round" data-operation="round" data-state={result?"success":"playing"} data-clarity-mask="true" data-shipsite-sample={sample||undefined}>
  {sample&&<strong>{t.practice}</strong>}
  {result?<div data-state="result" data-tool-output="round">
  <h2>{verdict}</h2><p>{t.was} {label(result.mole)}</p>
- <table><thead><tr><th>{t.votes}</th><th>{t.points}</th></tr></thead><tbody>{scores.map((s,i)=><tr key={i}><td data-tally>{label(i)}: {result.counts[i]} {result.counts[i]===1?t.voteUnit:t.votesUnit}</td><td data-scores>{label(i)}: {s} {s===1?t.pointUnit:t.pointsUnit}</td></tr>)}</tbody></table>
- <button className="quiet" onClick={()=>setExported(!exported)}>{exported?t.closeExport:t.exportResult}</button>
- {exported&&<div data-export>{scores.map((s,i)=><div key={i}>{label(i)}: {s} {s===1?t.pointUnit:t.pointsUnit}</div>)}<a download="CouchLobby.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent(text)}>{t.save}</a></div>}
+ <table data-export><thead><tr><th>{t.votes}</th><th>{t.points}</th></tr></thead><tbody>{scores.map((s,i)=><tr key={i}><td data-tally>{label(i)}: {result.counts[i]} {result.counts[i]===1?t.voteUnit:t.votesUnit}</td><td data-scores>{label(i)}: {s} {s===1?t.pointUnit:t.pointsUnit}</td></tr>)}</tbody></table>
+ <a style={{display:"inline-flex",alignItems:"center"}} className="quiet" download="CouchLobby.txt" href={'data:text/plain;charset=utf-8,'+encodeURIComponent(text)}>{t.exportResult}</a>
  {!sample&&<>
- <PrimaryAction onClick={()=>{setExported(false);setCard(deal(n,words.filter(w=>w!==card.word)));setTotals(scores);next(0);setVotes([]);track('task_start',{operation:'round'})}}>{t.replay}</PrimaryAction></>}
+ <PrimaryAction onClick={()=>{setCard(deal(n,words.filter(w=>w!==card.word)));setTotals(scores);next(0);setVotes([]);track('task_start',{operation:'round'})}}>{t.replay}</PrimaryAction></>}
  </div>:step===n?<><h2>{t.clue}</h2><PrimaryAction onClick={()=>next(n+1)}>{t.vote}</PrimaryAction></>:!shown?<>
  <h2 data-seat>{t.pass} {label(seat)}</h2><progress max={2*n} value={ballot?n+seat:seat}/>
  <PrimaryAction onClick={()=>show(true)}>{ballot?t.readyVote:t.reveal}</PrimaryAction></>:ballot?<>

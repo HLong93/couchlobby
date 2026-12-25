@@ -14,113 +14,113 @@
     {
       "id": "picker",
       "title": "Who’s playing?",
-      "body": "Match your player count, available devices and spare minutes to a game. Already invited? Enter the four-letter room code from your host.",
+      "body": "Count the people ready to take a turn. CouchLobby narrows the games to fit your group and the time you have, then puts one suggestion under the numbered seats.",
       "steps": [
         {
-          "title": "Count the seats",
-          "body": "Include yourself if you want a turn. If two friends are still on the way, pick something for the people already at the table and check again when the others arrive."
+          "title": "Count yourself in",
+          "body": "Enter four if you and three friends are playing. If someone just wants to watch, leave them out so nobody has to take a second secret role."
         },
         {
-          "title": "Choose your setup",
-          "body": "Count only the screens people can use to play. A laptop facing the whole group on a video call is a poor place to read private clues."
+          "title": "Choose the screen setup",
+          "body": "For pass and play, pick one phone and sit where you can hand it around in seat order. If a friend has already opened a room, join with their four-letter code."
         },
         {
-          "title": "Leave time for the reveal",
-          "body": "If dinner arrives in fifteen minutes, look for a ten-minute game. Read the example before you start so you can explain the first turn while everyone settles in."
+          "title": "Set a time budget",
+          "body": "Allow a few extra minutes for a first round. The times are estimates: a close vote can take longer if everyone wants one last chance to defend their clue."
         }
       ]
     },
     {
       "id": "games",
       "title": "What sounds fun tonight?",
-      "body": "Think about what your group enjoyed last time. Did everyone stay for the argument over a suspicious clue, or was it the terrible drawing that made people ask for another round?",
+      "body": "Open the other matching games under the suggestion to change the pick without entering your group size again. Here’s how to choose between them.",
       "items": [
         {
-          "title": "For two rivals",
-          "body": "Try Meta Tic-Tac if you both like planning ahead. Look beyond the square you want right now and consider what your move leaves open for your opponent."
+          "title": "Two rivals",
+          "body": "In Meta Tic-Tac, each little square points to another board. Before taking a corner, check whether you’re sending your opponent straight to a winning move."
         },
         {
-          "title": "For convincing storytellers",
-          "body": "In Bluffopedia, aim for a definition that sounds ordinary enough to believe. A fake word for a kitchen mishap might fool more friends than an elaborate tale about a royal banquet."
+          "title": "A table of detectives",
+          "body": "Try Place Sleuth. Ask what someone would wear at the secret location. A vague answer might come from the hidden player, or from a friend trying not to give the place away."
         },
         {
-          "title": "For a quiet table",
-          "body": "Try drawing games like Quick Sketch. Start a bicycle with two circles and a line between them. See who guesses it before you get to the handlebars."
+          "title": "Quick sketches",
+          "body": "In Quick Sketch, draw the most recognizable part first. Two wheels and a line might be enough for someone to call out “bicycle” before you add the handlebars."
         },
         {
-          "title": "For friends who disagree",
-          "body": "Mind Dial gives you a reason to debate where things belong on a spectrum. On a scale from snack to meal, where would you put a single slice of pizza?"
+          "title": "Quiet teamwork",
+          "body": "Single Clue Co-op rewards the less obvious clue. Matching clues cancel out, so think about what the other players might write before you commit to yours."
         },
         {
-          "title": "For trivia fans",
-          "body": "Pick Flash Buzzer when everyone wants to answer at once. For a different kind of pressure, try Category Sprint and see how many things you can name before time runs out."
+          "title": "A good bluff",
+          "body": "Pick Bluffopedia if your friends like inventing stories. A short, matter-of-fact definition can sound more convincing than one packed with elaborate details."
         },
         {
-          "title": "For teammates",
-          "body": "Single Clue Co-op suits a group that would rather solve something together. Imagine helping a friend guess lighthouse. Would you go with beacon, or take a chance on rocky?"
+          "title": "A race against time",
+          "body": "Five-Sec Dash suits a quick break. Give the person answering room to think and save the debate over whether an answer counts until the clock stops."
         },
         {
-          "title": "For a family gathering",
-          "body": "Act It Deck gets people out of their chairs. Try miming a fight with a stubborn umbrella as a warm-up. Give younger players a chance to guess before the adults jump in."
+          "title": "A split table",
+          "body": "Try Forbidden Words with teams in alternating seats. One side listens for the answer while the other listens for words the speaker must avoid."
         },
         {
-          "title": "For the first arrival",
-          "body": "Daily Five, Daily Groups and Daily Rarity are solo daily puzzles. Try one while the others get ready if you’d rather save the group game for a full table."
+          "title": "While you wait",
+          "body": "Set the player count to one for a solo puzzle. In Daily Groups, try looking for a connection between the words left over before settling on your first group."
         }
       ]
     },
     {
       "id": "example",
-      "title": "One round of Word Mole",
-      "body": "Four friends share a phone. Three know the secret word and one has to blend in without giving away that they missed it.",
+      "title": "Spot the mole in four clues",
+      "body": "In the practice deal, three players see Lighthouse. Seat 4 gets a blank. Everyone has to sound like they know the same word without saying it.",
       "steps": [
         {
-          "title": "Take a private look",
-          "body": "Seats 1, 2 and 3 see umbrella. Seat 4 is the mole. Each player hides their clue before passing the phone to the next person."
+          "title": "Look in private",
+          "body": "Seat 1 reveals the word, hides it and passes the screen to Seat 2. Wait for the next seat number to appear before handing over the phone."
         },
         {
-          "title": "Listen for a bluff",
-          "body": "The clues are rain, handle, folding and boots. Boots fits the weather, but it sounds a little odd next to the other two clues about the object itself."
+          "title": "Listen for the odd clue",
+          "body": "Imagine hearing “beam,” “rocks,” “fog” and “holiday.” The last clue fits a trip to the coast, but does it sound like someone guessing from the first three?"
         },
         {
-          "title": "Check the voting",
-          "body": "The first three players vote for Seat 4. Seat 4 votes for Seat 1. The tally is 3 to 1 against Seat 4, and the reveal confirms the group caught the mole."
+          "title": "Cast the votes",
+          "body": "Have Seats 1, 2 and 3 vote for Seat 4, then have Seat 4 vote for Seat 1. The 3–1 result catches the mole and gives each of the first three seats a point."
         }
       ]
     },
     {
       "id": "limits",
-      "title": "Keeping clues private",
-      "body": "A covered screen prevents accidental peeks, but it can’t tell who is holding the phone. Agree on a seating order and say the next player’s name before handing it over.",
+      "title": "At the end of a round",
+      "body": "In Word Mole the mole has to receive more votes than any other seat to get caught. A tie at the top lets the mole escape with the point.",
       "items": [
         {
-          "title": "Playing apart",
-          "body": "Opening a synchronized room requires a paid [Host plan](/pricing/). Friends join free on their own devices. Keep the invitation in your group chat rather than posting it publicly."
+          "title": "Keep the seats",
+          "body": "Replay a regular round with the same seating order to carry the scores forward. If friends swap chairs, keep track of who had which number."
         },
         {
-          "title": "Sharing a screen",
-          "body": "Stop screen sharing before private turns. On a call, read the public result aloud instead of showing your whole desktop."
+          "title": "Take the scores with you",
+          "body": "Use the score export before leaving the round. The plain text download lists the verdict and totals by seat, without a list of who voted for whom."
         }
       ]
     },
     {
       "id": "again",
-      "title": "Ready for round one?",
-      "body": "Pick a game for the people here now."
+      "title": "Did someone just arrive?",
+      "body": "Finish the vote before adding a player. Then return to the picker and change the headcount to see what fits the new group."
     }
   ],
   "faq": [
     {
-      "question": "Can we write our own clues?",
-      "answer": "You can use custom prompts locally in games that support them. Pick a shared memory everyone knows, like the campsite where the tent blew away, rather than an inside joke that leaves a newcomer out."
+      "question": "Do we need accounts for pass and play?",
+      "answer": "No. Start a local game in the browser and use seat numbers instead of signing everyone in."
     },
     {
-      "question": "What if I lose my connection?",
-      "answer": "Reconnect to your seat while the room is active. If you can’t get back in, [report the problem](/contact/) with the game name and the last turn you saw."
+      "question": "Can I vote for my own seat?",
+      "answer": "No. Word Mole leaves your number off your ballot. Check the handoff screen if the number you wanted to choose is missing."
     },
     {
-      "question": "Can I keep the result?",
-      "answer": "Yes. Export the anonymous result after scoring. If you want to remember who won, keep your own note of the seat assignments separate from the file. See [how game data is handled](/privacy/)."
+      "question": "Why isn’t my favorite game listed?",
+      "answer": "Check the headcount and minutes. For example, Word Mole needs four to eight players and at least eight minutes. With a shorter break, try one of the five-minute games instead."
     }
   ],
   "schema": {

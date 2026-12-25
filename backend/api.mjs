@@ -25,12 +25,12 @@ export async function handleApi(req,env){
  await env.DB.prepare('INSERT INTO shipsite_contact_messages(id,path,payload,created_at) VALUES(?,?,?,?)').bind('msg_'+id,'/contact/',JSON.stringify({email,message}),now).run()
  return reply({ok:true,id:'msg_'+id})
  }
- if(!['page_view','task_start','task_complete','task_error','cta_click','price_view','paywall_shown','download','tool_start','tool_result'].includes(data.name))return reply({error:'invalid_event'},400)
+ if(!['page_view','task_start','task_complete','task_error','cta_click','price_view','paywall_shown','download','export','stylesheet_error','stylesheet_recovered','login_start','tool_start','tool_result'].includes(data.name))return reply({error:'invalid_event'},400)
  const props={}
- for(const key of ['retry','site_version_id','operation','capability','reason','error','product','tier','plan','moment','offer','where','variant','experiment','duration_ms','format']){
+ for(const key of ['probe','retry','site_version_id','operation','capability','reason','error','product','tier','plan','moment','offer','where','variant','experiment','duration_ms','format']){
  const v=data.props?.[key];if(v!=null&&/^[\w.:/-]{1,128}$/.test(String(v)))props[key]=v
  }
- if(req.headers.get('x-shipsite-probe')==='1'||req.headers.has('x-shipsite-qa-visit'))props.probe=1
+ if(data.probe||req.headers.get('x-shipsite-probe')==='1'||req.headers.has('x-shipsite-qa-visit'))props.probe=1
  await env.DB.prepare('INSERT INTO shipsite_events(id,name,path,props,occurred_at,sid) VALUES(?,?,?,?,?,?)').bind('evt_'+id,data.name,/^\/[a-z/-]{0,100}$/.test(data.path)?data.path:'/',JSON.stringify(props),now,'').run()
  return reply({ok:true})
 }
