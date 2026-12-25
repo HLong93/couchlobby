@@ -1,0 +1,6 @@
+import {SiteHeader,SiteFooter} from '../site/SiteChrome'
+import {Section,inline,Faq,Plans} from '../Layout'
+import {ContactForm} from './ContactForm'
+import {uiStringsFor} from '@/lib/ui-strings'
+import c from '@/content/cookies.json'
+export default function CookiesPage(){const t=uiStringsFor('en');return <><SiteHeader path="/cookies/"/><main className="inside" id="main"><Section level={1} title={c.h1} lead={inline(c.heroText)}>{c.sections.map(s=><article key={s.id} id={s.id}><h2>{s.title}</h2><p>{inline(s.body)}</p></article>)}<a href="/">{t.freePlay}</a></Section></main><SiteFooter/></>}

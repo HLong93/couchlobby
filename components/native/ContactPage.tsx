@@ -1,0 +1,6 @@
+import {SiteHeader,SiteFooter} from '../site/SiteChrome'
+import {Section,inline,Faq,Plans} from '../Layout'
+import {ContactForm} from './ContactForm'
+import {uiStringsFor} from '@/lib/ui-strings'
+import c from '@/content/contact.json'
+export default function ContactPage(){const t=uiStringsFor('en');return <><SiteHeader path="/contact/"/><main className="inside" id="main"><Section level={1} title={c.h1} lead={inline(c.heroText)}><div className="split"><ContactForm t={t}/><aside>{c.sections.map(s=><article key={s.id} id={s.id}><h2>{s.title}</h2><p>{inline(s.body)}</p></article>)}</aside></div><a href="/">{t.freePlay}</a></Section></main><SiteFooter/></>}
