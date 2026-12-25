@@ -1,6 +1,7 @@
+import {siteConfig} from "@/lib/site-config"
 import {SiteHeader,SiteFooter} from '../site/SiteChrome'
 import {Section,inline,Faq,Plans} from '../Layout'
 import {ContactForm} from './ContactForm'
 import {uiStringsFor} from '@/lib/ui-strings'
 import c from '@/content/privacy.json'
-export default function PrivacyPage(){const t=uiStringsFor('en');return <><SiteHeader path="/privacy/"/><main className="inside" id="main"><Section level={1} title={c.h1} lead={inline(c.heroText)}><div className="split">{c.sections.map(s=><article key={s.id} id={s.id}><h2>{s.title}</h2><p>{inline(s.body)}</p></article>)}</div><a href="/">{t.freePlay}</a></Section></main><SiteFooter/></>}
+export default function PrivacyPage(){const t=uiStringsFor('en');return <><SiteHeader config={siteConfig} currentPath="/privacy/"/><main className="inside" id="main"><Section level={1} title={c.h1} lead={inline(c.heroText)}><div className="split">{c.sections.map(s=><article key={s.id} id={s.id}><h2>{s.title}</h2><p>{inline(s.body)}</p></article>)}</div><a href="/">{t.freePlay}</a></Section></main><SiteFooter config={siteConfig}/></>}

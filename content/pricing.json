@@ -7,23 +7,7 @@
     {
       "label": "Play for free",
       "href": "/",
-      "primary": false
-    },
-    {
-      "label": "Subscribe monthly",
-      "href": "/pricing/",
-      "primary": true,
-      "action": "checkout",
-      "product": "host",
-      "provider": "paypal"
-    },
-    {
-      "label": "Subscribe yearly",
-      "href": "/pricing/",
-      "primary": false,
-      "action": "checkout",
-      "product": "host-year",
-      "provider": "paypal"
+      "primary": true
     }
   ],
   "sections": [
