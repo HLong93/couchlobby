@@ -1,0 +1,55 @@
+{
+  "title": "Contact CouchLobby Support",
+  "description": "Report a scoring error, ask about a charge or send a privacy request to the owner of CouchLobby.",
+  "h1": "Contact CouchLobby Support",
+  "heroText": "Use this form to write to the site owner. Look for a reply by email after review. There’s no fixed response time.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "details",
+      "title": "What to include",
+      "body": "Leave out passwords, active room codes and payment details.",
+      "items": [
+        {
+          "title": "Game or scoring problem",
+          "body": "Name the game, browser and device. Describe the moves, the result you saw and what you expected. Use seat numbers instead of names."
+        },
+        {
+          "title": "Feature idea",
+          "body": "Tell us what your group tried to do and where you got stuck choosing or playing a [game](/)."
+        },
+        {
+          "title": "Billing or refunds",
+          "body": "Include the payment date, receipt reference and billing period. For eligibility, check the [refund policy](/refunds/)."
+        },
+        {
+          "title": "Privacy or deletion",
+          "body": "Identify the account and the record you want reviewed or removed. The [privacy policy](/privacy/) explains what the site keeps."
+        }
+      ]
+    },
+    {
+      "id": "recovery",
+      "title": "Lost local rounds",
+      "body": "The owner can’t reconstruct an unsaved round from your phone or recover an anonymous score file you deleted."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "CouchLobby",
+        "item": "https://site.example/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Contact",
+        "item": "https://site.example/contact/"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "title": "CouchLobby Refund Request",
+  "description": "What to include in a Host payment inquiry, from the receipt reference to the issue with your room.",
+  "h1": "Request a refund",
+  "heroText": "Send your Host payment details through the [CouchLobby contact form](/contact/) for review. Leave out card numbers and passwords.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "receipt",
+      "title": "Identify the payment",
+      "body": "Copy the order reference, charge date and amount from your receipt. For a possible duplicate, list both transactions so the owner can compare them."
+    },
+    {
+      "id": "issue",
+      "title": "Explain what happened",
+      "body": "If you couldn't open a room, include the approximate time and the error you saw. For questions about future payments, read [refunds and cancellation](/refunds/)."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "CouchLobby",
+        "item": "https://site.example/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Refund request"
+      }
+    ]
+  }
+}

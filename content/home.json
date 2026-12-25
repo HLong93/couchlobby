@@ -1,0 +1,180 @@
+{
+  "title": "Browser Party Games | Free Pass and Play | CouchLobby",
+  "description": "Find browser party games for your group size, devices and time. Play free on one phone or join a friend's room with a four-letter code.",
+  "h1": "Browser Party Games",
+  "heroText": "Play browser party games for free on one phone with pass and play. No download or account needed, even for the person running game night.",
+  "ctas": [
+    {
+      "label": "Find a game",
+      "href": "/#picker",
+      "primary": true
+    }
+  ],
+  "sections": [
+    {
+      "id": "picker",
+      "title": "Who’s playing?",
+      "body": "Match your player count, available devices and spare minutes to a game. Already invited? Enter the four-letter room code from your host.",
+      "steps": [
+        {
+          "title": "Count the seats",
+          "body": "Include yourself if you want a turn. If two friends are still on the way, pick something for the people already at the table and check again when the others arrive."
+        },
+        {
+          "title": "Choose your setup",
+          "body": "Count only the screens people can use to play. A laptop facing the whole group on a video call is a poor place to read private clues."
+        },
+        {
+          "title": "Leave time for the reveal",
+          "body": "If dinner arrives in fifteen minutes, look for a ten-minute game. Read the example before you start so you can explain the first turn while everyone settles in."
+        }
+      ]
+    },
+    {
+      "id": "games",
+      "title": "What sounds fun tonight?",
+      "body": "Think about what your group enjoyed last time. Did everyone stay for the argument over a suspicious clue, or was it the terrible drawing that made people ask for another round?",
+      "items": [
+        {
+          "title": "For two rivals",
+          "body": "Try Meta Tic-Tac if you both like planning ahead. Look beyond the square you want right now and consider what your move leaves open for your opponent."
+        },
+        {
+          "title": "For convincing storytellers",
+          "body": "In Bluffopedia, aim for a definition that sounds ordinary enough to believe. A fake word for a kitchen mishap might fool more friends than an elaborate tale about a royal banquet."
+        },
+        {
+          "title": "For a quiet table",
+          "body": "Try drawing games like Quick Sketch. Start a bicycle with two circles and a line between them. See who guesses it before you get to the handlebars."
+        },
+        {
+          "title": "For friends who disagree",
+          "body": "Mind Dial gives you a reason to debate where things belong on a spectrum. On a scale from snack to meal, where would you put a single slice of pizza?"
+        },
+        {
+          "title": "For trivia fans",
+          "body": "Pick Flash Buzzer when everyone wants to answer at once. For a different kind of pressure, try Category Sprint and see how many things you can name before time runs out."
+        },
+        {
+          "title": "For teammates",
+          "body": "Single Clue Co-op suits a group that would rather solve something together. Imagine helping a friend guess lighthouse. Would you go with beacon, or take a chance on rocky?"
+        },
+        {
+          "title": "For a family gathering",
+          "body": "Act It Deck gets people out of their chairs. Try miming a fight with a stubborn umbrella as a warm-up. Give younger players a chance to guess before the adults jump in."
+        },
+        {
+          "title": "For the first arrival",
+          "body": "Daily Five, Daily Groups and Daily Rarity are solo daily puzzles. Try one while the others get ready if you’d rather save the group game for a full table."
+        }
+      ]
+    },
+    {
+      "id": "example",
+      "title": "One round of Word Mole",
+      "body": "Four friends share a phone. Three know the secret word and one has to blend in without giving away that they missed it.",
+      "steps": [
+        {
+          "title": "Take a private look",
+          "body": "Seats 1, 2 and 3 see umbrella. Seat 4 is the mole. Each player hides their clue before passing the phone to the next person."
+        },
+        {
+          "title": "Listen for a bluff",
+          "body": "The clues are rain, handle, folding and boots. Boots fits the weather, but it sounds a little odd next to the other two clues about the object itself."
+        },
+        {
+          "title": "Check the voting",
+          "body": "The first three players vote for Seat 4. Seat 4 votes for Seat 1. The tally is 3 to 1 against Seat 4, and the reveal confirms the group caught the mole."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Keeping clues private",
+      "body": "A covered screen prevents accidental peeks, but it can’t tell who is holding the phone. Agree on a seating order and say the next player’s name before handing it over.",
+      "items": [
+        {
+          "title": "Playing apart",
+          "body": "Opening a synchronized room requires a paid [Host plan](/pricing/). Friends join free on their own devices. Keep the invitation in your group chat rather than posting it publicly."
+        },
+        {
+          "title": "Sharing a screen",
+          "body": "Stop screen sharing before private turns. On a call, read the public result aloud instead of showing your whole desktop."
+        }
+      ]
+    },
+    {
+      "id": "again",
+      "title": "Ready for round one?",
+      "body": "Pick a game for the people here now."
+    }
+  ],
+  "faq": [
+    {
+      "question": "Can we write our own clues?",
+      "answer": "You can use custom prompts locally in games that support them. Pick a shared memory everyone knows, like the campsite where the tent blew away, rather than an inside joke that leaves a newcomer out."
+    },
+    {
+      "question": "What if I lose my connection?",
+      "answer": "Reconnect to your seat while the room is active. If you can’t get back in, [report the problem](/contact/) with the game name and the last turn you saw."
+    },
+    {
+      "question": "Can I keep the result?",
+      "answer": "Yes. Export the anonymous result after scoring. If you want to remember who won, keep your own note of the seat assignments separate from the file. See [how game data is handled](/privacy/)."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "CouchLobby"
+      },
+      {
+        "@type": "WebSite",
+        "name": "CouchLobby",
+        "url": "https://site.example/"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "CouchLobby",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Web",
+        "offers": {
+          "@type": "Offer",
+          "price": 0,
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can we write our own clues?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "You can use custom prompts locally in games that support them."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What if I lose my connection?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Reconnect to your seat while the room is active."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I keep the result?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Export the anonymous result after scoring."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

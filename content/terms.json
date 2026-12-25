@@ -1,0 +1,41 @@
+{
+  "title": "CouchLobby Terms of Use",
+  "description": "Rules for joining rooms, sharing game content and paying for hosting on CouchLobby.",
+  "h1": "Terms of Use",
+  "heroText": "These terms apply when you play or host on CouchLobby, an independent site run by its owner.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "rooms",
+      "title": "Room invitations",
+      "body": "Join only rooms you're invited to. Don't guess codes, take another player's seat or disrupt play."
+    },
+    {
+      "id": "content",
+      "title": "What you share",
+      "body": "Only submit words and drawings you have permission to share with the group. Keep personal details out of prompts and follow the [privacy policy](/privacy/) when considering what information to provide."
+    },
+    {
+      "id": "billing",
+      "title": "Paid hosting",
+      "body": "When you subscribe, you agree to the billing period and room limits shown in [Host pricing](/pricing/). See [refunds and cancellation](/refunds/) for help changing your subscription."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "CouchLobby",
+        "item": "https://site.example/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Terms"
+      }
+    ]
+  }
+}

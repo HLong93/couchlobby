@@ -1,0 +1,36 @@
+{
+  "title": "CouchLobby Cookies and Browser Storage",
+  "description": "Understand essential browser storage, optional analytics and what clearing site data can change.",
+  "h1": "Cookies and browser storage",
+  "heroText": "Cookies are small pieces of information your browser can keep between visits to CouchLobby.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "essential",
+      "title": "Essential storage",
+      "body": "Essential cookies can keep you signed in. Clearing site data in your browser can end that session, so finish any active round first."
+    },
+    {
+      "id": "choice",
+      "title": "Optional analytics",
+      "body": "Optional analytics stay off until you agree, and you can withdraw consent without losing access to play. See the [privacy policy](/privacy/) for how information is handled."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "CouchLobby",
+        "item": "https://site.example/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Cookies"
+      }
+    ]
+  }
+}

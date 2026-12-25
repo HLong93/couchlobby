@@ -1,0 +1,900 @@
+{
+  "title": "Browser Party Games | CouchLobby",
+  "description": "Pick a game for your group, pass one phone or join a hosted room, and see how the round ends.",
+  "brandName": "CouchLobby",
+  "domain": "couchlobby.shipsite-preview.dev",
+  "language": "en",
+  "locales": [],
+  "routes": [
+  {
+    "path": "/",
+    "contentKey": "home",
+    "title": "Browser Party Games | Free Pass and Play | CouchLobby",
+    "description": "Find browser party games for your group size, devices and time. Play free on one phone or join a friend's room with a four-letter code.",
+    "index": true,
+    "canonical": "/",
+    "navLabel": "Games",
+    "role": "home",
+    "routeArchetype": "home_tool",
+    "indexPolicy": "index",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/",
+    "coverageMode": "direct_screen",
+    "representativeScreenId": null,
+    "designIrHash": "c034a09cd1c7b429f875f4b7dea128ca707fd77e4d6aabb0fde81743b6d8daa4",
+    "requiredStates": [
+      "empty",
+      "selected_or_uploaded",
+      "processing",
+      "success",
+      "validation_error",
+      "runtime_error",
+      "reset"
+    ],
+    "requiredActions": [
+      "select_or_upload",
+      "preview_source",
+      "start_or_confirm_processing",
+      "preview_result",
+      "download",
+      "replace_or_reset"
+    ],
+    "copyContractRef": "copy:29dcc8b2284f439e0297c23c3046fbf24ebf81441c17e1d2c7ae3dfa999677aa",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/pricing/",
+    "contentKey": "pricing",
+    "title": "CouchLobby Host Pricing | Monthly and Yearly Plans",
+    "description": "Compare CouchLobby Host pricing with free local play. See room limits, annual savings and how to cancel.",
+    "index": true,
+    "canonical": "/pricing/",
+    "navLabel": "Pricing",
+    "role": "pricing",
+    "routeArchetype": "pricing",
+    "indexPolicy": "index",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/pricing/",
+    "coverageMode": "direct_screen",
+    "representativeScreenId": null,
+    "designIrHash": "3fb4e0878ea864a8f42f1dacaa8609b7fb430af30e429fa6623165e0f083a507",
+    "requiredStates": [
+      "plans_ready",
+      "checkout_unavailable_or_removed"
+    ],
+    "requiredActions": [
+      "inspect_plan_limits",
+      "select_plan_or_contact"
+    ],
+    "copyContractRef": "copy:1ab21e682d03dfc0b6de6d6f1f21a1584310fe708b26cb92847c911d679ee088",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/contact/",
+    "contentKey": "contact",
+    "title": "Contact CouchLobby Support",
+    "description": "Report a scoring error, ask about a charge or send a privacy request to the owner of CouchLobby.",
+    "index": false,
+    "canonical": "/contact/",
+    "navLabel": "Contact",
+    "role": "contact",
+    "routeArchetype": "article_guide",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/contact/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "2fd6ba2416f6bf16b961227d4183fc40f147d07bd1b5b9dc96f34161b5f72be4",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_context",
+      "follow_contextual_cta"
+    ],
+    "copyContractRef": "copy:e385fd0f5179c5237f10167b5de207965419efdf913f2999877a2db031b0218a",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/privacy/",
+    "contentKey": "privacy",
+    "title": "CouchLobby Privacy Policy",
+    "description": "See what stays on your device, what a shared room sends and how to ask CouchLobby to delete account information.",
+    "index": false,
+    "canonical": "/privacy/",
+    "navLabel": "Privacy",
+    "role": "legal",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/privacy/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "0ab3091a30379e07776b2a95e52942d75395fc8ab63f49ac97746d835140d09f",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:e6c956d0ee4fcf2f12cbaf82a926bdae72c85409af9b6ed4535ca4290b2dec0f",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/terms/",
+    "contentKey": "terms",
+    "title": "CouchLobby Terms of Use",
+    "description": "Rules for joining rooms, sharing game content and paying for hosting on CouchLobby.",
+    "index": false,
+    "canonical": "/terms/",
+    "navLabel": "Terms",
+    "role": "legal",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/terms/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "a39b4e13d46fb5c1fd40b3e143b3ef6f16ca628f60e3a6a1433e72bb18b78273",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:9c67ceeb5926b6430827d7f2882b3dd4ee43b91b9f7eefe7604fa881cfcf79b0",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/refunds/",
+    "contentKey": "refunds",
+    "title": "CouchLobby Refunds and Cancellation",
+    "description": "How to request cancellation of Host renewal or ask for a review of an existing charge.",
+    "index": false,
+    "canonical": "/refunds/",
+    "navLabel": "Refunds",
+    "role": "legal",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/refunds/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "801c52554225fbaf2495ccac96326250c1a1cb88bb4b4e48c4452914a604eefc",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:f33acf6fe336a425121dc1d61c0f69281b278b8af95f51eed0b503cc0226639f",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/cookies/",
+    "contentKey": "cookies",
+    "title": "CouchLobby Cookies and Browser Storage",
+    "description": "Understand essential browser storage, optional analytics and what clearing site data can change.",
+    "index": false,
+    "canonical": "/cookies/",
+    "navLabel": "CouchLobby Cookies and Browser Storage",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/cookies/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "bcd2e9686fda7853544275d122c5e03b1d75ff41f8cf6eedfe8cbbf829159f92",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:cf524dfb0382f1aba676f6e764e1dc5eae46ddbf3d7e1c0277129f81121984a4",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/refund/",
+    "contentKey": "refund",
+    "title": "CouchLobby Refund Request",
+    "description": "What to include in a Host payment inquiry, from the receipt reference to the issue with your room.",
+    "index": false,
+    "canonical": "/refund/",
+    "navLabel": "CouchLobby Refund Request",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/refund/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "f59f2c0c14083b8f308d9e975d693b2fa2d641eed643685e08fd7c276f284dd9",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:93771faf561e868ccc38420453bd66f153d122feb64962a10e1817187b8f424a",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  }
+],
+  "nav": [
+  {
+    "label": "Games",
+    "href": "/"
+  },
+  {
+    "label": "Pricing",
+    "href": "/pricing/"
+  }
+],
+  "navGroups": [],
+  "navMore": [],
+  "design": {
+  "background": "#073e75",
+  "surface": "#10528d",
+  "text": "#f6fbff",
+  "accent": "#ffda58",
+  "font": "system-ui, sans-serif"
+},
+  "visual": {
+  "sectionSequence": [],
+  "density": "comfortable",
+  "motion": "responsive",
+  "motionMotifs": [],
+  "typeScale": 1.32,
+  "headingWeight": 400,
+  "headingCase": "none",
+  "contentMeasure": 80,
+  "maxWidth": 1200,
+  "colors": {
+    "background": "#073e75",
+    "surface": "#10528d",
+    "text": "#f6fbff",
+    "accent": "#ffda58",
+    "secondary": "#062f59",
+    "gradient": {
+      "angle": 195,
+      "from": "#255172",
+      "to": "#516d6c"
+    },
+    "font": "'Nunito Sans', sans-serif",
+    "headingFont": "'Lilita One', sans-serif"
+  },
+  "variantDefaults": {},
+  "aestheticDirection": "",
+  "customDialect": {
+    "space": {
+      "related": 0.9,
+      "group": 1,
+      "section": 1
+    },
+    "textureOpacity": 0
+  },
+  "firstScreenBrief": "",
+  "brandVoice": {
+    "headline": "Who’s holding the only phone?",
+    "lede": "Pick a game for your group and pass the phone for private turns."
+  },
+  "signatureObject": "",
+  "subjectInventory": []
+},
+  "composition": {
+  "root": {
+    "type": "shell",
+    "children": [
+      {
+        "type": "nav"
+      },
+      {
+        "type": "group",
+        "children": [
+          {
+            "type": "hero"
+          },
+          {
+            "type": "tool",
+            "variant": "随人数发牌的首选",
+            "capability": "picker"
+          },
+          {
+            "type": "tool",
+            "variant": "接替首选而非并列",
+            "capability": "round"
+          }
+        ]
+      },
+      {
+        "type": "steps",
+        "source": "picker"
+      },
+      {
+        "type": "cards",
+        "source": "games"
+      },
+      {
+        "type": "row",
+        "children": [
+          {
+            "type": "steps",
+            "source": "example",
+            "span": 8
+          },
+          {
+            "type": "media",
+            "source": "example",
+            "span": 4
+          }
+        ]
+      },
+      {
+        "type": "prose",
+        "source": "limits"
+      },
+      {
+        "type": "faq"
+      },
+      {
+        "type": "actions",
+        "source": "again"
+      },
+      {
+        "type": "footer"
+      }
+    ]
+  }
+},
+  "routeCompositions": {
+  "/pricing/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "cards",
+          "source": "plans"
+        },
+        {
+          "type": "table",
+          "source": "comparison",
+          "mobilePresentation": "cards"
+        },
+        {
+          "type": "faq",
+          "source": "faq"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/contact/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "actions",
+          "variant": "真实联系表单和发送状态"
+        },
+        {
+          "type": "prose",
+          "source": "details"
+        },
+        {
+          "type": "prose",
+          "source": "recovery"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/privacy/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose",
+          "source": "play"
+        },
+        {
+          "type": "prose",
+          "source": "records"
+        },
+        {
+          "type": "prose",
+          "source": "choices"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/terms/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose",
+          "source": "rooms"
+        },
+        {
+          "type": "prose",
+          "source": "content"
+        },
+        {
+          "type": "prose",
+          "source": "billing"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/cookies/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose",
+          "source": "essential"
+        },
+        {
+          "type": "prose",
+          "source": "choice"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/refund/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose",
+          "source": "receipt"
+        },
+        {
+          "type": "prose",
+          "source": "issue"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/refunds/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose",
+          "source": "renewal"
+        },
+        {
+          "type": "prose",
+          "source": "charges"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "group",
+          "children": [
+            {
+              "type": "hero"
+            },
+            {
+              "type": "tool",
+              "variant": "随人数发牌的首选",
+              "capability": "picker"
+            },
+            {
+              "type": "tool",
+              "variant": "接替首选而非并列",
+              "capability": "round"
+            }
+          ]
+        },
+        {
+          "type": "steps",
+          "source": "picker"
+        },
+        {
+          "type": "cards",
+          "source": "games"
+        },
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "steps",
+              "source": "example",
+              "span": 8
+            },
+            {
+              "type": "media",
+              "source": "example",
+              "span": 4
+            }
+          ]
+        },
+        {
+          "type": "prose",
+          "source": "limits"
+        },
+        {
+          "type": "faq"
+        },
+        {
+          "type": "actions",
+          "source": "again"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  }
+},
+  "capabilities": [],
+  "toolSpecs": [
+  {
+    "id": "picker",
+    "title": "Find a game",
+    "jtbd": "Filter the game registry by player count, devices and minutes, show compatible playable games with examples and start a local round or join a hosted room by four-letter code.",
+    "inputs": [
+      {
+        "id": "players",
+        "kind": "number",
+        "label": "Players",
+        "required": true
+      },
+      {
+        "id": "devices",
+        "kind": "select",
+        "label": "Devices",
+        "required": true,
+        "options": [
+          {
+            "value": "one",
+            "label": "One phone"
+          },
+          {
+            "value": "each",
+            "label": "One each"
+          }
+        ]
+      },
+      {
+        "id": "minutes",
+        "kind": "number",
+        "label": "Minutes",
+        "required": true
+      },
+      {
+        "id": "code",
+        "kind": "text",
+        "label": "Room code"
+      }
+    ],
+    "output": {
+      "label": "Your game",
+      "description": "Compatible games, duration, example, first seat or room status"
+    },
+    "acceptance": [
+      {
+        "id": "table",
+        "given": {
+          "players": "4",
+          "devices": "one",
+          "minutes": "10"
+        },
+        "expect": [],
+        "actions": [
+          {
+            "do": "assert-text",
+            "target": "[data-match]",
+            "contains": "Word Mole"
+          },
+          {
+            "do": "click",
+            "target": "@primary"
+          },
+          {
+            "do": "assert-text",
+            "target": "[data-seat]",
+            "contains": "Seat 1"
+          }
+        ]
+      }
+    ],
+    "execution": "client",
+    "privacy": "in-browser",
+    "privacyNote": "本机筛选；主动入房才向 Cloudflare 发送房码。"
+  },
+  {
+    "id": "round",
+    "title": "Play locally",
+    "jtbd": "Run the selected registry game's rules on seat assignments and player actions locally or in a paid synchronized room, reveal only permitted clues, resolve scores and export the anonymous result.",
+    "inputs": [
+      {
+        "id": "seats",
+        "kind": "number",
+        "label": "Seats",
+        "required": true
+      },
+      {
+        "id": "prompt",
+        "kind": "text",
+        "label": "Custom prompt"
+      }
+    ],
+    "output": {
+      "label": "Round result",
+      "description": "Private turn, public tally, winners, anonymous score export"
+    },
+    "acceptance": [
+      {
+        "id": "practice",
+        "given": {
+          "seats": "4"
+        },
+        "expect": [],
+        "actions": [
+          {
+            "do": "click",
+            "target": "Try example"
+          },
+          {
+            "do": "assert-text",
+            "target": "[data-tally]",
+            "contains": "Seat 4: 3 votes"
+          },
+          {
+            "do": "assert-text",
+            "target": "[data-scores]",
+            "contains": "Seat 1: 1 point"
+          },
+          {
+            "do": "click",
+            "target": "Export result"
+          },
+          {
+            "do": "assert-text",
+            "target": "[data-export]",
+            "contains": "Seat 4: 0 points"
+          }
+        ]
+      }
+    ],
+    "execution": "client",
+    "privacy": "in-browser",
+    "privacyNote": "本机秘密仅在内存；同步房由 Cloudflare 处理座位和动作。"
+  }
+],
+  "runtimeRequirements": {"requiresCapability":true,"requiredCapabilityOperations":[],"toolPromises":["Filter the game registry by player count, devices and minutes, show compatible playable games with examples and start a local round or join a hosted room by four-letter code.","Run the selected registry game's rules on seat assignments and player actions locally or in a paid synchronized room, reveal only permitted clues, resolve scores and export the anonymous result."],"requiresAuth":true,"requiresBilling":false},
+  "publicSalesAllowed": false,
+  "freeFirstLaunch": {"reason":"no_domain","deferred":["own_domain","google_sign_in"],"reviewPricing":true},
+  "runtimePrivacy": {"analytics":"aggregate","requiresConsent":false},
+  "demandSelectionHash": "71fd4476a1b5c152c566e3899d02c815ecf9f929cbaa0c76bfe534a8487a327e",
+  "assetPlan": [
+  {
+    "path": "/images/entities/rooms.svg",
+    "subject": "Rooms you can open per month",
+    "purpose": "",
+    "alt": "Rooms you can open per month",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "rooms",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/active.svg",
+    "subject": "Concurrent hosted rooms",
+    "purpose": "",
+    "alt": "Concurrent hosted rooms",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "active",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/time.svg",
+    "subject": "Minutes per room you host",
+    "purpose": "",
+    "alt": "Minutes per room you host",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "time",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/switch.svg",
+    "subject": "Changing games as host",
+    "purpose": "",
+    "alt": "Changing games as host",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "switch",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  }
+],
+  "recipeCss": ":root{--background:#073E75;--surface:#10528D;--surface-alt:#062F59;--text:#F6FBFF;--accent:#FFDA58;--on-accent:#062F59;--line:#98D4FF;--radius:12px}body{background:var(--background);color:var(--text);font-family:'Nunito Sans',sans-serif;line-height:1.55}h1,h2,h3,.ss-primary{font-family:'Lilita One',sans-serif;font-weight:400}.ss-tool{background:var(--surface);border-radius:24px}a{color:inherit;text-underline-offset:.22em}input,select,textarea,.ss-secondary{appearance:none;background:var(--surface-alt);color:var(--text);border:2px solid var(--line);border-radius:var(--radius)}.ss-primary{background:var(--accent);color:var(--on-accent);border-radius:var(--radius)}:is(button,input,select,textarea,a,summary):hover{filter:brightness(.88);outline:2px solid var(--line)}button:active{filter:brightness(.78);transform:translateY(2px)}:focus-visible{outline:3px solid white;outline-offset:4px}:disabled,[aria-disabled=true]{opacity:.6}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}",
+  "qualityContractVersion": "site-factory-v2.1@2.1.0",
+  "runtimeCapabilityTruth": {
+  "executableCapabilityIds": [
+    "picker",
+    "round"
+  ],
+  "authE2E": false,
+  "billingE2E": false,
+  "backendMode": "WORKER_REQUIRED"
+},
+  "fontLinks": ["https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700&display=swap","https://fonts.googleapis.com/css2?family=Lilita+One:wght@400;700&display=swap"],
+  "ogImage": null,
+  "brandLogo": "/brand/logo.svg",
+  "footerGroups": [
+  {
+    "title": "Play",
+    "links": [
+      {
+        "label": "Games",
+        "href": "/"
+      },
+      {
+        "label": "Pricing",
+        "href": "/pricing/"
+      }
+    ]
+  },
+  {
+    "title": "Support",
+    "links": [
+      {
+        "label": "Contact",
+        "href": "/contact/"
+      },
+      {
+        "label": "Refunds",
+        "href": "/refunds/"
+      },
+      {
+        "label": "Refund request",
+        "href": "/refund/"
+      }
+    ]
+  },
+  {
+    "title": "Policies",
+    "links": [
+      {
+        "label": "Privacy",
+        "href": "/privacy/"
+      },
+      {
+        "label": "Cookies",
+        "href": "/cookies/"
+      },
+      {
+        "label": "Terms",
+        "href": "/terms/"
+      }
+    ]
+  }
+],
+  "footerNote": "CouchLobby is an independent site run by its owner."
+}

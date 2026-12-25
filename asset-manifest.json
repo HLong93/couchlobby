@@ -1,0 +1,9 @@
+{
+  "available": [
+    "/images/entities/rooms.svg",
+    "/images/entities/active.svg",
+    "/images/entities/time.svg",
+    "/images/entities/switch.svg"
+  ],
+  "missing": []
+}

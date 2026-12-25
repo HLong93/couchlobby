@@ -1,0 +1,16 @@
+{
+  "name": "CouchLobby",
+  "short_name": "CouchLobby",
+  "description": "Pick a game for your group, pass one phone or join a hosted room, and see how the round ends.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#073e75",
+  "theme_color": "#073e75",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

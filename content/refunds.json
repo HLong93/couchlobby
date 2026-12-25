@@ -1,0 +1,36 @@
+{
+  "title": "CouchLobby Refunds and Cancellation",
+  "description": "How to request cancellation of Host renewal or ask for a review of an existing charge.",
+  "h1": "Refunds and cancellation",
+  "heroText": "Cancellation concerns the next Host payment. A refund concerns money already paid.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "renewal",
+      "title": "Stop a renewal",
+      "body": "Use the [contact form](/contact/) to request cancellation before your next billing date. Include the purchase email and say which [Host billing period](/pricing/) you chose."
+    },
+    {
+      "id": "charges",
+      "title": "Review a payment",
+      "body": "Follow the [refund request steps](/refund/) if you were charged in error or didn't receive paid hosting. If you need both actions, ask for both in the same message."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "CouchLobby",
+        "item": "https://site.example/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Refunds and cancellation"
+      }
+    ]
+  }
+}
