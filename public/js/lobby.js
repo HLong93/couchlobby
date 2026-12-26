@@ -17,7 +17,8 @@
   };
   const VOICE = window.CL_VOICE || null;
   const ART = window.CL_ART || {};
-  const ENGINES = window.CL_ENGINES || {};
+  window.CL_ENGINES = window.CL_ENGINES || {};
+  const ENGINES = window.CL_ENGINES;
 
   const ROOM_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const SLUG_ALIASES = { 'quiz-showdown': 'relay-trivia' };
