@@ -8,472 +8,7 @@
 
   window.CL_ENGINES = window.CL_ENGINES || {};
 
-  // Idempotent Round-5 physical-toy animations & hero sizing
-  (function injectTabletopFx() {
-    if (typeof document === 'undefined' || !document.head || document.getElementById('cl-tabletop-fx')) return;
-    const st = document.createElement('style');
-    st.id = 'cl-tabletop-fx';
-    st.textContent = `
-      @keyframes clTileFlip4 {
-        0% { transform: perspective(520px) rotateX(0deg); }
-        48% { transform: perspective(520px) rotateX(88deg); }
-        100% { transform: perspective(520px) rotateX(0deg); }
-      }
-      @keyframes clShake4 {
-        0%, 100% { transform: translateX(0); }
-        20% { transform: translateX(-8px); }
-        40% { transform: translateX(8px); }
-        60% { transform: translateX(-5px); }
-        80% { transform: translateX(5px); }
-      }
-      @keyframes clCardReveal4 {
-        0% { transform: perspective(560px) rotateY(-82deg) scale(0.95); }
-        65% { transform: perspective(560px) rotateY(10deg) scale(1.02); }
-        100% { transform: perspective(560px) rotateY(0deg) scale(1); }
-      }
-      @keyframes clDropIn4 {
-        0% { transform: translateY(-190%) scale(0.94); }
-        72% { transform: translateY(6%) scale(1.03); }
-        86% { transform: translateY(-4%) scale(0.99); }
-        100% { transform: translateY(0) scale(1); }
-      }
-      @keyframes clDiskFlip4 {
-        0% { transform: scaleX(1); }
-        50% { transform: scaleX(0.08); }
-        100% { transform: scaleX(1); }
-      }
-      @keyframes clStarPop6 {
-        0% { transform: scale(0.32) rotate(-18deg); opacity: 0; }
-        65% { transform: scale(1.12) rotate(4deg); opacity: 1; }
-        100% { transform: scale(1) rotate(0deg); opacity: 1; }
-      }
-      @keyframes clBulbTwinkle6 {
-        0%, 100% { opacity: 0.48; filter: brightness(0.92); }
-        50% { opacity: 1; filter: brightness(1.38) drop-shadow(0 0 4px rgba(253,224,71,.9)); }
-      }
-      @keyframes clPointerDeflect6 {
-        0% { transform: rotate(0deg); }
-        28% { transform: rotate(-19deg); }
-        68% { transform: rotate(6deg); }
-        100% { transform: rotate(0deg); }
-      }
-      #agClueWord::placeholder { color: rgba(247, 240, 228, 0.68); }
-      #agClueWord:focus { outline: 2px solid #FBE4A2; outline-offset: 1px; }
-      .cl-spy-card:focus-visible { outline: 2.5px solid #FBE4A2; outline-offset: 2px; }
-      @keyframes clCupShake7 {
-        0%, 100% { transform: translate(0, 0) rotate(0deg); }
-        15% { transform: translate(-6px, -4px) rotate(-7deg); }
-        30% { transform: translate(6px, -2px) rotate(6deg); }
-        45% { transform: translate(-5px, 2px) rotate(-5deg); }
-        60% { transform: translate(5px, -3px) rotate(5deg); }
-        75% { transform: translate(-3px, 1px) rotate(-2deg); }
-      }
-      @keyframes clDicePulse7 {
-        0%, 100% { box-shadow: 0 0 0 3px #F4C35C, 0 0 14px rgba(244,195,92,.65); transform: scale(1); }
-        50% { box-shadow: 0 0 0 4.5px #FEF08A, 0 0 26px rgba(254,240,138,.95); transform: scale(1.06); }
-      }
-      @keyframes clSonarSweep7 {
-        0% { transform: scale(0.22); opacity: 0.72; }
-        100% { transform: scale(1.12); opacity: 0; }
-      }
-      @keyframes clBotBubble7 {
-        0% { opacity: 0; transform: translateY(6px) scale(0.94); }
-        100% { opacity: 1; transform: translateY(0) scale(1); }
-      }
-      @keyframes clFlashGreen7 {
-        0% { background: #DCFCE7; transform: scale(1.015); }
-        100% { background: #FFFFFF; transform: scale(1); }
-      }
-      @keyframes clFlashAmber7 {
-        0% { background: #FEF3C7; transform: scale(0.985); }
-        100% { background: #FFFFFF; transform: scale(1); }
-      }
-      .cl-tile-flip { animation: clTileFlip4 0.52s ease both; }
-      .cl-shake-anim { animation: clShake4 0.38s ease both; }
-      .cl-card-flip-in { animation: clCardReveal4 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
-      .cl-disc-drop { animation: clDropIn4 0.38s cubic-bezier(0.22, 1.0, 0.36, 1) both; }
-      .cl-disk-flip { animation: clDiskFlip4 0.34s ease both; }
-      .cl-cup-shake { animation: clCupShake7 0.52s ease-in-out both; }
-      .cl-die-match { border-radius: 14px; animation: clDicePulse7 1.15s ease-in-out infinite; }
-      .cl-bot-speech {
-        display: inline-block;
-        padding: 4px 9px;
-        border-radius: 999px;
-        background: #FFFDF7;
-        color: #181123;
-        font-size: 11px;
-        font-weight: 800;
-        border: 1px solid rgba(27,21,37,.16);
-        box-shadow: 0 6px 14px -6px rgba(0,0,0,.45);
-        animation: clBotBubble7 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
-        white-space: nowrap;
-        max-width: 148px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .cl-flash-got { animation: clFlashGreen7 0.45s ease both; }
-      .cl-flash-pass { animation: clFlashAmber7 0.45s ease both; }
-      .cl-radar-frame { position: relative; overflow: hidden; }
-      .cl-radar-sweep-ring {
-        position: absolute;
-        inset: 14%;
-        border-radius: 50%;
-        border: 2px solid rgba(94, 234, 212, 0.55);
-        pointer-events: none;
-        animation: clSonarSweep7 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-      }
-      .cl-wgrid-wrap {
-        position: relative;
-        width: fit-content;
-        margin: 0 auto 14px;
-        padding: 16px;
-        border-radius: 22px;
-        background: linear-gradient(155deg, #6E4928 0%, #4A2F19 60%, #311D0E 100%);
-        border: 2.5px solid #B78A4A;
-        box-shadow: 0 24px 48px -16px rgba(27, 16, 8, 0.55), inset 0 2px 0 rgba(255, 235, 195, 0.26);
-        user-select: none;
-        touch-action: none;
-      }
-      .cl-wgrid-grid {
-        position: relative;
-        z-index: 2;
-        display: grid;
-        gap: 9px;
-      }
-      .cl-wgrid-cube {
-        position: relative;
-        width: 62px;
-        height: 62px;
-        border-radius: 14px;
-        border: 1.5px solid #B8A58A;
-        background: linear-gradient(170deg, #FFFDF7 0%, #F1E8D6 100%);
-        color: #1B1525;
-        font-family: var(--font-display, Georgia, serif);
-        font-size: 27px;
-        font-weight: 800;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        box-shadow: 0 5px 0 #8F7C63, 0 9px 16px -6px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-        transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
-        padding: 0;
-      }
-      .cl-wgrid-cube:hover { transform: translateY(-2px); }
-      .cl-wgrid-cube.is-selected {
-        background: linear-gradient(160deg, rgba(253, 230, 138, 0.92) 0%, rgba(244, 195, 92, 0.88) 100%);
-        border-color: #92400E;
-        color: #181123;
-        transform: translateY(2px) scale(1.04);
-        box-shadow: 0 2px 0 #92400E, 0 0 0 3px rgba(253, 224, 71, 0.62);
-      }
-      .cl-wgrid-cube.is-flash {
-        background: linear-gradient(160deg, #BBF7D0 0%, #4ADE80 100%);
-        border-color: #166534;
-        color: #14532D;
-        box-shadow: 0 2px 0 #166534, 0 0 0 3px rgba(74, 222, 128, 0.55);
-      }
-      @media (max-width: 640px) {
-        .cl-wgrid-cube { width: 52px; height: 52px; font-size: 22px; }
-        .cl-wgrid-grid { gap: 7px; }
-      }
-      .cl-playing-card.is-playable:hover:not(:disabled) {
-        transform: translateY(-10px) scale(1.04);
-        box-shadow: 0 18px 30px -6px rgba(0,0,0,0.65), 0 0 0 2px #F8D67D, 0 0 20px rgba(244,195,92,0.55) !important;
-        z-index: 4;
-      }
-      .cl-playing-card.is-unplayable {
-        opacity: 0.52;
-        filter: saturate(0.55) brightness(0.84);
-        cursor: not-allowed !important;
-        transform: none !important;
-      }
-      .cl-mini-cell-input.is-active-word { background: #FEF9C3 !important; }
-      .cl-mini-cell-input.is-active-cell { background: #FDE68A !important; outline: 2.5px solid #B45309; outline-offset: -2.5px; }
-      .cl-star-pop {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 72%;
-        height: 72%;
-        animation: clStarPop6 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-        filter: drop-shadow(0 2px 3px rgba(27,21,37,.28));
-      }
-      .cl-star-pop svg { width: 100%; height: 100%; display: block; }
-      .cl-wheel-stage.is-spinning .cl-bulb-even { animation: clBulbTwinkle6 0.28s ease-in-out infinite; }
-      .cl-wheel-stage.is-spinning .cl-bulb-odd { animation: clBulbTwinkle6 0.28s ease-in-out 0.14s infinite; }
-      .cl-wheel-pointer.is-ticking { animation: clPointerDeflect6 0.14s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: 50% 10%; }
-      .cl-star-cell-hero {
-        width: 68px;
-        height: 68px;
-        font-size: 27px;
-        box-shadow: inset 0 2px 0 rgba(255,255,255,0.68), inset 0 -3px 0 rgba(27,21,37,0.14);
-        transition: filter 0.16s ease, box-shadow 0.16s ease;
-      }
-      .cl-star-cell-hero:hover:not(:disabled) {
-        filter: brightness(1.04);
-      }
-      .cl-star-cell-hero.is-conflict {
-        box-shadow: inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -3px 0 rgba(185,28,28,0.25);
-      }
-      @media (max-width: 640px) {
-        .cl-star-cell-hero { width: 48px; height: 48px; font-size: 21px; }
-      }
-      /* CouchLobby 6.0 Unified Hairline Single-Rail Arena & Luxury Stage Primitives */
-      .cl-arena-layout {
-        max-width: 1380px;
-        width: 100%;
-        min-height: calc(100vh - 130px);
-        margin: 0 auto;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 316px;
-        gap: 24px;
-        align-items: start;
-      }
-      #stageView.is-focus-mode .cl-arena-layout {
-        grid-template-columns: minmax(0, 1fr);
-        max-width: 980px;
-      }
-      #stageView.is-focus-mode .cl-arena-rail {
-        display: none;
-      }
-      .cl-arena-main {
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-      }
-      .cl-arena-rail {
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0;
-        background: var(--cl-card, rgba(24,17,35,.88));
-        color: var(--cl-ink, #F7F0E4);
-        border: 1px solid var(--cl-border, rgba(247,240,228,.12));
-        border-radius: 22px;
-        padding: 4px 20px 10px;
-        box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.42);
-      }
-      #stageView[data-stage-theme="paper"] .cl-arena-rail {
-        background: #FFFFFF;
-        color: #1B1525;
-        border: 1px solid rgba(27, 21, 37, 0.14);
-        box-shadow: 0 14px 34px -18px rgba(27, 21, 37, 0.18);
-      }
-      .cl-rail-block,
-      .cl-rail-card {
-        background: transparent;
-        color: inherit;
-        border: none;
-        border-radius: 0;
-        padding: 16px 0;
-        box-shadow: none;
-      }
-      .cl-arena-rail > .cl-rail-block + .cl-rail-block,
-      .cl-arena-rail > .cl-rail-card + .cl-rail-card,
-      .cl-arena-rail > .cl-rail-block + *,
-      .cl-arena-rail > * + .cl-rail-block {
-        border-top: 1px solid var(--cl-border, rgba(247,240,228,.12));
-      }
-      #stageView[data-stage-theme="paper"] .cl-arena-rail > .cl-rail-block + .cl-rail-block,
-      #stageView[data-stage-theme="paper"] .cl-arena-rail > .cl-rail-card + .cl-rail-card,
-      #stageView[data-stage-theme="paper"] .cl-arena-rail > .cl-rail-block + *,
-      #stageView[data-stage-theme="paper"] .cl-arena-rail > * + .cl-rail-block {
-        border-top: 1px solid rgba(27, 21, 37, 0.12);
-      }
-      .cl-ld-cups-mobile { display: none; }
-      .cl-ld-cups-desktop { display: flex; }
-      .cl-agent-card {
-        min-height: 82px;
-        font-size: clamp(10px, 2.7vw, 14px);
-        word-break: normal;
-        overflow-wrap: normal;
-        hyphens: none;
-        padding: 8px 4px;
-      }
-      @media (max-width: 640px) {
-        .cl-agent-card { min-height: 60px; font-size: clamp(9.5px, 2.65vw, 12px); letter-spacing: 0.01em !important; }
-        .cl-ld-cups-desktop { display: none !important; }
-        .cl-ld-cups-mobile { display: inline-flex !important; }
-      }
-      .cl-stopwatch-big {
-        font-family: "Fraunces", "Iowan Old Style", "Georgia", "Palatino Linotype", ui-serif, serif;
-        font-variation-settings: "SOFT" 100, "WONK" 1;
-        font-size: 52px;
-        font-weight: 700;
-        line-height: 0.98;
-        font-variant-numeric: tabular-nums;
-        letter-spacing: -0.025em;
-      }
-      .cl-day-cal {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 7px;
-      }
-      .cl-day-cal .cl-chip {
-        width: 100%;
-        min-width: 0;
-        min-height: 38px;
-        justify-content: center;
-        padding: 0;
-      }
-      .cl-mobile-day-strip { display: none; }
-      .cl-desktop-cal-card { display: block; }
-      @media (max-width: 1023px) {
-        .cl-arena-layout {
-          grid-template-columns: minmax(0, 1fr);
-          min-height: auto;
-          gap: 16px;
-        }
-      }
-      @media (max-width: 640px) {
-        .cl-mobile-day-strip { display: flex; padding-right: 20px; -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 84%, transparent 100%); mask-image: linear-gradient(90deg, #000 0%, #000 84%, transparent 100%); }
-        .cl-desktop-cal-card { display: none; }
-      }
-      .cl-mini-layout { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; max-width: 860px; margin: 0 auto; }
-      @media (max-width: 720px) {
-        .cl-mini-layout { grid-template-columns: 1fr; justify-items: center; }
-        .cl-mini-layout > .cl-panel { width: 100%; }
-      }
-      .cl-check-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 7px 10px;
-        border-radius: 10px;
-        background: rgba(27, 21, 37, 0.04);
-        font-size: 13px;
-        font-weight: 700;
-      }
-      .cl-check-row.is-ok {
-        background: #DCFCE7;
-        color: #14532D;
-      }
-      .cl-check-row.is-bad {
-        background: #FEE2E2;
-        color: #7F1D1D;
-      }
-      .cl-pedestal {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 12px;
-        border-radius: 14px;
-        border: 1.5px solid var(--cl-border, rgba(247,240,228,.12));
-        background: var(--cl-card-alt, rgba(255,255,255,.04));
-        transition: border-color 0.2s, box-shadow 0.2s;
-      }
-      .cl-pedestal.is-active {
-        border-color: #F59E0B;
-        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
-      }
-      .cl-feed-list {
-        display: grid;
-        gap: 6px;
-        max-height: 176px;
-        overflow-y: auto;
-        font-size: 12px;
-      }
-      .cl-feed-item {
-        padding: 6px 10px;
-        border-radius: 9px;
-        background: rgba(148, 163, 184, 0.12);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      #stageView[data-stage-theme="paper"] .cl-feed-item {
-        background: #F4EFE6;
-        color: #1B1525;
-      }
-      .cl-victory-ticket, .cl-victory-card {
-        padding: 20px 18px;
-        border-radius: 18px;
-        background: linear-gradient(165deg, #FFFDF7 0%, #FBF3E0 55%, #F4E6C5 100%);
-        color: #1B1525;
-        border: 2px solid #9A6B26;
-        box-shadow: inset 0 0 0 3px #FFFDF7, inset 0 0 0 4.5px rgba(180,130,52,.55), 0 14px 30px -10px rgba(27,21,37,.28);
-        text-align: center;
-      }
-      .cl-tower-score {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-      }
-      .cl-tower-box {
-        border-radius: 14px;
-        padding: 12px 10px;
-        text-align: center;
-        border: 2px solid transparent;
-      }
-      .cl-tower-box.is-turn {
-        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45);
-      }
-      .cl-tower-num {
-        font-family: "Iowan Old Style", "Georgia", ui-serif, serif;
-        font-size: 38px;
-        font-weight: 700;
-        line-height: 1;
-        font-variant-numeric: tabular-nums;
-      }
-      .cl-opt-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        background: var(--cl-card-alt, rgba(255,255,255,.08));
-        border: 1px solid var(--cl-border, rgba(255,255,255,.14));
-      }
-      .cl-opt-chip button {
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font-weight: 900;
-        cursor: pointer;
-        padding: 0;
-        opacity: 0.72;
-      }
-      .cl-active-clue-plaque {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        padding: 8px 16px;
-        border-radius: 14px;
-        margin: 0 auto 10px;
-        max-width: 440px;
-        font-weight: 900;
-        letter-spacing: 0.06em;
-        box-shadow: 0 6px 16px -6px rgba(27, 21, 37, 0.24);
-      }
-      .cl-day-chip-solved {
-        position: relative;
-      }
-      .cl-day-chip-solved::after {
-        content: "✓";
-        position: absolute;
-        top: -4px;
-        right: -4px;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: #15803D;
-        color: #FFFFFF;
-        font-size: 9px;
-        font-weight: 900;
-        line-height: 14px;
-        text-align: center;
-        border: 1.5px solid #FAF6F0;
-      }
-    `;
-    document.head.appendChild(st);
-  })();
+  // Tabletop keyframe/arena styles live in design-system.css (V12 byte-budget migration).
 
   // =========================================================================
   // SHARED UTILITIES & CLEANUP
@@ -482,7 +17,9 @@
   function createCleanup() {
     const intervals = new Set();
     const timeouts = new Set();
+    const rafs = new Set();
     const listeners = [];
+    const unsubs = [];
     return {
       setInterval(fn, ms) {
         const id = window.setInterval(fn, ms);
@@ -509,15 +46,39 @@
           timeouts.delete(id);
         }
       },
+      raf(fn) {
+        if (typeof requestAnimationFrame !== 'function') return null;
+        const id = requestAnimationFrame((ts) => { rafs.delete(id); fn(ts); });
+        rafs.add(id);
+        return id;
+      },
+      cancelRaf(id) {
+        if (id != null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(id);
+          rafs.delete(id);
+        }
+      },
       on(target, ev, fn, opts) {
         target.addEventListener(ev, fn, opts);
         listeners.push([target, ev, fn, opts]);
+      },
+      onLive(evt, fn) {
+        try {
+          const live = typeof window !== 'undefined' && window.CL_LIVE;
+          if (live && typeof live.on === 'function') {
+            const off = live.on(evt, fn);
+            if (typeof off === 'function') unsubs.push(off);
+          }
+        } catch (_) {}
       },
       dispose() {
         intervals.forEach((id) => window.clearInterval(id));
         intervals.clear();
         timeouts.forEach((id) => window.clearTimeout(id));
         timeouts.clear();
+        if (typeof cancelAnimationFrame === 'function') rafs.forEach((id) => cancelAnimationFrame(id));
+        rafs.clear();
+        while (unsubs.length) { try { unsubs.pop()(); } catch (_) {} }
         while (listeners.length) {
           const [t, ev, fn, opts] = listeners.pop();
           try { t.removeEventListener(ev, fn, opts); } catch (_) {}
@@ -526,12 +87,57 @@
     };
   }
 
-  function sfx(ctx, name, fallbackName) {
+  function sfx(ctx, name, fallbackName, arg) {
     try {
       const rack = (ctx && ctx.SFX) || (typeof window !== 'undefined' && window.CL_ART && window.CL_ART.SFX);
-      if (rack && typeof rack[name] === 'function') { rack[name](); return; }
-      if (rack && fallbackName && typeof rack[fallbackName] === 'function') { rack[fallbackName](); }
+      if (rack && typeof rack[name] === 'function') { rack[name](arg); return; }
+      if (rack && fallbackName && typeof rack[fallbackName] === 'function') { rack[fallbackName](arg); }
     } catch (_) {}
+  }
+
+  function hostQuip(ctx, mood, en, zh, opts) {
+    try {
+      if (ctx && typeof ctx.hostQuip === 'function') { ctx.hostQuip(mood, en, zh, opts); return; }
+      const h = typeof window !== 'undefined' && window.CL_HOST;
+      if (h && typeof h.say === 'function') h.say(mood, en, zh, opts);
+    } catch (_) {}
+  }
+
+  function liveOf(ctx) {
+    try {
+      const l = typeof window !== 'undefined' && window.CL_LIVE;
+      if (!l || !ctx || !ctx.liveMode || ctx.liveMode === 'local') return null;
+      return l;
+    } catch (_) { return null; }
+  }
+
+  function liveShell(live, opts) {
+    try {
+      if (live && typeof live.renderControllerShell === 'function') return live.renderControllerShell(opts);
+    } catch (_) {}
+    return '';
+  }
+
+  function liveRole(ctx) {
+    return (ctx && ctx.liveMode) || 'local';
+  }
+
+  function liveMyId(ctx) {
+    try {
+      if (ctx && ctx.myId) return ctx.myId;
+      const l = typeof window !== 'undefined' && window.CL_LIVE;
+      if (l && typeof l.getMyId === 'function') return l.getMyId();
+    } catch (_) {}
+    return null;
+  }
+
+  function livePlayersList(ctx) {
+    try {
+      if (ctx && Array.isArray(ctx.livePlayers) && ctx.livePlayers.length) return ctx.livePlayers;
+      const l = typeof window !== 'undefined' && window.CL_LIVE;
+      if (l && typeof l.getPlayers === 'function') return l.getPlayers() || [];
+    } catch (_) {}
+    return [];
   }
 
   function atmoOf(ctx) {
@@ -1134,9 +740,50 @@
           }
         }, 1000);
       }
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      const myId = liveMyId(ctx);
+      let spyArmed = false;
+      let agTeamStreak = 0;
+      let agSeq = 0;
+      let remotePub = null;
+      let remotePriv = null;
       let state;
+
+      function publicSnapshot() {
+        const revealedRoles = state.roles.map((r, i) => (state.revealed[i] || state.winner) ? r : null);
+        return {
+          phase: state.winner ? 'over' : 'play',
+          words: state.words,
+          revealed: state.revealed,
+          revealedRoles,
+          turn: state.turn,
+          winner: state.winner,
+          lostTrap: state.lostTrap,
+          activeClue: state.activeClue,
+          guessesLeft: state.guessesLeft,
+          clueHistory: state.clueHistory.slice(0, 8),
+          lastFlippedIdx: state.lastFlippedIdx,
+          blueLeft: counts().blue,
+          redLeft: counts().red,
+          blueSpyId: state.blueSpyId || null,
+          redSpyId: state.redSpyId || null,
+        };
+      }
+      function pushLiveSync() {
+        if (!isLiveHost || !state) return;
+        const priv = {};
+        if (state.blueSpyId) priv[state.blueSpyId] = { isSpymaster: true, team: 'blue', keycard: state.roles };
+        if (state.redSpyId) priv[state.redSpyId] = { isSpymaster: true, team: 'red', keycard: state.roles };
+        try { live.broadcastStage(game.slug || 'agent-grid', publicSnapshot(), priv); } catch (_) {}
+      }
+
       function newBoard() {
         agClockLeft = turnClockMax;
+        spyArmed = false;
+        agTeamStreak = 0;
         if (!asyncUsed && incomingAsync) {
           asyncUsed = true;
           const bs = incomingAsync.boardState;
@@ -1155,11 +802,15 @@
             clueWord: '',
             clueCount: 1,
             activeClue,
+            guessesLeft: activeClue ? activeClue.count + 1 : 0,
             clueHistory: activeClue ? [activeClue] : [],
             lastFlippedIdx: -1,
             fromAsync: incomingAsync,
+            blueSpyId: null,
+            redSpyId: null,
           };
           render();
+          pushLiveSync();
           return;
         }
         const blueStarts = Math.random() < 0.5;
@@ -1183,10 +834,14 @@
           clueWord: '',
           clueCount: 1,
           activeClue: null,
+          guessesLeft: 0,
           clueHistory: [],
           lastFlippedIdx: -1,
+          blueSpyId: null,
+          redSpyId: null,
         };
         render();
+        pushLiveSync();
       }
       function counts() {
         let blue = 0, red = 0;
@@ -1198,6 +853,236 @@
         });
         return { blue, red };
       }
+
+      function applyClueWord(rawWord, countNum, teamOverride) {
+        const w = String(rawWord || '').trim().toUpperCase().slice(0, 18);
+        if (!w || !state || state.winner) return false;
+        const clash = state.words.some((bw, i) => !state.revealed[i] && bw.toUpperCase() === w);
+        if (clash) {
+          state.clueWarn = t(`"${w}" is on the board — pick a different clue word!`, `「${w}」就在棋盘未翻开的词里，请换一个线索词！`);
+          sfx(ctx, 'error');
+          render();
+          return false;
+        }
+        const cnt = Math.max(1, Math.min(5, Number(countNum) || 1));
+        state.clueWarn = '';
+        state.activeClue = { word: w, count: cnt, team: teamOverride || state.turn };
+        state.guessesLeft = cnt + 1;
+        state.clueHistory.unshift(state.activeClue);
+        state.clueWord = '';
+        state.lastFlippedIdx = -1;
+        sfx(ctx, 'tap');
+        render();
+        pushLiveSync();
+        return true;
+      }
+
+      function flipCardAt(idx, sourceEl) {
+        if (!state || state.revealed[idx] || state.winner) return;
+        state.revealed[idx] = true;
+        state.lastFlippedIdx = idx;
+        const role = state.roles[idx];
+        const hadClue = !!state.activeClue && state.guessesLeft > 0;
+        if (hadClue) state.guessesLeft = Math.max(0, state.guessesLeft - 1);
+        sfx(ctx, 'cardSnap', 'flip');
+        haptic(ctx, 14);
+        if (role === 'trap') {
+          state.winner = state.turn === 'blue' ? 'red' : 'blue';
+          state.lostTrap = true;
+          agTeamStreak = 0;
+          atmoShake(ctx, 12, 420);
+          atmoBurst(ctx, sourceEl || areaEl, 'crimson');
+          const a = atmoOf(ctx);
+          if (a && typeof a.flash === 'function') a.flash('185,28,28', 0.34, 460);
+          hostQuip(ctx, 'shock', 'BLACK TRAP! Everybody freeze.', '踩中黑色陷阱！全场屏息！', { force: true });
+          sfx(ctx, 'buzzer', 'error');
+          finishRound(ctx, { winner: state.winner, trap: true });
+          recMatch(ctx, game, { won: false, score: 0 });
+          pushLiveSync();
+          clean.setTimeout(() => victory(ctx, {
+            gameName: game.name,
+            headline: state.winner === 'blue' ? t('Blue Team Wins on a Trap!', '蓝队险胜！') : t('Red Team Wins on a Trap!', '红队险胜！'),
+            statLabel: t('Agents Left', '剩余特工'),
+            statValue: `${counts().blue} vs ${counts().red}`,
+            awardTitle: t('Shadow Sweeper', '暗影避险官'),
+          }), 1600);
+        } else {
+          const c = counts();
+          if (c.blue === 0) {
+            state.winner = 'blue';
+            atmoBurst(ctx, sourceEl || areaEl, 'gold');
+            atmoBurst(ctx, null, 'gold');
+            sfx(ctx, 'crowdCheer', 'win');
+            hostQuip(ctx, 'celebrate', 'Blue Team cleared the board cleanly!', '蓝队干净利落清空棋盘！', { force: true });
+            award(ctx, 0, 5);
+            burst(ctx, areaEl);
+            finishRound(ctx, { winner: 'blue' });
+            recMatch(ctx, game, { won: true, score: 5 });
+            pushLiveSync();
+            clean.setTimeout(() => victory(ctx, {
+              gameName: game.name,
+              headline: t('Blue Team Cleared the Grid!', '蓝队清空全部特工！'),
+              statLabel: t('Blue / Red Left', '蓝/红剩余'),
+              statValue: `0 / ${c.red}`,
+              awardTitle: t('Master Spymaster', '王牌情报官'),
+            }), 900);
+          } else if (c.red === 0) {
+            state.winner = 'red';
+            atmoBurst(ctx, sourceEl || areaEl, 'gold');
+            atmoBurst(ctx, null, 'gold');
+            sfx(ctx, 'crowdCheer', 'win');
+            hostQuip(ctx, 'celebrate', 'Red Team swept every operative!', '红队横扫全场特工！', { force: true });
+            award(ctx, Math.min(1, playersOf(ctx).length - 1), 5);
+            burst(ctx, areaEl);
+            finishRound(ctx, { winner: 'red' });
+            recMatch(ctx, game, { won: false, score: 0 });
+            pushLiveSync();
+            clean.setTimeout(() => victory(ctx, {
+              gameName: game.name,
+              headline: t('Red Team Cleared the Grid!', '红队清空全部特工！'),
+              statLabel: t('Red / Blue Left', '红/蓝剩余'),
+              statValue: `0 / ${c.blue}`,
+              awardTitle: t('Master Spymaster', '王牌情报官'),
+            }), 900);
+          } else if (role !== state.turn) {
+            agTeamStreak = 0;
+            const enemyHit = role === 'blue' || role === 'red';
+            state.turn = state.turn === 'blue' ? 'red' : 'blue';
+            state.activeClue = null;
+            state.guessesLeft = 0;
+            atmoBurst(ctx, sourceEl || areaEl, role === 'neutral' ? 'emerald' : 'spark');
+            sfx(ctx, 'wrong', 'buzz');
+            if (enemyHit) hostQuip(ctx, 'roast', 'Special delivery for the other team!', '给对面送了一份大礼！');
+            else hostQuip(ctx, 'idle', 'Bystander! Turn passes.', '翻到路人，换队行动。');
+          } else {
+            agTeamStreak++;
+            atmoBurst(ctx, sourceEl || areaEl, 'gold');
+            sfx(ctx, 'correct', 'tap');
+            if (agTeamStreak >= 2) hostQuip(ctx, 'hype', `${agTeamStreak} in a row — agents on fire!`, `连中 ${agTeamStreak} 张，情报大爆发！`);
+            if (hadClue && state.guessesLeft === 0) {
+              state.turn = state.turn === 'blue' ? 'red' : 'blue';
+              state.activeClue = null;
+              state.clueWarn = t('Out of guesses — turn passed automatically.', '猜测次数用尽，已自动换队。');
+            }
+          }
+          pushLiveSync();
+        }
+        render();
+      }
+
+      // Remote phone controller / audience / TV renderer
+      function renderRemoteView() {
+        const pub = remotePub;
+        if (!pub) {
+          areaEl.innerHTML = `<div class="cl-phone-ctrl">${liveShell(live, { title: game.name, role: roleMode, t })}<div class="cl-panel" style="text-align:center;padding:32px 20px;">${t('Waiting for the Host to deal the 25-card grid…', '等待房主派发 25 张特工词卡…')}</div></div>`;
+          return;
+        }
+        const isSpy = !!(remotePriv && remotePriv.isSpymaster && Array.isArray(remotePriv.keycard));
+        const spyTeam = isSpy ? remotePriv.team : null;
+        const canSend = roleMode === 'controller';
+        const roleBg = {
+          blue: 'background:#1E4D7B;border-color:#60A5FA;color:#F8FAFC;',
+          red: 'background:#8A2424;border-color:#F87171;color:#FEF2F2;',
+          neutral: 'background:#DDD2BE;border-color:#A8987F;color:#241E18;',
+          trap: 'background:#09070E;border-color:#F59E0B;color:#FDE68A;',
+        };
+        const spyDot = { blue: '#3B82F6', red: '#EF4444', neutral: '#9A8B76', trap: '#F59E0B' };
+        const gridHtml = `<div class="cl-agent-board" style="gap:7px;">
+          ${(pub.words || []).map((w, i) => {
+            const rev = pub.revealed && pub.revealed[i];
+            const pubRole = pub.revealedRoles ? pub.revealedRoles[i] : null;
+            const privRole = isSpy ? remotePriv.keycard[i] : null;
+            const showRole = rev ? pubRole : (isSpy ? privRole : null);
+            const inline = rev && pubRole
+              ? roleBg[pubRole]
+              : (isSpy && privRole
+                ? `background:#F6EDD8;color:#1A1410;border:1.5px solid rgba(184,138,56,.46);border-top:5px solid ${spyDot[privRole]};`
+                : 'background:#F6EDD8;color:#1A1410;border:1.5px solid rgba(184,138,56,.44);');
+            return `<button type="button" class="cl-agent-card cl-spy-card${rev ? ' is-revealed' : ''}" data-ri="${i}" style="font-weight:800;border-radius:11px;min-height:52px;${inline}"${rev || pub.winner || !canSend || isSpy ? ' disabled' : ''}><span>${esc(w)}</span>${showRole && !rev && isSpy ? `<span style="position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:${spyDot[showRole]};"></span>` : ''}</button>`;
+          }).join('')}
+        </div>`;
+        if (roleMode === 'tv') {
+          const tvStatus = pub.winner
+            ? t(`${pub.winner === 'blue' ? 'Blue' : 'Red'} Team wins!`, `${pub.winner === 'blue' ? '蓝队' : '红队'}获胜！`)
+            : t(`${pub.turn === 'blue' ? 'Blue' : 'Red'} Team's turn`, `轮到${pub.turn === 'blue' ? '蓝队' : '红队'}`);
+          areaEl.innerHTML = `<div style="max-width:1180px;margin:0 auto;width:100%;">
+            <div class="cl-status-banner" style="margin-bottom:10px;background:rgba(9,24,19,0.78);color:#F7F0E4;border:1px solid rgba(212,168,83,0.42);font-size:18px;font-weight:800;">${esc(tvStatus)} · ${t('Blue', '蓝')} ${pub.blueLeft} | ${t('Red', '红')} ${pub.redLeft}${pub.activeClue ? ` · ✦ ${esc(pub.activeClue.word)} · ${pub.activeClue.count}` : ''}</div>
+            ${gridHtml}
+          </div>`;
+          return;
+        }
+        const clueBar = isSpy && canSend && !pub.winner
+          ? `<div class="cl-panel" style="margin-top:10px;padding:12px;background:rgba(9,24,19,0.82);border:1px solid rgba(212,168,83,0.42);color:#F7F0E4;">
+              <div style="font-size:11px;font-weight:900;letter-spacing:.12em;color:#FBE4A2;margin-bottom:6px;">${t(`SPYMASTER (${(spyTeam || '').toUpperCase()})`, `队长视角（${spyTeam === 'blue' ? '蓝队' : '红队'}）`)}</div>
+              <div style="display:flex;gap:6px;">
+                <input class="cl-input" id="agRemClue" placeholder="${t('Clue word…', '输入线索…')}" style="flex:1;min-width:0;background:rgba(9,24,19,.9);color:#F7F0E4;border:1px solid rgba(212,168,83,.45);">
+                <select id="agRemCnt" class="cl-input" style="width:60px;background:rgba(9,24,19,.9);color:#F7F0E4;">${[1,2,3,4,5].map((n) => `<option value="${n}">${n}</option>`).join('')}</select>
+                <button type="button" class="cl-btn cl-btn-primary cl-btn-sm" id="agRemSend">${t('Send', '发送')}</button>
+              </div>
+            </div>`
+          : '';
+        areaEl.innerHTML = `<div class="cl-phone-ctrl">
+          ${liveShell(live, { title: game.name, role: roleMode, t })}
+          <div class="cl-status-banner" style="margin-bottom:8px;background:rgba(9,24,19,0.82);color:#F7F0E4;border:1px solid rgba(212,168,83,0.4);">${pub.activeClue ? `${esc(pub.activeClue.word)} · ${pub.activeClue.count} (${pub.guessesLeft || 0} ${t('left', '余')})` : t(`${pub.turn === 'blue' ? 'Blue' : 'Red'} Team's turn`, `轮到${pub.turn === 'blue' ? '蓝队' : '红队'}`)}</div>
+          ${canSend && !isSpy && !pub.winner ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button type="button" class="cl-btn cl-btn-sm" data-claim="blue" style="flex:1;background:#1E4D7B;color:#F8FAFC;">${t('Blue Spymaster', '认领蓝队长')}</button>
+            <button type="button" class="cl-btn cl-btn-sm" data-claim="red" style="flex:1;background:#8A2424;color:#FEF2F2;">${t('Red Spymaster', '认领红队长')}</button>
+          </div>` : ''}
+          ${gridHtml}
+          ${clueBar}
+          ${canSend && !pub.winner ? `<button type="button" class="cl-btn cl-btn-sm" id="agRemEnd" style="width:100%;margin-top:8px;background:rgba(247,240,228,.12);color:#F7F0E4;border:1px solid rgba(212,168,83,.42);">${t('End Turn', '结束回合')}</button>` : ''}
+        </div>`;
+        areaEl.querySelectorAll('[data-claim]').forEach((b) => {
+          b.onclick = () => { live.sendControllerInput(game.slug || 'agent-grid', 'claim_role', { team: b.dataset.claim }); sfx(ctx, 'tap'); };
+        });
+        areaEl.querySelectorAll('[data-ri]').forEach((b) => {
+          b.onclick = () => { live.sendControllerInput(game.slug || 'agent-grid', 'tap_card', { idx: Number(b.dataset.ri) }); haptic(ctx, 12); };
+        });
+        const remEnd = areaEl.querySelector('#agRemEnd');
+        if (remEnd) remEnd.onclick = () => live.sendControllerInput(game.slug || 'agent-grid', 'end_turn', {});
+        const remSend = areaEl.querySelector('#agRemSend');
+        if (remSend) remSend.onclick = () => {
+          const w = (areaEl.querySelector('#agRemClue')?.value || '').trim();
+          const c = Number(areaEl.querySelector('#agRemCnt')?.value || 1);
+          if (w) live.sendControllerInput(game.slug || 'agent-grid', 'give_clue', { word: w, count: c });
+        };
+      }
+
+      if (isLiveRemote) {
+        const cached = typeof live.getLastStageSync === 'function' ? live.getLastStageSync(game.slug || 'agent-grid') : null;
+        if (cached && cached.state) { remotePub = cached.state; remotePriv = cached.privateState || null; }
+        clean.onLive('stage_sync', (msg) => {
+          if (!msg || (msg.gameId !== (game.slug || 'agent-grid') && msg.gameId !== 'agent-grid')) return;
+          if (typeof msg.seq === 'number' && msg.seq < agSeq) return;
+          agSeq = msg.seq || agSeq;
+          remotePub = msg.state;
+          remotePriv = msg.privateState || null;
+          renderRemoteView();
+        });
+        renderRemoteView();
+        return () => clean.dispose();
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (msg) => {
+          if (!msg || !state || (msg.gameId !== (game.slug || 'agent-grid') && msg.gameId !== 'agent-grid')) return;
+          const p = msg.payload || {};
+          if (msg.action === 'claim_role' && (p.team === 'blue' || p.team === 'red')) {
+            if (p.team === 'blue') state.blueSpyId = msg.fromId;
+            else state.redSpyId = msg.fromId;
+            pushLiveSync();
+            render();
+          } else if (msg.action === 'give_clue') {
+            applyClueWord(p.word, p.count, msg.fromId === state.blueSpyId ? 'blue' : (msg.fromId === state.redSpyId ? 'red' : state.turn));
+          } else if (msg.action === 'tap_card' && typeof p.idx === 'number' && p.idx >= 0 && p.idx < 25) {
+            flipCardAt(p.idx, areaEl.querySelector(`[data-i="${p.idx}"]`) || areaEl);
+          } else if (msg.action === 'end_turn') {
+            state.turn = state.turn === 'blue' ? 'red' : 'blue';
+            state.activeClue = null; state.guessesLeft = 0; state.lastFlippedIdx = -1;
+            sfx(ctx, 'tap'); pushLiveSync(); render();
+          }
+        });
+      }
+
       function render() {
         const { blue, red } = counts();
         const statusText = state.winner
@@ -1228,10 +1113,13 @@
         const clueBannerText = state.activeClue
           ? vCopy(ctx, 'announcer.E06.activeClue', 'On the Table: {word} · {count}', '当前线索：{word} · {count}', { word: state.activeClue.word, count: state.activeClue.count })
           : '';
+        const guessPips = state.activeClue
+          ? Array.from({ length: state.activeClue.count + 1 }, (_, k) => `<span style="width:9px;height:9px;border-radius:50%;display:inline-block;background:${k < state.guessesLeft ? '#FDE047' : 'rgba(255,255,255,.22)'};border:1px solid #92400E;"></span>`).join('')
+          : '';
         const mainHtml = `
           ${state.fromAsync ? asyncBannerHtml(state.fromAsync, `Async Clue from ${state.fromAsync.sender || 'Teammate'} — tap matching agent cards!`, `来自 ${state.fromAsync.sender || '队友'} 的接力线索 — 点击词卡猜身份！`, ctx) : ''}
           <div class="cl-status-banner" style="margin-bottom:10px;${state.winner ? 'background:#FEF3C7;color:#1B1525;border:1.5px solid #D4A853;font-weight:800;' : state.clueWarn ? 'background:#5A1B1E;color:#FEE2E2;border:1.5px solid #F87171;font-weight:700;' : 'background:rgba(9,24,19,0.78);color:#F7F0E4;border:1px solid rgba(212,168,83,0.42);'}">${esc(state.clueWarn || statusText)}${state.winner ? ` <button class="cl-btn cl-btn-sm cl-btn-primary" id="agRematch" style="margin-left:8px;">${ico(ctx, 'refresh')} ${vCopy(ctx, 'announcer.E08.rematch', 'Run It Back', '再来一局')}</button>` : ''}</div>
-          ${state.activeClue ? `<div class="cl-active-clue-plaque" style="background:${clueTeamBg};color:${clueTeamCol};border:2px solid ${clueTeamBdr};"><span style="font-size:15px;">${esc(clueBannerText)}</span><button type="button" id="agClearCluePlaque" aria-label="${t('Clear clue', '清除线索')}" style="border:0;background:transparent;color:inherit;font-weight:900;cursor:pointer;font-size:16px;">×</button></div>` : ''}
+          ${state.activeClue ? `<div class="cl-active-clue-plaque" style="background:${clueTeamBg};color:${clueTeamCol};border:2px solid ${clueTeamBdr};flex-wrap:wrap;"><span style="font-size:15px;">${esc(clueBannerText)}</span><span style="display:inline-flex;align-items:center;gap:4px;">${guessPips}${state.guessesLeft === 1 ? `<span style="font-size:10px;font-weight:900;color:#FDE047;margin-left:4px;">${t('BONUS!', '加猜!')}</span>` : ''}</span><button type="button" id="agClearCluePlaque" aria-label="${t('Clear clue', '清除线索')}" style="border:0;background:transparent;color:inherit;font-weight:900;cursor:pointer;font-size:16px;">×</button></div>` : ''}
           <div class="cl-agent-board" style="gap:9px;">
             ${state.words.map((w, i) => {
               const rev = state.revealed[i];
@@ -1256,6 +1144,9 @@
             }).join('')}
           </div>
         `;
+        const spyLbl = state.spyKey
+          ? t('Hide Spymaster Key', '隐藏队长密匙')
+          : (spyArmed ? t('Spymasters Only — Tap to Reveal!', '仅限队长 — 再次点击确认') : t('Spymaster Key', '开启队长密匙'));
         const railHtml = `
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('War-Room Score Tower', '战局记分塔')}</div>
@@ -1271,7 +1162,7 @@
             </div>
             <div style="display:grid;gap:8px;">
               ${turnClockMax > 0 ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:rgba(9,24,19,0.82);border:1px solid rgba(212,168,83,0.42);color:#F7F0E4;font-size:12px;font-weight:800;"><span>${t('Turn Clock', '回合倒计时')}</span><span id="agTurnClockPill" style="font-variant-numeric:tabular-nums;color:${agClockLeft <= 15 ? '#FCA5A5' : '#FBE4A2'};">${fmtTime(agClockLeft)}</span></div>` : ''}
-              <button class="cl-btn cl-btn-sm${state.spyKey ? ' cl-btn-primary' : ''}" id="agSpyBtn" style="width:100%;justify-content:center;${state.spyKey ? '' : 'background:rgba(247,240,228,0.12);color:#F7F0E4;border:1px solid rgba(212,168,83,0.46);'}">${ico(ctx, state.spyKey ? 'eyeOff' : 'eye')} ${state.spyKey ? t('Hide Spymaster Key', '隐藏队长密匙') : t('Spymaster Key', '开启队长密匙')}</button>
+              <button class="cl-btn cl-btn-sm${state.spyKey ? ' cl-btn-primary' : spyArmed ? ' cl-btn-danger' : ''}" id="agSpyBtn" style="width:100%;justify-content:center;${state.spyKey || spyArmed ? '' : 'background:rgba(247,240,228,0.12);color:#F7F0E4;border:1px solid rgba(212,168,83,0.46);'}">${ico(ctx, state.spyKey ? 'eyeOff' : 'eye')} ${spyLbl}</button>
               ${aiHintsOn ? `<button class="cl-btn cl-btn-sm cl-btn-gold" id="agAiClue" style="width:100%;justify-content:center;"${state.winner ? ' disabled' : ''}>✦ ${t('AI Spymaster Clue', 'AI 队长给线索')}</button>` : ''}
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <button class="cl-btn cl-btn-sm" id="agEndTurn" style="background:rgba(247,240,228,0.12);color:#F7F0E4;border:1px solid rgba(212,168,83,0.42);"${state.winner ? ' disabled' : ''}>${t('End Turn', '结束回合')}</button>
@@ -1301,41 +1192,31 @@
           </div>
         `;
         areaEl.innerHTML = arenaHtml(mainHtml, railHtml, ctx, game);
-        areaEl.querySelector('#agSpyBtn').onclick = () => { state.spyKey = !state.spyKey; sfx(ctx, 'flip'); render(); };
+        areaEl.querySelector('#agSpyBtn').onclick = () => {
+          if (state.spyKey) { state.spyKey = false; spyArmed = false; sfx(ctx, 'flip'); render(); return; }
+          if (!spyArmed) {
+            spyArmed = true;
+            sfx(ctx, 'tap');
+            render();
+            clean.setTimeout(() => { if (spyArmed && !state.spyKey) { spyArmed = false; render(); } }, 3500);
+            return;
+          }
+          spyArmed = false; state.spyKey = true; sfx(ctx, 'flip'); render();
+        };
         areaEl.querySelector('#agEndTurn').onclick = () => {
           state.turn = state.turn === 'blue' ? 'red' : 'blue';
-          state.activeClue = null;
+          state.activeClue = null; state.guessesLeft = 0; state.clueWarn = '';
           state.lastFlippedIdx = -1;
-          sfx(ctx, 'tap');
-          render();
+          sfx(ctx, 'tap'); pushLiveSync(); render();
         };
         areaEl.querySelector('#agReset').onclick = () => { sfx(ctx, 'shuffle'); newBoard(); };
         const rematchBtn = areaEl.querySelector('#agRematch');
         if (rematchBtn) rematchBtn.onclick = () => { sfx(ctx, 'shuffle'); newBoard(); };
         const cwIn = areaEl.querySelector('#agClueWord');
-        const trySetClue = () => {
-          const w = (state.clueWord || '').trim().toUpperCase();
-          if (!w) return;
-          const clash = state.words.some((bw, i) => !state.revealed[i] && bw.toUpperCase() === w);
-          if (clash) {
-            state.clueWarn = t(`"${w}" is on the board — pick a different clue word!`, `「${w}」就在棋盘未翻开的词里，请换一个线索词！`);
-            sfx(ctx, 'error');
-            render();
-            return;
-          }
-          state.clueWarn = '';
-          state.activeClue = { word: w, count: state.clueCount, team: state.turn };
-          state.clueHistory.unshift(state.activeClue);
-          state.clueWord = '';
-          state.lastFlippedIdx = -1;
-          sfx(ctx, 'tap');
-          render();
-        };
+        const trySetClue = () => { applyClueWord(state.clueWord, state.clueCount); };
         if (cwIn) {
           cwIn.oninput = (e) => { state.clueWord = e.target.value; };
-          cwIn.onkeydown = (e) => {
-            if (e.key === 'Enter' && !state.winner) trySetClue();
-          };
+          cwIn.onkeydown = (e) => { if (e.key === 'Enter' && !state.winner) trySetClue(); };
         }
         areaEl.querySelectorAll('[data-ag-num]').forEach((b) => {
           b.onclick = () => { state.clueCount = Number(b.dataset.agNum); sfx(ctx, 'tap'); render(); };
@@ -1345,18 +1226,14 @@
         const agPassBtn = areaEl.querySelector('#agAsyncPass');
         if (agPassBtn && typeof ctx.openAsyncPass === 'function') {
           agPassBtn.onclick = () => {
-            const ac = state.activeClue || { word: (state.clueWord || '').trim().toUpperCase() || t('LINK', '关联'), count: state.clueCount, team: state.turn };
+            const ac = state.activeClue || { word: (state.clueWord || '').trim().toUpperCase() || t('SIGNAL', '信号'), count: state.clueCount, team: state.turn };
             ctx.openAsyncPass({
               slug: game.slug || 'agent-grid',
               turn: state.clueHistory.length || 1,
               sender: playersOf(ctx)[0] || t('Spymaster', '队长'),
               boardState: {
-                words: state.words,
-                keycard: state.roles,
-                revealed: state.revealed,
-                clueWord: ac.word,
-                clueCount: ac.count,
-                team: ac.team,
+                words: state.words, keycard: state.roles, revealed: state.revealed,
+                clueWord: ac.word, clueCount: ac.count, team: ac.team,
               },
               summaryEn: `${ac.team.toUpperCase()} clue: ${ac.word} · ${ac.count}`,
               summaryZh: `${ac.team === 'blue' ? '蓝队' : '红队'}线索：${ac.word} · ${ac.count}`,
@@ -1382,98 +1259,27 @@
             for (const th of THEMES) {
               if (boardSet.has(th.clue) || th.hits.includes(trapWord)) continue;
               const matches = teamWords.filter((tw) => th.hits.some((h) => tw === h || tw.includes(h) || h.includes(tw)));
-              if (matches.length >= 2 && (!best || matches.length > best.count)) {
-                best = { word: th.clue, count: Math.min(3, matches.length) };
-              }
+              if (matches.length >= 2 && (!best || matches.length > best.count)) best = { word: th.clue, count: Math.min(3, matches.length) };
             }
             if (!best) {
-              // Smart fallback: shared initial letter or vowel-rich link avoiding trap word
-              const countsByFirst = {};
-              teamWords.forEach((tw) => { const ch = tw[0]; if (ch && ch !== trapWord[0]) countsByFirst[ch] = (countsByFirst[ch] || 0) + 1; });
-              const topL = Object.entries(countsByFirst).sort((a, b) => b[1] - a[1])[0];
-              if (topL && topL[1] >= 2) best = { word: `START-${topL[0]}`, count: Math.min(3, topL[1]) };
-              else best = { word: t('LINK', '关联'), count: Math.min(2, teamWords.length || 1) };
+              const fallbacks = ['HORIZON', 'BEACON', 'LEGACY', 'EMBLEM', 'CIPHER', 'SPIRIT'].filter((w) => !boardSet.has(w));
+              best = { word: fallbacks[0] || t('SIGNAL', '信号'), count: Math.min(2, teamWords.length || 1) };
             }
             state.clueWarn = '';
             state.activeClue = { word: best.word, count: best.count, team: state.turn, ai: true };
+            state.guessesLeft = best.count + 1;
             state.clueHistory.unshift(state.activeClue);
             sfx(ctx, 'press', 'tap');
+            pushLiveSync();
             render();
           };
         }
         const clrClueBtn = areaEl.querySelector('#agClearClue');
-        if (clrClueBtn) clrClueBtn.onclick = () => { state.activeClue = null; render(); };
+        if (clrClueBtn) clrClueBtn.onclick = () => { state.activeClue = null; state.guessesLeft = 0; pushLiveSync(); render(); };
         const clrCluePlaque = areaEl.querySelector('#agClearCluePlaque');
-        if (clrCluePlaque) clrCluePlaque.onclick = () => { state.activeClue = null; render(); };
+        if (clrCluePlaque) clrCluePlaque.onclick = () => { state.activeClue = null; state.guessesLeft = 0; pushLiveSync(); render(); };
         areaEl.querySelectorAll('.cl-agent-card').forEach((btn) => {
-          btn.onclick = () => {
-            const idx = Number(btn.dataset.i);
-            if (state.revealed[idx] || state.winner) return;
-            state.revealed[idx] = true;
-            state.lastFlippedIdx = idx;
-            const role = state.roles[idx];
-            sfx(ctx, 'cardSnap', 'flip');
-            haptic(ctx, 14);
-            if (role === 'trap') {
-              state.winner = state.turn === 'blue' ? 'red' : 'blue';
-              state.lostTrap = true;
-              atmoShake(ctx, 11, 360);
-              atmoBurst(ctx, btn, 'crimson');
-              sfx(ctx, 'buzzer', 'error');
-              finishRound(ctx, { winner: state.winner, trap: true });
-              recMatch(ctx, game, { won: false, score: 0 });
-              clean.setTimeout(() => victory(ctx, {
-                gameName: game.name,
-                headline: state.winner === 'blue' ? t('Blue Team Wins on a Trap!', '蓝队险胜！') : t('Red Team Wins on a Trap!', '红队险胜！'),
-                statLabel: t('Agents Left', '剩余特工'),
-                statValue: `${counts().blue} vs ${counts().red}`,
-                awardTitle: t('Shadow Sweeper', '暗影避险官'),
-              }), 600);
-            } else {
-              const c = counts();
-              if (c.blue === 0) {
-                state.winner = 'blue';
-                atmoBurst(ctx, btn, 'gold');
-                atmoBurst(ctx, null, 'gold');
-                sfx(ctx, 'crowdCheer', 'win');
-                award(ctx, 0, 5);
-                burst(ctx, areaEl);
-                finishRound(ctx, { winner: 'blue' });
-                recMatch(ctx, game, { won: true, score: 5 });
-                clean.setTimeout(() => victory(ctx, {
-                  gameName: game.name,
-                  headline: t('Blue Team Cleared the Grid!', '蓝队清空全部特工！'),
-                  statLabel: t('Blue / Red Left', '蓝/红剩余'),
-                  statValue: `0 / ${c.red}`,
-                  awardTitle: t('Master Spymaster', '王牌情报官'),
-                }), 600);
-              } else if (c.red === 0) {
-                state.winner = 'red';
-                atmoBurst(ctx, btn, 'gold');
-                atmoBurst(ctx, null, 'gold');
-                sfx(ctx, 'crowdCheer', 'win');
-                award(ctx, Math.min(1, playersOf(ctx).length - 1), 5);
-                burst(ctx, areaEl);
-                finishRound(ctx, { winner: 'red' });
-                recMatch(ctx, game, { won: false, score: 0 });
-                clean.setTimeout(() => victory(ctx, {
-                  gameName: game.name,
-                  headline: t('Red Team Cleared the Grid!', '红队清空全部特工！'),
-                  statLabel: t('Red / Blue Left', '红/蓝剩余'),
-                  statValue: `0 / ${c.blue}`,
-                  awardTitle: t('Master Spymaster', '王牌情报官'),
-                }), 600);
-              } else if (role !== state.turn) {
-                state.turn = state.turn === 'blue' ? 'red' : 'blue';
-                atmoBurst(ctx, btn, role === 'neutral' ? 'emerald' : 'spark');
-                sfx(ctx, 'wrong', 'buzz');
-              } else {
-                atmoBurst(ctx, btn, 'gold');
-                sfx(ctx, 'correct', 'tap');
-              }
-            }
-            render();
-          };
+          btn.onclick = () => flipCardAt(Number(btn.dataset.i), btn);
         });
       }
       newBoard();
@@ -5086,11 +4892,13 @@
     const esc = ctx.esc;
 
     // Live tabular stopwatch shared across all 8 E09 Daily Puzzles (in-place DOM update)
-    // Strictly pauses at 0:00 while Pre-Start Ritual Curtain is up.
-    const showCurtainInit = hr(ctx, 'preStartCurtain', true) !== false;
+    // Arms on first tap/keystroke (optional preStartCurtain house rule defaults false).
+    const showCurtainInit = hr(ctx, 'preStartCurtain', false) === true;
     let curtainOpen = showCurtainInit;
+    let clockArmed = false;
     let dailyWon = false;
     let elapsedSec = 0;
+    function armClock() { clockArmed = true; }
     function fmtClock(sec) {
       const m = Math.floor(sec / 60);
       const s = sec % 60;
@@ -5098,6 +4906,7 @@
     }
     function resetClock() {
       elapsedSec = 0;
+      clockArmed = false;
       dailyWon = false;
       areaEl.querySelectorAll('.cl-daily-timer').forEach((el) => { el.textContent = '0:00'; });
     }
@@ -5105,7 +4914,7 @@
       return `<span class="cl-pill cl-daily-timer" aria-label="${t('Elapsed time', '用时')}" style="font-variant-numeric:tabular-nums;font-weight:800;font-size:12px;padding:4px 9px;background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);flex:0 0 auto;">${fmtClock(elapsedSec)}</span>`;
     }
     clean.setInterval(() => {
-      if (curtainOpen || dailyWon) return;
+      if (curtainOpen || !clockArmed || dailyWon) return;
       elapsedSec++;
       const txt = fmtClock(elapsedSec);
       areaEl.querySelectorAll('.cl-daily-timer').forEach((el) => { el.textContent = txt; });
@@ -5132,10 +4941,14 @@
 
     function dailyArenaHtml(mainHtml, railHtml) {
       const invite = CURTAIN_COPY[v] || ['Take a breath. Your daily puzzle awaits.', '深呼吸，开启今日谜题。'];
-      const masthead = `<div class="cl-broadsheet-masthead" style="margin-bottom:10px;padding:0 2px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-        <span style="font-size:10.5px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:#9A6B26;">✦ ${t('Morning Edition', '晨报特辑')} · ${t('Solo Ritual', '每日单人仪式')}</span>
-        <span class="cl-pill cl-daily-timer" style="font-variant-numeric:tabular-nums;font-weight:800;font-size:12px;padding:2px 9px;background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${fmtClock(elapsedSec)}</span>
-      </div>`;
+      const edNo = Math.max(1, Number(currentDayNum || 1));
+      const masthead = `<header class="cl-chronicle-masthead cl-broadsheet-masthead">
+        <div class="cl-chronicle-kicker">
+          <span>${t('VOL. XII · MORNING CHRONICLE', '第 XII 卷 · 晨报特刊')}</span>
+          <span>${t(`EDITION #${edNo}`, `第 ${edNo} 期`)}</span>
+        </div>
+        <div class="cl-chronicle-title">${t('THE COUCHLOBBY MORNING CHRONICLE', '客厅沙龙晨报')}</div>
+      </header>`;
       const curtain = curtainOpen
         ? `<div class="cl-prestart-curtain" role="dialog" aria-label="${t('Start Daily Puzzle', '开始每日谜题')}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:32px 24px;">
             <div style="font-size:11px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#9A6B26;">✦ ${vCopy(ctx, 'cues.prestartKicker', 'MORNING EDITION', '晨报头题')}</div>
@@ -5143,7 +4956,7 @@
             <button type="button" class="cl-btn cl-btn-lg cl-btn-gold cl-btn-3d" data-action="start-daily" style="min-width:210px;justify-content:center;font-weight:900;">${vCopy(ctx, 'cues.prestartCta', 'Start the Clock', '开始计时')}</button>
           </div>`
         : '';
-      const wrappedMain = `<div style="width:100%;">${masthead}${challengeHudHtml(activeCh, ctx)}<div class="cl-puzzle-stage-wrap" style="padding:14px 12px 18px;min-height:360px;">${mainHtml}${curtain}</div></div>`;
+      const wrappedMain = `<article class="cl-chronicle-sheet" style="width:100%;">${masthead}${challengeHudHtml(activeCh, ctx)}<div class="cl-puzzle-stage-wrap" style="padding:12px 10px 16px;min-height:340px;">${mainHtml}${curtain}</div></article>`;
       return arenaHtml(wrappedMain, railHtml, ctx, game);
     }
 
@@ -5199,6 +5012,9 @@
       currentDayNum = Number(dayNum || 1);
       atmoBurst(ctx, null, 'gold');
       sfx(ctx, 'crowdCheer', 'win');
+      if (elapsedSec > 0 && elapsedSec <= 60) {
+        hostQuip(ctx, 'celebrate', `Sub-minute Morning Chronicle solve! ${fmtClock(elapsedSec)}!`, `一分钟内速通晨报！${fmtClock(elapsedSec)}！`);
+      }
       try {
         if (typeof ctx.markDailySolved === 'function') ctx.markDailySolved(slug, dayNum, elapsedSec, shareText);
       } catch (_) {}
@@ -5277,18 +5093,29 @@
       }
       function submit() {
         if (status !== 'play') return;
-        if (curr.length !== 5) { msg = t('Need 5 letters!', '需要输入 5 个字母！'); sfx(ctx, 'error'); render(); return; }
+        armClock();
+        if (curr.length !== 5) {
+          msg = t('Need 5 letters!', '需要输入 5 个字母！');
+          sfx(ctx, 'error');
+          render();
+          const curRowEl = areaEl.querySelector(`.cl-wordle-grid > div:nth-child(${rows.length + 1})`);
+          if (curRowEl && curRowEl.classList) curRowEl.classList.add('cl-shake-anim');
+          return;
+        }
         const looksGibberish = !validSet.has(curr) && !WGRID_COMMON_WORDS.includes(curr) && (/(.)\1\1/.test(curr) || !/[AEIOUY]/.test(curr));
         if (looksGibberish) {
           msg = t(`"${curr}" doesn't look like a real 5-letter word!`, `「${curr}」看起来不是有效的 5 字母英文词！`);
           sfx(ctx, 'wrong', 'error');
           curr = '';
           render();
+          const curRowEl = areaEl.querySelector(`.cl-wordle-grid > div:nth-child(${rows.length + 1})`);
+          if (curRowEl && curRowEl.classList) curRowEl.classList.add('cl-shake-anim');
           return;
         }
         const sc = scoreGuess(curr, target);
         rows.push({ word: curr, sc });
         lastFlipRow = rows.length - 1;
+        for (let i = 0; i < 5; i++) clean.setTimeout(() => sfx(ctx, 'tap'), i * 85);
         const prio = { absent: 1, present: 2, correct: 3 };
         for (let i = 0; i < 5; i++) {
           const ch = curr[i];
@@ -5316,6 +5143,7 @@
       }
       function pressKey(k) {
         if (status !== 'play') return;
+        armClock();
         if (k === 'ENTER') submit();
         else if (k === 'BACK') { curr = curr.slice(0, -1); render(); }
         else if (/^[A-Z]$/.test(k) && curr.length < 5) { curr += k; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }
@@ -5514,6 +5342,7 @@
         areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
         areaEl.querySelectorAll('[data-gw]').forEach((b) => {
           b.onclick = () => {
+            armClock();
             const w = b.dataset.gw;
             if (selected.has(w)) selected.delete(w); else if (selected.size < 4) selected.add(w);
             sfx(ctx, 'tap'); haptic(ctx, 8); render();
@@ -5541,12 +5370,14 @@
     if (v === 'daily_stars') {
       const days = (ctx.decks.dailyStars && ctx.decks.dailyStars.length) ? ctx.decks.dailyStars : [];
       const regPal = ['#FDE68A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#DDD6FE', '#FED7AA'];
-      let dayIdx = 0, marks, mode = 'cycle', won = false;
+      const crossSvg = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="#3F3647" stroke-width="2.6" stroke-linecap="round"/></svg>';
+      let dayIdx = 0, marks, mode = 'cycle', won = false, undoStack = [], lastPlacedKey = '', draggingCross = false;
       function loadDay(i) {
         dayIdx = i % Math.max(1, days.length);
+        currentDayNum = dayIdx + 1;
         const sz = days[dayIdx].size || 6;
-        marks = Array.from({ length: sz }, () => Array(sz).fill(0)); // 0 empty, 1 star, 2 cross
-        won = false;
+        marks = Array.from({ length: sz }, () => Array(sz).fill(0));
+        won = false; undoStack = []; lastPlacedKey = ''; draggingCross = false;
         render();
       }
       function conflicts() {
@@ -5556,33 +5387,89 @@
         const bad = new Set();
         for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
           const [r1, c1] = stars[i], [r2, c2] = stars[j];
-          const sameReg = p.regions[r1][c1] === p.regions[r2][c2];
-          const touch = Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1;
-          if (r1 === r2 || c1 === c2 || sameReg || touch) { bad.add(`${r1}-${c1}`); bad.add(`${r2}-${c2}`); }
+          if (r1 === r2 || c1 === c2 || p.regions[r1][c1] === p.regions[r2][c2] || (Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1)) {
+            bad.add(`${r1}-${c1}`); bad.add(`${r2}-${c2}`);
+          }
         }
         return { count: stars.length, bad };
       }
-      function render() {
+      function updateStarBoardInPlace(newStarKey) {
         const p = days[dayIdx], sz = p.size || 6;
         const cf = conflicts();
+        const prevBad = areaEl.querySelectorAll('.cl-star-cell.is-conflict').length;
+        const rowsOk = new Set(), colsOk = new Set(), regsOk = new Set();
+        for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
+          const k = `${r}-${c}`;
+          const m = marks[r][c];
+          const isBad = cf.bad.has(k);
+          if (m === 1 && !isBad) { rowsOk.add(r); colsOk.add(c); regsOk.add(p.regions[r][c]); }
+          const cell = areaEl.querySelector(`.cl-star-cell[data-sr="${r}"][data-sc="${c}"]`);
+          if (!cell) continue;
+          cell.classList.toggle('is-conflict', isBad);
+          cell.style.background = isBad ? '#FEE2E2' : regPal[p.regions[r][c] % 6];
+          cell.style.outline = isBad ? '2.5px solid #DC2626' : '';
+          cell.style.outlineOffset = isBad ? '-3px' : '';
+          cell.style.color = isBad ? '#B91C1C' : '#1B1525';
+          const want = m === 1 ? '1' : (m === 2 ? '2' : '0');
+          if (cell.dataset.mv !== want) {
+            cell.dataset.mv = want;
+            cell.innerHTML = m === 1 ? `<span class="${k === newStarKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : (m === 2 ? crossSvg : '');
+          }
+        }
+        const statusEl = areaEl.querySelector('#dsStatus');
+        if (statusEl) {
+          statusEl.textContent = cf.bad.size
+            ? t('Red stars conflict — same row, column, region, or touching.', '红色星星冲突（同行/列/色块或相邻）。')
+            : t('Place 1 star in every row, column & region — never touching.', '每行/列/色块各放 1 颗星，八方向不可相邻。');
+          statusEl.style.background = cf.bad.size ? '#FEE2E2' : '';
+          statusEl.style.color = cf.bad.size ? '#7F1D1D' : '';
+        }
+        const chk = areaEl.querySelectorAll('.cl-check-row');
+        if (chk.length >= 4) {
+          chk[0].className = `cl-check-row${rowsOk.size === sz ? ' is-ok' : ''}`; chk[0].lastElementChild.textContent = `${rowsOk.size}/${sz}`;
+          chk[1].className = `cl-check-row${colsOk.size === sz ? ' is-ok' : ''}`; chk[1].lastElementChild.textContent = `${colsOk.size}/${sz}`;
+          chk[2].className = `cl-check-row${regsOk.size === sz ? ' is-ok' : ''}`; chk[2].lastElementChild.textContent = `${regsOk.size}/${sz}`;
+          chk[3].className = `cl-check-row${cf.bad.size ? ' is-bad' : cf.count > 0 ? ' is-ok' : ''}`; chk[3].lastElementChild.textContent = cf.bad.size ? '!' : '✓';
+        }
+        const undoBtn = areaEl.querySelector('#dsUndo');
+        if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+        if (cf.bad.size > prevBad) {
+          sfx(ctx, 'wrong', 'error');
+          atmoShake(ctx, 3, 140);
+          hostQuip(ctx, 'roast', 'Whoa — those stars are elbow-to-elbow!', '哎呀，这两颗星挨得太近啦！');
+        }
         if (!won && cf.count === sz && cf.bad.size === 0) {
-          won = true; sfx(ctx, 'fanfare', 'win'); award(ctx, 0, 5); burst(ctx, areaEl);
+          won = true;
+          award(ctx, 0, 5); burst(ctx, areaEl);
           const sh = `CouchLobby Daily Stars #${dayIdx + 1} ⭐ ${fmtClock(elapsedSec)}`;
           markSolved('daily-stars', dayIdx + 1, sh);
+          render();
           clean.setTimeout(() => openDailyVictory({
             headline: t('Zero-Conflict Star Solve!', '零冲突星阵通关！'),
             emojiGrid: '⭐⬜⬜⬜\n⬜⬜⭐⬜\n⬜⬜⬜⭐\n⬜⭐⬜⬜',
             shareText: sh,
           }), 750);
         }
+      }
+      function applyStarMark(r, c, nextVal) {
+        if (won || marks[r][c] === nextVal) return;
+        armClock();
+        undoStack.push([r, c, marks[r][c]]);
+        if (undoStack.length > 80) undoStack.shift();
+        marks[r][c] = nextVal;
+        lastPlacedKey = nextVal === 1 ? `${r}-${c}` : '';
+        sfx(ctx, 'tap'); haptic(ctx, 8);
+        updateStarBoardInPlace(lastPlacedKey);
+      }
+      clean.on(window, 'pointerup', () => { draggingCross = false; });
+      function render() {
+        const p = days[dayIdx], sz = p.size || 6;
+        const cf = conflicts();
         const totalDays = Math.min(days.length, 10);
         const solvedDays = solvedSetFor(game.slug || 'daily-stars');
-        // Live row/col/region checklist counts
         const rowsOk = new Set(), colsOk = new Set(), regsOk = new Set();
         for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
-          if (marks[r][c] === 1 && !cf.bad.has(`${r}-${c}`)) {
-            rowsOk.add(r); colsOk.add(c); regsOk.add(p.regions[r][c]);
-          }
+          if (marks[r][c] === 1 && !cf.bad.has(`${r}-${c}`)) { rowsOk.add(r); colsOk.add(c); regsOk.add(p.regions[r][c]); }
         }
         const solvedHeading = vCopy(ctx, 'announcer.E09.solvedTitle', 'First-Edition Solve · {time}', '初版速通 · {time}', { time: fmtClock(elapsedSec) });
         const starsShare = `CouchLobby Daily Stars #${dayIdx + 1} ⭐ ${fmtClock(elapsedSec)}\n${sz}×${sz} · 0 conflicts`;
@@ -5590,10 +5477,10 @@
           <div class="cl-mobile-day-strip" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;max-width:100%;">
             ${daySelectorHtml(days.length, dayIdx)}
           </div>
-          <div class="cl-status-banner" style="max-width:460px;margin:0 auto 12px;${won ? 'background:#DCFCE7;color:#14532D;font-weight:800;' : cf.bad.size ? 'background:#FEE2E2;color:#7F1D1D;font-weight:800;' : ''}">
+          <div class="cl-status-banner" id="dsStatus" style="max-width:460px;margin:0 auto 12px;${won ? 'background:#DCFCE7;color:#14532D;font-weight:800;' : cf.bad.size ? 'background:#FEE2E2;color:#7F1D1D;font-weight:800;' : ''}">
             ${won ? esc(solvedHeading) : cf.bad.size ? t('Red stars conflict — same row, column, region, or touching.', '红色星星冲突（同行/列/色块或相邻）。') : t('Place 1 star in every row, column & region — never touching.', '每行/列/色块各放 1 颗星，八方向不可相邻。')}
           </div>
-          <div class="cl-star-board" style="display:grid;grid-template-columns:repeat(${sz},auto);gap:0;width:fit-content;margin:0 auto 14px;padding:0;background:#1B1525;border:3.5px solid #1B1525;border-radius:16px;overflow:hidden;box-shadow:0 20px 40px -12px rgba(27,21,37,.32);">
+          <div class="cl-star-board" style="display:grid;grid-template-columns:repeat(${sz},auto);gap:0;width:fit-content;margin:0 auto 14px;padding:0;background:#1B1525;border:3.5px solid #1B1525;border-radius:16px;overflow:hidden;box-shadow:0 20px 40px -12px rgba(27,21,37,.32);touch-action:none;user-select:none;">
             ${p.regions.flatMap((row, r) => row.map((rg, c) => {
               const m = marks[r][c];
               const isBad = cf.bad.has(`${r}-${c}`);
@@ -5601,29 +5488,21 @@
               const bRight = c === sz - 1 || p.regions[r][c + 1] !== rg;
               const bBottom = r === sz - 1 || p.regions[r + 1][c] !== rg;
               const bLeft = c === 0 || p.regions[r][c - 1] !== rg;
-              const bCls = [
-                'cl-star-cell-hero',
-                isBad ? 'is-conflict' : '',
-                bTop ? 'b-top' : '',
-                bRight ? 'b-right' : '',
-                bBottom ? 'b-bottom' : '',
-                bLeft ? 'b-left' : '',
-              ].filter(Boolean).join(' ');
+              const bCls = ['cl-star-cell-hero', 'cl-enamel-cell', isBad ? 'is-conflict' : '', bTop ? 'b-top' : '', bRight ? 'b-right' : '', bBottom ? 'b-bottom' : '', bLeft ? 'b-left' : ''].filter(Boolean).join(' ');
               const bStyle = [
                 `border-top:${bTop ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
                 `border-right:${bRight ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
                 `border-bottom:${bBottom ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
                 `border-left:${bLeft ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
               ].join(';');
-              return `<button type="button" class="cl-star-cell ${bCls}" data-sr="${r}" data-sc="${c}" style="display:inline-flex;align-items:center;justify-content:center;border-radius:0;${bStyle};${isBad ? 'outline:2.5px solid #DC2626;outline-offset:-3px;' : ''}background:${isBad ? '#FEE2E2' : regPal[rg % 6]};color:${isBad ? '#B91C1C' : '#1B1525'};font-weight:900;cursor:pointer;padding:0;box-sizing:border-box;">${m === 1 ? `<span class="cl-star-pop" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : m === 2 ? '×' : ''}</button>`;
+              return `<button type="button" class="cl-star-cell ${bCls}" data-sr="${r}" data-sc="${c}" data-mv="${m}" style="display:inline-flex;align-items:center;justify-content:center;border-radius:0;${bStyle};${isBad ? 'outline:2.5px solid #DC2626;outline-offset:-3px;' : ''}background:${isBad ? '#FEE2E2' : regPal[rg % 6]};color:${isBad ? '#B91C1C' : '#1B1525'};font-weight:900;cursor:pointer;padding:0;box-sizing:border-box;">${m === 1 ? `<span class="${`${r}-${c}` === lastPlacedKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : m === 2 ? crossSvg : ''}</button>`;
             })).join('')}
           </div>
-          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-            <button class="cl-chip${mode === 'cycle' ? ' is-active' : ''}" id="dsCycle">${t('Cycle (× / ★)', '循环切换')}</button>
-            <button class="cl-chip${mode === 'star' ? ' is-active' : ''}" id="dsStar">★ ${t('Star', '放星')}</button>
-            <button class="cl-chip${mode === 'cross' ? ' is-active' : ''}" id="dsCross">× ${t('Mark', '标记')}</button>
-            <button class="cl-btn cl-btn-sm" id="dsHint">${t('Hint', '提示')}</button>
-            <button class="cl-btn cl-btn-sm" id="dsClr" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Clear', '清空')}</button>
+          <div class="cl-star-tools" style="display:flex;justify-content:center;gap:6px;flex-wrap:nowrap;">
+            <button class="cl-chip is-active" id="dsCycle" style="min-height:36px;padding:0 10px;font-size:12px;">${mode === 'cycle' ? '★/× ' + t('Cycle', '循环') : mode === 'star' ? '★ ' + t('Star', '放星') : '× ' + t('Mark', '标记')}</button>
+            <button class="cl-btn cl-btn-sm" id="dsUndo"${undoStack.length ? '' : ' disabled'} style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);padding:0 10px;">${ico(ctx, 'undo')} ${t('Undo', '撤销')}</button>
+            <button class="cl-btn cl-btn-sm" id="dsHint" style="padding:0 10px;">${t('Hint', '提示')}</button>
+            <button class="cl-btn cl-btn-sm" id="dsClr" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);padding:0 10px;">${t('Clear', '清空')}</button>
           </div>
         `;
         const railHtml = `
@@ -5665,24 +5544,35 @@
         bindCurtainBtn();
         areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
         if (won) bindCopyBtn('dsCopy', starsShare);
-        areaEl.querySelector('#dsCycle').onclick = () => { mode = 'cycle'; render(); };
-        areaEl.querySelector('#dsStar').onclick = () => { mode = 'star'; render(); };
-        areaEl.querySelector('#dsCross').onclick = () => { mode = 'cross'; render(); };
+        areaEl.querySelector('#dsCycle').onclick = () => {
+          mode = mode === 'cycle' ? 'star' : (mode === 'star' ? 'cross' : 'cycle');
+          const btn = areaEl.querySelector('#dsCycle');
+          if (btn) btn.textContent = mode === 'cycle' ? '★/× ' + t('Cycle', '循环') : mode === 'star' ? '★ ' + t('Star', '放星') : '× ' + t('Mark', '标记');
+          sfx(ctx, 'tap');
+        };
+        areaEl.querySelector('#dsUndo').onclick = () => {
+          if (!undoStack.length || won) return;
+          const [ur, uc, prev] = undoStack.pop();
+          marks[ur][uc] = prev;
+          lastPlacedKey = '';
+          sfx(ctx, 'tap');
+          updateStarBoardInPlace('');
+        };
         areaEl.querySelector('#dsClr').onclick = () => loadDay(dayIdx);
         areaEl.querySelector('#dsHint').onclick = () => {
           const sol = p.solution || [];
           const missing = sol.find(([r, c]) => marks[r][c] !== 1);
-          if (missing) { marks[missing[0]][missing[1]] = 1; sfx(ctx, 'tap'); render(); }
+          if (missing) applyStarMark(missing[0], missing[1], 1);
         };
         areaEl.querySelectorAll('.cl-star-cell').forEach((b) => {
+          const r = Number(b.dataset.sr), c = Number(b.dataset.sc);
           b.onclick = () => {
-            const r = Number(b.dataset.sr), c = Number(b.dataset.sc);
-            if (mode === 'star') marks[r][c] = marks[r][c] === 1 ? 0 : 1;
-            else if (mode === 'cross') marks[r][c] = marks[r][c] === 2 ? 0 : 2;
-            else marks[r][c] = marks[r][c] === 0 ? 2 : marks[r][c] === 2 ? 1 : 0;
-            sfx(ctx, 'tap'); haptic(ctx, 8);
-            render();
+            const nextVal = mode === 'star' ? (marks[r][c] === 1 ? 0 : 1) : mode === 'cross' ? (marks[r][c] === 2 ? 0 : 2) : (marks[r][c] === 0 ? 2 : marks[r][c] === 2 ? 1 : 0);
+            applyStarMark(r, c, nextVal);
           };
+          b.oncontextmenu = (e) => { e.preventDefault(); applyStarMark(r, c, marks[r][c] === 2 ? 0 : 2); };
+          b.onpointerdown = (e) => { if (mode === 'cross' && e.button === 0) draggingCross = true; };
+          b.onpointerenter = () => { if (draggingCross && marks[r][c] === 0) applyStarMark(r, c, 2); };
         });
       }
       loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
@@ -5775,30 +5665,49 @@
             }
           }
         };
-        areaEl.querySelectorAll('[data-pr]').forEach((b) => {
-          b.onclick = () => {
-            if (won) return;
-            const r = Number(b.dataset.pr), c = Number(b.dataset.pc);
-            const existing = path.findIndex(([pr, pc]) => pr === r && pc === c);
-            if (existing >= 0) { path = path.slice(0, existing + 1); render(); return; }
-            const [lr, lc] = path[path.length - 1];
-            if (Math.abs(lr - r) + Math.abs(lc - c) !== 1) { msg = t('Move orthogonally (up/down/left/right)!', '只能上下左右相邻移动！'); sfx(ctx, 'error'); render(); return; }
-            // Check clue order
-            const hitClue = clueMap[`${r}-${c}`];
-            if (hitClue != null) {
-              const visitedMax = path.reduce((mx, [pr, pc]) => Math.max(mx, clueMap[`${pr}-${pc}`] || 0), 0);
-              if (hitClue !== visitedMax + 1) { msg = t(`Reach clue ${visitedMax + 1} before ${hitClue}!`, `请先经过数字 ${visitedMax + 1}！`); sfx(ctx, 'error'); render(); return; }
+        let pathDragging = false;
+        const stepTo = (r, c, silent) => {
+          if (won) return;
+          armClock();
+          const existing = path.findIndex(([pr, pc]) => pr === r && pc === c);
+          if (existing >= 0) { if (existing < path.length - 1) { path = path.slice(0, existing + 1); render(); } return; }
+          const [lr, lc] = path[path.length - 1];
+          if (Math.abs(lr - r) + Math.abs(lc - c) !== 1) {
+            if (!silent) { msg = t('Move orthogonally (up/down/left/right)!', '只能上下左右相邻移动！'); sfx(ctx, 'error'); render(); }
+            return;
+          }
+          const hitClue = clueMap[`${r}-${c}`];
+          if (hitClue != null) {
+            const visitedMax = path.reduce((mx, [pr, pc]) => Math.max(mx, clueMap[`${pr}-${pc}`] || 0), 0);
+            if (hitClue !== visitedMax + 1) {
+              if (!silent) { msg = t(`Reach clue ${visitedMax + 1} before ${hitClue}!`, `请先经过数字 ${visitedMax + 1}！`); sfx(ctx, 'error'); render(); }
+              return;
             }
-            path.push([r, c]); sfx(ctx, 'tap'); haptic(ctx, 8);
-            if (path.length === total) {
-              won = true; award(ctx, 0, 5); burst(ctx, areaEl); sfx(ctx, 'fanfare', 'win');
-              const sh = `CouchLobby Daily Path #${dayIdx + 1} · ${total}/${total} · ${fmtClock(elapsedSec)}`;
-              markSolved('daily-path', dayIdx + 1, sh);
-              msg = t('Complete 25/25 path! Brilliant!', '25/25 全格路径达成！');
-              clean.setTimeout(() => openDailyVictory({ headline: t('Full 25/25 Ink Line!', '25/25 一笔连通达成！'), shareText: sh }), 700);
-            } else msg = '';
-            render();
+          }
+          path.push([r, c]); sfx(ctx, 'tap'); haptic(ctx, 8);
+          if (path.length === total) {
+            won = true; pathDragging = false; award(ctx, 0, 5); burst(ctx, areaEl); sfx(ctx, 'fanfare', 'win');
+            const sh = `CouchLobby Daily Path #${dayIdx + 1} · ${total}/${total} · ${fmtClock(elapsedSec)}`;
+            markSolved('daily-path', dayIdx + 1, sh);
+            msg = t('Complete 25/25 path! Brilliant!', '25/25 全格路径达成！');
+            clean.setTimeout(() => openDailyVictory({ headline: t('Full 25/25 Ink Line!', '25/25 一笔连通达成！'), shareText: sh }), 700);
+          } else msg = '';
+          render();
+        };
+        const pathGrid = areaEl.querySelector('.cl-path-grid');
+        if (pathGrid) {
+          pathGrid.style.touchAction = 'none';
+          pathGrid.onpointermove = (e) => {
+            if (!pathDragging || won || typeof document.elementFromPoint !== 'function') return;
+            const hit = document.elementFromPoint(e.clientX, e.clientY);
+            const btn = hit && hit.closest ? hit.closest('[data-pr]') : null;
+            if (btn) stepTo(Number(btn.dataset.pr), Number(btn.dataset.pc), true);
           };
+          pathGrid.onpointerup = () => { pathDragging = false; };
+        }
+        areaEl.querySelectorAll('[data-pr]').forEach((b) => {
+          b.onpointerdown = () => { pathDragging = true; };
+          b.onclick = () => stepTo(Number(b.dataset.pr), Number(b.dataset.pc), false);
         });
       }
       loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
@@ -5835,6 +5744,7 @@
           </div>
           <div class="cl-calc-pad" style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-bottom:16px;">
             ${['+', '-', '*', '/', '(', ')'].map((op) => `<button type="button" class="cl-btn" data-top="${op}" style="min-width:46px;font-weight:900;background:#1B1525;color:#F8D67D;border:0;">${op === '*' ? '×' : op === '/' ? '÷' : op}</button>`).join('')}
+            <button class="cl-btn cl-btn-ghost" id="dtBack" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">⌫</button>
             <button class="cl-btn cl-btn-ghost" id="dtClr" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Clear', '清空')}</button>
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
@@ -5860,8 +5770,28 @@
         areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
         bindCurtainBtn();
         areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        areaEl.querySelectorAll('[data-tn]').forEach((b) => { b.onclick = () => { const i = Number(b.dataset.tn); used[i] = true; expr += String(p.numbers[i]); sfx(ctx, 'tap'); haptic(ctx, 8); render(); }; });
-        areaEl.querySelectorAll('[data-top]').forEach((b) => { b.onclick = () => { expr += b.dataset.top; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }; });
+        areaEl.querySelectorAll('[data-tn]').forEach((b) => {
+          b.onclick = () => {
+            if (/\d$/.test(expr)) { msg = t('Pick an operator (+ − × ÷) between numbers.', '两个数字之间请先选运算符。'); sfx(ctx, 'error'); render(); return; }
+            armClock();
+            const i = Number(b.dataset.tn); used[i] = true; expr += String(p.numbers[i]); msg = '';
+            sfx(ctx, 'tap'); haptic(ctx, 8); render();
+          };
+        });
+        areaEl.querySelectorAll('[data-top]').forEach((b) => {
+          b.onclick = () => { armClock(); expr += b.dataset.top; sfx(ctx, 'tap'); haptic(ctx, 8); render(); };
+        });
+        areaEl.querySelector('#dtBack').onclick = () => {
+          if (!expr) return;
+          const m = expr.match(/(\d+)$/);
+          if (m) {
+            const num = m[1];
+            const ui = p.numbers.findIndex((n, i) => used[i] && String(n) === num);
+            if (ui >= 0) used[ui] = false;
+            expr = expr.slice(0, -num.length);
+          } else { expr = expr.slice(0, -1); }
+          sfx(ctx, 'tap'); render();
+        };
         areaEl.querySelector('#dtClr').onclick = () => { used = p.numbers.map(() => false); expr = ''; showSol = false; render(); };
         areaEl.querySelector('#dtSol').onclick = () => { showSol = true; render(); };
         areaEl.querySelector('#dtChk').onclick = () => {
@@ -6006,7 +5936,7 @@
         bindCurtainBtn();
         areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
         if (found.includes(p.pangram.toUpperCase())) bindCopyBtn('hvCopy', `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${(p.validWords || []).length} words · ${fmtClock(elapsedSec)}`);
-        areaEl.querySelectorAll('.hv-hex').forEach((g) => { g.onclick = () => { word += g.dataset.hl; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }; });
+        areaEl.querySelectorAll('.hv-hex').forEach((g) => { g.onclick = () => { armClock(); word += g.dataset.hl; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }; });
         areaEl.querySelector('#hvDel').onclick = () => { word = word.slice(0, -1); render(); };
         areaEl.querySelector('#hvShuf').onclick = () => { outer = ctx.shuffle(outer); render(); };
         areaEl.querySelector('#hvGo').onclick = submit;
@@ -6129,13 +6059,25 @@
             render(); focusCell(curR, curC);
           };
           inp.oninput = (e) => {
+            armClock();
             const ch = (e.target.value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
             cells[r][c] = ch;
             e.target.value = ch;
+            const filledEl = areaEl.querySelector('.cl-stopwatch-big');
+            if (filledEl) {
+              const cnt = cells.flat().filter((x) => x && x.trim()).length;
+              filledEl.innerHTML = `${cnt}<span style="font-size:24px;opacity:.42;">/${sz * sz}</span>`;
+            }
             if (ch) {
-              if (dir === 'across' && c + 1 < sz) { curR = r; curC = c + 1; }
-              else if (dir === 'down' && r + 1 < sz) { curR = r + 1; curC = c; }
-              render(); focusCell(curR, curC);
+              const nr = dir === 'down' && r + 1 < sz ? r + 1 : r;
+              const nc = dir === 'across' && c + 1 < sz ? c + 1 : c;
+              curR = nr; curC = nc;
+              areaEl.querySelectorAll('[data-mr]').forEach((el) => {
+                const er = Number(el.dataset.mr), ec = Number(el.dataset.mc);
+                el.classList.toggle('is-active-cell', er === curR && ec === curC);
+                el.classList.toggle('is-active-word', dir === 'across' ? er === curR : ec === curC);
+              });
+              focusCell(curR, curC);
             }
           };
           inp.onkeydown = (e) => {
@@ -6191,6 +6133,7 @@
       else if ((tiers.uncommon || []).map((x) => x.toLowerCase()).includes(val)) { tier = 'uncommon'; pts = 2; }
       else if ((tiers.common || []).map((x) => x.toLowerCase()).includes(val)) { tier = 'common'; pts = 1; }
       if (tier) {
+        armClock();
         found.push({ val, tier, pts });
         score += pts;
         award(ctx, 0, pts);
@@ -6317,142 +6260,231 @@
         { name: 'Party Starter', options: ['Word Mole', 'Mind Dial', 'Flash Buzzer', 'Agent Grid', 'Daily Five', 'Choice Wheel'] },
       ];
       const sliceColors = ['#B8322A', '#D48806', '#1B6B52', '#245B8A', '#7A356B', '#B9470C', '#344B6E', '#8C2446'];
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveCtrl = (roleMode === 'controller' || roleMode === 'audience') && !!live;
+      const isLiveTv = roleMode === 'tv' && !!live;
       let presetIdx = 0, options = presets[0].options.slice(), rotation = 0, spinning = false, winner = '', history = [], newOpt = '', showBulk = false;
+      let spinId = 0, spunByName = '', suspenseSaid = false, bulbPhase = 0, clapperAngle = 0, cwSeq = 0;
+
+      function pushWheelSync(extra) {
+        if (!isLiveHost) return;
+        try {
+          live.broadcastStage(game.slug || 'choice-wheel', Object.assign({
+            options, spinning, spinId, targetRotDeg: rotation, winnerIdx: winner ? options.indexOf(winner) : -1, winner, spunByName, history: history.slice(0, 6),
+          }, extra || {}));
+        } catch (_) {}
+      }
 
       function buildWheelSvg(opts, rotDeg) {
         const n = Math.max(2, opts.length);
-        const cx = 150, cy = 150, r = 130;
+        const cx = 150, cy = 150, r = 128;
         const step = (Math.PI * 2) / n;
-        let slices = '';
-        let pegs = '';
+        let slices = '', pegs = '', bulbs = '';
         for (let i = 0; i < n; i++) {
-          const a0 = i * step - Math.PI / 2;
-          const a1 = a0 + step;
+          const a0 = i * step - Math.PI / 2, a1 = a0 + step;
           const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
           const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
-          const large = step > Math.PI ? 1 : 0;
           const mid = a0 + step / 2;
-          const tx = cx + r * 0.62 * Math.cos(mid);
-          const ty = cy + r * 0.62 * Math.sin(mid);
+          const tx = cx + r * 0.62 * Math.cos(mid), ty = cy + r * 0.62 * Math.sin(mid);
           const rawDeg = (mid * 180) / Math.PI;
           const normDeg = ((rawDeg % 360) + 360) % 360;
           const deg = (normDeg > 90 && normDeg < 270) ? rawDeg + 180 : rawDeg;
           const raw = String(opts[i] || '');
           const label = raw.length > 13 ? raw.slice(0, 12) + '…' : raw;
-          slices += `<path d="M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${sliceColors[i % sliceColors.length]}" stroke="#FFFDF9" stroke-width="2.1"/>`;
+          slices += `<path d="M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${step > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="${sliceColors[i % sliceColors.length]}" stroke="#FFFDF9" stroke-width="2"/>`;
           slices += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#FFFDF9" font-size="${n > 10 ? 9.5 : 11.5}" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${deg.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})">${esc(label)}</text>`;
-          const px = cx + (r + 5) * Math.cos(a0);
-          const py = cy + (r + 5) * Math.sin(a0);
-          pegs += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.4" fill="#F3D082" stroke="#1E1B18" stroke-width="1.2"/>`;
+          pegs += `<circle cx="${(cx + (r + 3.5) * Math.cos(a0)).toFixed(1)}" cy="${(cy + (r + 3.5) * Math.sin(a0)).toFixed(1)}" r="3.6" fill="#FDE68A" stroke="#1E1B18" stroke-width="1.2"/>`;
         }
-        let bulbs = '';
-        for (let b = 0; b < 16; b++) {
-          const ang = (b * Math.PI * 2) / 16 - Math.PI / 2;
-          const bx = cx + (r + 12.5) * Math.cos(ang);
-          const by = cy + (r + 12.5) * Math.sin(ang);
-          const cls = b % 2 === 0 ? 'cl-marquee-bulb cl-bulb-even' : 'cl-marquee-bulb cl-bulb-odd';
-          bulbs += `<circle class="${cls}" cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.1" fill="url(#cwBulbGlow)" stroke="#78350F" stroke-width="0.9"/>`;
+        for (let b = 0; b < 24; b++) {
+          const ang = (b * Math.PI * 2) / 24 - Math.PI / 2;
+          bulbs += `<circle class="cl-marquee-bulb${b % 2 === 0 ? ' is-lit cl-bulb-even' : ' cl-bulb-odd'}" data-bi="${b}" cx="${(cx + (r + 13) * Math.cos(ang)).toFixed(1)}" cy="${(cy + (r + 13) * Math.sin(ang)).toFixed(1)}" r="3.7" fill="url(#cwBulbGlow)" stroke="#78350F" stroke-width="0.9"/>`;
         }
-        return `<svg class="cl-wheel-svg" id="cwSvg" viewBox="0 0 300 300" width="480" height="480" style="width:min(480px,100%);height:auto;max-width:480px;display:block;flex:0 0 auto;transform:rotate(${rotDeg}deg);transition:transform 4.1s cubic-bezier(0.17, 0.67, 0.12, 0.99);filter:drop-shadow(0 0 38px rgba(212,168,83,.36)) drop-shadow(0 26px 48px rgba(0,0,0,.58));">
+        return `<svg class="cl-wheel-svg" id="cwSvg" viewBox="0 0 300 300" width="480" height="480" style="width:min(460px,100%);height:auto;display:block;flex:0 0 auto;cursor:pointer;filter:drop-shadow(0 0 34px rgba(212,168,83,.32)) drop-shadow(0 24px 44px rgba(0,0,0,.58));">
           <defs>
             <radialGradient id="cwDomeSheen" cx="34%" cy="26%" r="72%">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-              <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.06"/>
-              <stop offset="76%" stop-color="#000000" stop-opacity="0.06"/>
-              <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+              <stop offset="40%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+              <stop offset="100%" stop-color="#000000" stop-opacity="0.26"/>
             </radialGradient>
             <linearGradient id="cwHubBrass" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#FDE68A"/>
-              <stop offset="48%" stop-color="#D4A853"/>
-              <stop offset="100%" stop-color="#8B5E1A"/>
+              <stop offset="0%" stop-color="#FDE68A"/><stop offset="50%" stop-color="#D4A853"/><stop offset="100%" stop-color="#8B5E1A"/>
             </linearGradient>
             <radialGradient id="cwBulbGlow" cx="42%" cy="38%" r="60%">
-              <stop offset="0%" stop-color="#FFFBEB"/>
-              <stop offset="55%" stop-color="#FDE047"/>
-              <stop offset="100%" stop-color="#D97706"/>
+              <stop offset="0%" stop-color="#FFFBEB"/><stop offset="55%" stop-color="#FDE047"/><stop offset="100%" stop-color="#D97706"/>
             </radialGradient>
           </defs>
-          <circle cx="${cx}" cy="${cy}" r="${r + 18}" fill="#171210" stroke="#9A6B26" stroke-width="2.2"/>
+          <circle cx="${cx}" cy="${cy}" r="${r + 19}" fill="#171210" stroke="#9A6B26" stroke-width="2.4"/>
           <circle cx="${cx}" cy="${cy}" r="${r + 8.5}" fill="none" stroke="#D4A853" stroke-width="2"/>
-          ${slices}
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#cwDomeSheen)" pointer-events="none"/>
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1E1B18" stroke-width="2"/>
-          ${pegs}
           ${bulbs}
-          <circle cx="${cx}" cy="${cy}" r="23" fill="#FFFDF9" stroke="#1E1B18" stroke-width="3.2"/>
-          <circle cx="${cx}" cy="${cy}" r="15.5" fill="url(#cwHubBrass)" stroke="#5B3910" stroke-width="1.8"/>
-          <circle cx="${cx}" cy="${cy}" r="4.8" fill="#5B3910"/>
+          <g id="cwRotor" style="transform:rotate(${rotDeg}deg);transform-origin:${cx}px ${cy}px;">
+            ${slices}
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#cwDomeSheen)" pointer-events="none"/>
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1E1B18" stroke-width="2"/>
+            ${pegs}
+          </g>
+          <g id="cwHubBtn" style="cursor:pointer;">
+            <circle cx="${cx}" cy="${cy}" r="24" fill="#FFFDF9" stroke="#1E1B18" stroke-width="3.2"/>
+            <circle cx="${cx}" cy="${cy}" r="16" fill="url(#cwHubBrass)" stroke="#5B3910" stroke-width="1.8"/>
+            <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" fill="#3B2508" font-size="7.5" font-weight="900" letter-spacing=".08em">${t('SPIN', '转')}</text>
+          </g>
+          <g id="cwClapper" style="transform-origin:${cx}px 14px;transform:rotate(0deg);">
+            <path d="M ${cx - 10} 8 L ${cx + 10} 8 L ${cx + 2} 37 L ${cx - 2} 37 Z" fill="#DC2626" stroke="#FDE68A" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="${cx}" cy="14" r="5.5" fill="url(#cwHubBrass)" stroke="#3B2508" stroke-width="1.6"/>
+          </g>
         </svg>`;
       }
 
-      function spin() {
-        if (spinning || options.length < 2) return;
+      function animateWheelTo(startRot, endRot, winIdx, actorName) {
         spinning = true;
         winner = '';
-        const n = options.length;
-        const winIdx = randInt(n);
+        suspenseSaid = false;
+        const n = Math.max(2, options.length);
         const sliceDeg = 360 / n;
-        const targetMod = (360 - (winIdx * sliceDeg + sliceDeg / 2)) % 360;
-        const curMod = ((rotation % 360) + 360) % 360;
-        const delta = ((targetMod - curMod + 360) % 360) + 360 * 5;
-        const nextRot = rotation + delta;
-        rotation = nextRot;
-        sfx(ctx, 'spin');
+        const delta = endRot - startRot;
+        const totalDur = 4400;
         const stage = areaEl.querySelector('.cl-wheel-stage');
-        const ptr = areaEl.querySelector('.cl-wheel-pointer');
-        const svg = areaEl.querySelector('#cwSvg');
+        const rotor = areaEl.querySelector('#cwRotor');
+        const clapper = areaEl.querySelector('#cwClapper');
         const btn = areaEl.querySelector('#cwSpin');
-        const res = areaEl.querySelector('#cwWinner');
+        const bulbsEls = areaEl.querySelectorAll('.cl-marquee-bulb');
         if (stage) stage.classList.add('is-spinning');
-        if (btn) {
-          btn.disabled = true;
-          btn.textContent = t('Spinning...', '转动中...');
-          btn.style.background = '#F1F5F9';
-          btn.style.color = '#0F172A';
-          btn.style.opacity = '0.92';
-        }
-        if (res) res.textContent = t('Wheel in motion...', '转盘飞速转动中...');
-        if (svg) svg.style.transform = `rotate(${nextRot}deg)`;
-        const totalDur = 4100;
-        const easeOut = (x) => 1 - Math.pow(1 - x, 3.2);
-        let lastPeg = Math.floor(curMod / sliceDeg);
-        const tickCount = Math.min(24, Math.max(8, Math.floor(delta / sliceDeg)));
-        for (let k = 1; k <= tickCount; k++) {
-          const frac = k / tickCount;
-          const tMs = Math.round(totalDur * (1 - Math.pow(1 - frac, 1 / 3.2)));
-          const pegIdx = Math.floor((curMod + easeOut(tMs / totalDur) * delta) / sliceDeg);
-          if (pegIdx !== lastPeg || k === tickCount) {
-            lastPeg = pegIdx;
-            clean.setTimeout(() => {
-              sfx(ctx, 'pegTick', 'tick');
-              const pEl = ptr || areaEl.querySelector('.cl-wheel-pointer');
-              if (pEl && pEl.classList) {
-                pEl.classList.remove('is-ticking');
-                void pEl.offsetWidth;
-                pEl.classList.add('is-ticking');
-              }
-            }, Math.min(totalDur - 120, Math.max(60, tMs)));
-          }
-        }
-        clean.setTimeout(() => {
+        if (btn) { btn.disabled = true; btn.textContent = t('Spinning…', '转动中…'); }
+        const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        let lastPeg = Math.floor((((startRot % 360) + 360) % 360) / sliceDeg);
+        let prevAng = startRot;
+        let lastBulb = 0;
+
+        function easeOutQuint(x) { return 1 - Math.pow(1 - x, 4.1); }
+        function finishSpin() {
           spinning = false;
-          winner = options[winIdx];
+          rotation = endRot;
+          winner = options[winIdx] || options[0];
           history.unshift(winner);
-          if (stage && stage.classList) stage.classList.remove('is-spinning');
-          if (ptr && ptr.classList) ptr.classList.remove('is-ticking');
+          if (stage) stage.classList.remove('is-spinning');
+          if (clapper) clapper.style.transform = 'rotate(0deg)';
+          if (bulbsEls.length) bulbsEls.forEach((b) => b.classList.add('is-lit'));
           atmoBurst(ctx, areaEl.querySelector('#cwSvg') || areaEl, 'confetti');
           atmoShake(ctx, 4, 180);
           sfx(ctx, 'crowdCheer', 'win');
+          hostQuip(ctx, 'celebrate', `${actorName ? actorName + ' spun: ' : ''}${winner}!`, `${actorName ? actorName + ' 转到了：' : ''}${winner}！`, { force: true });
           burst(ctx, areaEl);
+          pushWheelSync();
           render();
-        }, 4200);
+        }
+        function step(now) {
+          if (!spinning) return;
+          const elapsed = (now || Date.now()) - startTime;
+          const p = Math.min(1, elapsed / totalDur);
+          const ang = startRot + delta * easeOutQuint(p);
+          const omega = Math.max(0, (ang - prevAng) / 16);
+          prevAng = ang;
+          const velNorm = Math.max(0, Math.min(1, omega / 2.2));
+          if (rotor) rotor.style.transform = `rotate(${ang.toFixed(2)}deg)`;
+          const curPeg = Math.floor(ang / sliceDeg);
+          if (curPeg !== lastPeg) {
+            lastPeg = curPeg;
+            clapperAngle = -(14 + velNorm * 18);
+            sfx(ctx, 'pegTick', 'tick', velNorm);
+          }
+          clapperAngle *= 0.78;
+          if (clapper) clapper.style.transform = `rotate(${clapperAngle.toFixed(2)}deg)`;
+          if (elapsed - lastBulb > (45 + (1 - velNorm) * 180) && bulbsEls.length) {
+            lastBulb = elapsed;
+            bulbPhase = (bulbPhase + 1) % 3;
+            bulbsEls.forEach((b, bi) => b.classList.toggle('is-lit', bi % 3 === bulbPhase));
+          }
+          if (!suspenseSaid && p > 0.74) {
+            suspenseSaid = true;
+            hostQuip(ctx, 'suspense', 'Hold your breath… one more peg…', '屏住呼吸……再过一颗钉……');
+          }
+          if (p < 1) clean.raf(step);
+          else finishSpin();
+        }
+        if (typeof requestAnimationFrame === 'function') clean.raf(step);
+        else clean.setTimeout(finishSpin, 320);
+      }
+
+      function spin(actorName) {
+        if (spinning || options.length < 2) return;
+        const n = options.length;
+        const winIdx = randInt(n);
+        const sliceDeg = 360 / n;
+        const startRot = rotation;
+        const targetMod = (360 - (winIdx * sliceDeg + sliceDeg / 2)) % 360;
+        const curMod = ((startRot % 360) + 360) % 360;
+        const delta = ((targetMod - curMod + 360) % 360) + 360 * 5;
+        const endRot = startRot + delta;
+        rotation = endRot;
+        spinId++;
+        spunByName = actorName || '';
+        sfx(ctx, 'spin');
+        pushWheelSync({ spinning: true, targetRotDeg: endRot, startRotDeg: startRot, winnerIdx: winIdx });
+        animateWheelTo(startRot, endRot, winIdx, spunByName);
+      }
+
+      function renderCtrlView() {
+        areaEl.innerHTML = `<div class="cl-phone-ctrl">
+          ${liveShell(live, { title: game.name, role: roleMode, t })}
+          <div class="cl-panel" style="text-align:center;padding:24px 16px;">
+            <div style="font-size:12px;font-weight:900;letter-spacing:.12em;color:#FBE4A2;margin-bottom:8px;">${winner ? t('LANDED ON', '结果已揭晓') : t('SHOW FLOOR WHEEL', '命运大转盘')}</div>
+            <div style="font-family:var(--font-display,Georgia,serif);font-size:28px;font-weight:800;margin-bottom:16px;">${esc(winner || t('Ready to Spin!', '准备开转！'))}</div>
+            ${roleMode === 'controller' ? `<button type="button" class="cl-btn cl-btn-lg cl-btn-accent" id="cwRemSpin" style="width:100%;min-height:68px;font-size:20px;font-weight:900;justify-content:center;"${spinning ? ' disabled' : ''}>${spinning ? t('Spinning…', '转动中…') : t('SPIN THE WHEEL!', '转动转盘！')}</button>` : ''}
+            <div style="display:flex;gap:6px;margin-top:14px;">
+              <input class="cl-input" id="cwRemNom" placeholder="${t('Nominate a slice…', '提名一个选项…')}" style="flex:1;min-width:0;">
+              <button type="button" class="cl-btn cl-btn-primary cl-btn-sm" id="cwRemAdd">${t('Add', '添加')}</button>
+            </div>
+          </div>
+        </div>`;
+        const sb = areaEl.querySelector('#cwRemSpin');
+        if (sb) sb.onclick = () => { live.sendControllerInput(game.slug || 'choice-wheel', 'spin', {}); haptic(ctx, 18); };
+        const ab = areaEl.querySelector('#cwRemAdd');
+        if (ab) ab.onclick = () => {
+          const inp = areaEl.querySelector('#cwRemNom');
+          const txt = (inp?.value || '').trim().slice(0, 22);
+          if (!txt) return;
+          live.sendControllerInput(game.slug || 'choice-wheel', 'nominate', { text: txt });
+          inp.value = '';
+          sfx(ctx, 'tap');
+        };
+      }
+
+      if (isLiveHost) {
+        clean.onLive('controller_input', (msg) => {
+          if (!msg || (msg.gameId !== (game.slug || 'choice-wheel') && msg.gameId !== 'choice-wheel')) return;
+          if (msg.action === 'spin') spin(msg.fromName || '');
+          else if (msg.action === 'nominate' && msg.payload && msg.payload.text) {
+            const txt = String(msg.payload.text).trim().slice(0, 22);
+            if (txt && !spinning && options.length < 16) { options.push(txt); pushWheelSync(); render(); }
+          }
+        });
+      }
+      if (isLiveCtrl || isLiveTv) {
+        clean.onLive('stage_sync', (msg) => {
+          if (!msg || (msg.gameId !== (game.slug || 'choice-wheel') && msg.gameId !== 'choice-wheel') || !msg.state) return;
+          if (typeof msg.seq === 'number' && msg.seq < cwSeq) return;
+          cwSeq = msg.seq || cwSeq;
+          const st = msg.state;
+          if (Array.isArray(st.options) && st.options.length >= 2) options = st.options;
+          if (st.winner !== undefined) winner = st.winner || '';
+          if (Array.isArray(st.history)) history = st.history;
+          if (st.spinning && st.spinId !== spinId && typeof st.targetRotDeg === 'number') {
+            spinId = st.spinId;
+            if (isLiveTv) { render(); animateWheelTo(st.startRotDeg || rotation, st.targetRotDeg, Math.max(0, st.winnerIdx || 0), st.spunByName || ''); }
+            else { spinning = true; renderCtrlView(); }
+            return;
+          }
+          spinning = !!st.spinning;
+          if (isLiveTv) render(); else renderCtrlView();
+        });
       }
 
       function render() {
+        if (isLiveCtrl) { renderCtrlView(); return; }
         const fateTitle = vCopy(ctx, 'announcer.E10.wheelStop', 'Fate Has Spoken.', '命运已揭晓。');
         const mainHtml = `
-          <div class="cl-wheel-stage" style="width:100%;display:flex;flex-direction:column;align-items:center;position:relative;margin:4px auto 12px;">
-            <div class="cl-wheel-pointer" aria-hidden="true"></div>
+          <div class="cl-wheel-stage" style="width:100%;display:flex;flex-direction:column;align-items:center;position:relative;margin:4px auto 12px;touch-action:pan-y;">
             ${buildWheelSvg(options, rotation)}
           </div>
           ${winner
@@ -6464,7 +6496,7 @@
                   <button type="button" class="cl-btn cl-btn-sm cl-btn-gold cl-btn-3d" id="cwRecap">✦ ${t('Story Recap', '战绩卡片')}</button>
                 </div>
               </div>`
-            : `<div class="cl-status-banner" id="cwWinner" style="max-width:440px;margin:0 auto 12px;font-size:15px;font-weight:800;">${t('Spin the wheel to decide tonight’s fate.', '转动转盘决定今晚命运。')}</div>`}
+            : `<div class="cl-status-banner" id="cwWinner" style="max-width:440px;margin:0 auto 12px;font-size:15px;font-weight:800;">${t('Tap the brass hub or flick the wheel to spin.', '点击中心黄铜轮毂或滑动转盘即可开转。')}</div>`}
           <div style="display:flex;justify-content:center;gap:10px;">
             <button class="cl-btn cl-btn-lg cl-btn-accent" id="cwSpin" style="min-width:220px;">${ico(ctx, 'spark')} ${winner ? vCopy(ctx, 'announcer.E10.spinAgain', 'Spin Again', '再转一次') : t('Spin Wheel', '转动转盘')}</button>
           </div>
@@ -6508,10 +6540,18 @@
             options = presets[presetIdx].options.slice();
             winner = '';
             rotation = 0;
+            pushWheelSync();
             render();
           };
         });
-        areaEl.querySelector('#cwSpin').onclick = spin;
+        areaEl.querySelector('#cwSpin').onclick = () => spin('');
+        const wheelEl = areaEl.querySelector('#cwSvg');
+        if (wheelEl) {
+          let dragStartY = null;
+          wheelEl.onpointerdown = (e) => { dragStartY = e.clientY; };
+          wheelEl.onpointerup = (e) => { if (dragStartY !== null && Math.abs(e.clientY - dragStartY) > 22) spin(''); dragStartY = null; };
+          wheelEl.onclick = () => spin('');
+        }
         const rmSpin = areaEl.querySelector('#cwRemoveSpin');
         if (rmSpin) {
           rmSpin.onclick = () => {
@@ -6519,12 +6559,9 @@
             const idx = options.indexOf(winner);
             if (idx >= 0) options.splice(idx, 1);
             winner = '';
+            pushWheelSync();
             render();
-            if (typeof requestAnimationFrame === 'function') {
-              requestAnimationFrame(() => requestAnimationFrame(spin));
-            } else {
-              clean.setTimeout(spin, 32);
-            }
+            clean.raf(() => clean.raf(() => spin('')));
           };
         }
         const cwRecap = areaEl.querySelector('#cwRecap');

@@ -470,9 +470,60 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Live Room Client (WebSocket + BroadcastChannel fallback)
+     3. Live Room Client (WebSocket + Zero-Leak BroadcastChannel fallback)
      ------------------------------------------------------------------------ */
   var MAX_RETRIES = 5;
+  var SOUNDBOARD_COOLDOWN_MS = 1200;
+  var SOUNDBOARD_CLIPS = ['rimshot', 'crickets', 'gavel', 'gasp', 'airhorn', 'tada'];
+  var SOUNDBOARD_META = [
+    { id: 'rimshot', emoji: '🥁', labelEn: 'Rimshot', labelZh: '鼓点抖包袱' },
+    { id: 'crickets', emoji: '🦗', labelEn: 'Crickets', labelZh: '冷场蟋蟀' },
+    { id: 'gavel', emoji: '⚖️', labelEn: 'Gavel', labelZh: '法官落槌' },
+    { id: 'gasp', emoji: '😱', labelEn: 'Gasp', labelZh: '全场倒吸气' },
+    { id: 'airhorn', emoji: '📯', labelEn: 'Airhorn', labelZh: '派对气喇叭' },
+    { id: 'tada', emoji: '🎉', labelEn: 'Ta-da', labelZh: '盛大揭晓' }
+  ];
+  var SLUG_ALIASES = { 'quiz-showdown': 'relay-trivia' };
+
+  function resolveSlugAlias(slug) {
+    var s = String(slug || '').trim().toLowerCase();
+    return SLUG_ALIASES[s] || s;
+  }
+
+  function isPlainObject(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  }
+
+  function escapeAttr(raw) {
+    return String(raw == null ? '' : raw)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function loadSession(code) {
+    try {
+      if (!global.sessionStorage || !code) return null;
+      var raw = global.sessionStorage.getItem('cl_live_sess_' + code);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.selfId && parsed.reconnectToken) return parsed;
+    } catch (_e) { /* noop */ }
+    return null;
+  }
+
+  function saveSession(code, selfId, token) {
+    try {
+      if (!global.sessionStorage || !code || !selfId || !token) return;
+      global.sessionStorage.setItem('cl_live_sess_' + code, JSON.stringify({
+        selfId: selfId,
+        reconnectToken: token
+      }));
+    } catch (_e) { /* noop */ }
+  }
+
   var listeners = {};
   var ws = null;
   var bc = null;
@@ -484,6 +535,10 @@
   var recentReactKeys = new Set();
   var bcMembers = new Map(); // id -> { id, name, role, avatarIdx, isHost, ts }
   var bcPoll = { pollId: 'default', choices: {}, tally: {} };
+  var bcLastStage = null; // Host-only in-memory cache with privateByPlayer (NEVER posted whole to BC!)
+  var lastStageByGame = {}; // Scrubbed per-client cache: gameId -> { gameId, seq, state, privateState, fromHost, ts }
+  var stageSeqByGame = {}; // Host outbound monotonic seq counter
+  var lastLocalSoundboardAt = 0;
 
   var state = {
     connected: false,
@@ -491,6 +546,7 @@
     roomCode: '',
     role: 'player',
     selfId: '',
+    reconnectToken: '',
     name: 'Guest',
     avatarIdx: 0,
     players: [],
@@ -603,7 +659,20 @@
       if (msg.selfId) state.selfId = msg.selfId;
       if (msg.role) state.role = msg.role;
       if (msg.roomCode) state.roomCode = msg.roomCode;
+      if (msg.reconnectToken) {
+        state.reconnectToken = msg.reconnectToken;
+        saveSession(state.roomCode, state.selfId, msg.reconnectToken);
+      }
       emitStatus();
+      return;
+    }
+
+    if (type === 'error') {
+      emit('error', {
+        code: msg.code || 'error',
+        message: msg.message || 'Live room error.',
+        retryAfterMs: typeof msg.retryAfterMs === 'number' ? msg.retryAfterMs : 0
+      });
       return;
     }
 
@@ -615,7 +684,7 @@
 
     if (type === 'sync') {
       if (msg.roomCode) state.roomCode = msg.roomCode;
-      if (msg.gameSlug) state.activeGameSlug = msg.gameSlug;
+      if (msg.gameSlug) state.activeGameSlug = resolveSlugAlias(msg.gameSlug);
       if (Array.isArray(msg.players)) state.players = msg.players;
       if (Array.isArray(msg.audience)) state.audience = msg.audience;
       if (typeof msg.tvCount === 'number') state.tvCount = msg.tvCount;
@@ -638,6 +707,31 @@
       return;
     }
 
+    if (type === 'soundboard') {
+      emit('soundboard', {
+        clip: msg.clip || '',
+        fromId: msg.fromId || '',
+        fromName: msg.fromName || 'Guest',
+        fromRole: msg.fromRole || 'player',
+        ts: msg.ts || Date.now()
+      });
+      return;
+    }
+
+    if (type === 'controller_input') {
+      if (state.role !== 'host') return;
+      emit('controller_input', {
+        gameId: resolveSlugAlias(msg.gameId || state.activeGameSlug),
+        action: msg.action || '',
+        payload: isPlainObject(msg.payload) ? msg.payload : {},
+        fromId: msg.fromId || '',
+        fromName: msg.fromName || 'Guest',
+        fromRole: msg.fromRole || 'player',
+        ts: msg.ts || Date.now()
+      });
+      return;
+    }
+
     if (type === 'vote_update') {
       state.voteState = msg.voteState || null;
       emit('vote_update', {
@@ -650,8 +744,10 @@
     }
 
     if (type === 'game_switch') {
-      state.activeGameSlug = msg.gameSlug || msg.slug || '';
+      state.activeGameSlug = resolveSlugAlias(msg.gameSlug || msg.slug || '');
       state.voteState = null;
+      lastStageByGame = {};
+      bcLastStage = null;
       emit('game_switch', {
         gameSlug: state.activeGameSlug,
         gameName: msg.gameName || state.activeGameSlug,
@@ -665,13 +761,27 @@
     }
 
     if (type === 'stage_sync') {
-      emit('stage_sync', {
-        slug: msg.slug || state.activeGameSlug,
-        publicPatch: msg.publicPatch || {},
-        privatePatch: msg.privatePatch !== undefined ? msg.privatePatch : null,
+      var gameId = resolveSlugAlias(msg.gameId || msg.slug || state.activeGameSlug);
+      var pubState = isPlainObject(msg.state) ? msg.state : (isPlainObject(msg.publicPatch) ? msg.publicPatch : {});
+      var privState = (state.role === 'tv' || state.role === 'audience')
+        ? null
+        : (msg.privateState !== undefined ? msg.privateState : (msg.privatePatch !== undefined ? msg.privatePatch : null));
+      var prev = lastStageByGame[gameId];
+      var seq = typeof msg.seq === 'number' && msg.seq > 0 ? msg.seq : ((prev ? prev.seq : 0) + 1);
+      if (prev && seq < prev.seq) return; // Drop stale out-of-order frame
+      var packet = {
+        gameId: gameId,
+        slug: gameId,
+        seq: seq,
+        state: pubState,
+        publicPatch: pubState,
+        privateState: privState,
+        privatePatch: privState,
         fromHost: msg.fromHost || '',
         ts: msg.ts || Date.now()
-      });
+      };
+      lastStageByGame[gameId] = packet;
+      emit('stage_sync', packet);
       return;
     }
 
@@ -692,6 +802,36 @@
         ts: msg.ts || Date.now()
       });
     }
+  }
+
+  function sendBcStageReplay(targetMember) {
+    if (!bc || state.role !== 'host' || !bcLastStage) return;
+    try {
+      bc.postMessage({
+        type: 'stage_sync_pub_bc',
+        gameId: bcLastStage.gameId,
+        seq: bcLastStage.seq,
+        state: bcLastStage.state,
+        fromHost: bcLastStage.fromHost,
+        ts: bcLastStage.ts
+      });
+      if (
+        targetMember &&
+        targetMember.role === 'player' &&
+        bcLastStage.privateByPlayer &&
+        Object.prototype.hasOwnProperty.call(bcLastStage.privateByPlayer, targetMember.id)
+      ) {
+        bc.postMessage({
+          type: 'stage_sync_priv_bc',
+          targetId: targetMember.id,
+          gameId: bcLastStage.gameId,
+          seq: bcLastStage.seq,
+          privateState: bcLastStage.privateByPlayer[targetMember.id],
+          fromHost: bcLastStage.fromHost,
+          ts: bcLastStage.ts
+        });
+      }
+    } catch (_e) { /* noop */ }
   }
 
   function handleBcMsg(msg) {
@@ -717,6 +857,9 @@
           });
         } catch (_e) { /* noop */ }
       }
+      if (state.role === 'host' && bcLastStage && msg.member && msg.member.id !== state.selfId) {
+        sendBcStageReplay(msg.member);
+      }
       return;
     }
     if (type === 'bc_bye') {
@@ -724,27 +867,80 @@
       recomputeBcRoster();
       return;
     }
+    if (type === 'controller_input_bc') {
+      if (state.role !== 'host') return;
+      emit('controller_input', {
+        gameId: resolveSlugAlias(msg.gameId || state.activeGameSlug),
+        action: msg.action || '',
+        payload: isPlainObject(msg.payload) ? msg.payload : {},
+        fromId: msg.fromId || '',
+        fromName: msg.fromName || 'Guest',
+        fromRole: msg.fromRole || 'player',
+        ts: msg.ts || Date.now()
+      });
+      return;
+    }
+    // Zero-leak BroadcastChannel split: public state (0 secrets) + targeted per-player private packet
+    if (type === 'stage_sync_pub_bc') {
+      var pubGameId = resolveSlugAlias(msg.gameId || state.activeGameSlug);
+      var prevPub = lastStageByGame[pubGameId];
+      var pubSeq = typeof msg.seq === 'number' && msg.seq > 0 ? msg.seq : ((prevPub ? prevPub.seq : 0) + 1);
+      if (prevPub && pubSeq < prevPub.seq) return;
+      var keepPriv = (state.role === 'player' && prevPub && prevPub.seq === pubSeq) ? prevPub.privateState : null;
+      var pubStateObj = isPlainObject(msg.state) ? msg.state : {};
+      var mergedPub = {
+        gameId: pubGameId,
+        slug: pubGameId,
+        seq: pubSeq,
+        state: pubStateObj,
+        publicPatch: pubStateObj,
+        privateState: keepPriv,
+        privatePatch: keepPriv,
+        fromHost: msg.fromHost || '',
+        ts: msg.ts || Date.now()
+      };
+      lastStageByGame[pubGameId] = mergedPub;
+      emit('stage_sync', mergedPub);
+      return;
+    }
+    if (type === 'stage_sync_priv_bc') {
+      // STRICT isolation: TV, audience, and rival players ignore targeted private packets!
+      if (state.role !== 'player' || msg.targetId !== state.selfId) return;
+      var privGameId = resolveSlugAlias(msg.gameId || state.activeGameSlug);
+      var prevPriv = lastStageByGame[privGameId];
+      var privSeq = typeof msg.seq === 'number' && msg.seq > 0 ? msg.seq : (prevPriv ? prevPriv.seq : 1);
+      if (prevPriv && privSeq < prevPriv.seq) return;
+      var baseState = prevPriv && prevPriv.seq === privSeq ? prevPriv.state : {};
+      var mergedPriv = {
+        gameId: privGameId,
+        slug: privGameId,
+        seq: privSeq,
+        state: baseState,
+        publicPatch: baseState,
+        privateState: msg.privateState !== undefined ? msg.privateState : null,
+        privatePatch: msg.privateState !== undefined ? msg.privateState : null,
+        fromHost: msg.fromHost || '',
+        ts: msg.ts || Date.now()
+      };
+      lastStageByGame[privGameId] = mergedPriv;
+      emit('stage_sync', mergedPriv);
+      return;
+    }
     if (type === 'stage_sync') {
-      if (state.role === 'tv' || state.role === 'audience') {
-        emit('stage_sync', {
-          slug: msg.slug || state.activeGameSlug,
-          publicPatch: msg.publicPatch || {},
-          privatePatch: null,
-          fromHost: msg.fromHost || '',
-          ts: msg.ts || Date.now()
-        });
-      } else {
-        var priv = msg.privateByPlayer && Object.prototype.hasOwnProperty.call(msg.privateByPlayer, state.selfId)
-          ? msg.privateByPlayer[state.selfId]
-          : null;
-        emit('stage_sync', {
-          slug: msg.slug || state.activeGameSlug,
-          publicPatch: msg.publicPatch || {},
-          privatePatch: priv,
-          fromHost: msg.fromHost || '',
-          ts: msg.ts || Date.now()
-        });
-      }
+      // Legacy fallback: scrub strictly for tv/audience and self
+      var legId = resolveSlugAlias(msg.gameId || msg.slug || state.activeGameSlug);
+      var legState = isPlainObject(msg.state) ? msg.state : (isPlainObject(msg.publicPatch) ? msg.publicPatch : {});
+      emit('stage_sync', {
+        gameId: legId,
+        slug: legId,
+        seq: typeof msg.seq === 'number' ? msg.seq : 1,
+        state: legState,
+        publicPatch: legState,
+        privateState: (state.role === 'player' && msg.privateState !== undefined) ? msg.privateState : null,
+        privatePatch: (state.role === 'player' && msg.privateState !== undefined) ? msg.privateState : null,
+        fromHost: msg.fromHost || '',
+        ts: msg.ts || Date.now()
+      });
       return;
     }
     if (type === 'eyes_up') {
@@ -872,7 +1068,8 @@
       '?name=' + encodeURIComponent(opts.name) +
       '&role=' + encodeURIComponent(opts.role) +
       '&avatar=' + encodeURIComponent(String(opts.avatarIdx)) +
-      '&id=' + encodeURIComponent(state.selfId);
+      '&id=' + encodeURIComponent(state.selfId) +
+      (state.reconnectToken ? '&token=' + encodeURIComponent(state.reconnectToken) : '');
 
     var socket;
     try {
@@ -955,6 +1152,8 @@
     state.connected = false;
     state.transport = 'none';
     state.voteState = null;
+    lastStageByGame = {};
+    bcLastStage = null;
     emitStatus();
   }
 
@@ -971,12 +1170,22 @@
     var role = normalizeRole(cfg.role);
     var name = String(cfg.name || (role === 'tv' ? 'TV Screen' : 'Guest')).trim().slice(0, 20) || 'Guest';
     var avatarIdx = Math.max(0, Math.min(20, Math.floor(Number(cfg.avatarIdx) || 0)));
+    var cachedSess = loadSession(code);
 
     state.roomCode = code;
     state.role = role;
     state.name = name;
     state.avatarIdx = avatarIdx;
-    state.selfId = cfg.selfId ? String(cfg.selfId) : makeSelfId(role);
+    if (cfg.selfId) {
+      state.selfId = String(cfg.selfId);
+      state.reconnectToken = cfg.token ? String(cfg.token) : (cachedSess && cachedSess.selfId === state.selfId ? cachedSess.reconnectToken : '');
+    } else if (cachedSess) {
+      state.selfId = cachedSess.selfId;
+      state.reconnectToken = cachedSess.reconnectToken;
+    } else {
+      state.selfId = makeSelfId(role);
+      state.reconnectToken = '';
+    }
     lastConnectOpts = { roomCode: code, role: role, name: name, avatarIdx: avatarIdx };
 
     var loc = global.location;
@@ -1058,8 +1267,10 @@
   }
 
   function switchGame(slug) {
-    var cleanSlug = String(slug || '').trim();
+    var cleanSlug = resolveSlugAlias(slug);
     if (!cleanSlug) return;
+    lastStageByGame = {};
+    bcLastStage = null;
     if (state.transport === 'ws') {
       sendRaw({ type: 'switch_game', slug: cleanSlug });
     } else {
@@ -1077,16 +1288,214 @@
     }
   }
 
-  function broadcastStage(slug, publicPatch, privateByPlayer) {
-    var msg = {
-      type: 'stage_sync',
-      slug: String(slug || state.activeGameSlug || ''),
-      publicPatch: publicPatch && typeof publicPatch === 'object' ? publicPatch : {},
-      privateByPlayer: privateByPlayer && typeof privateByPlayer === 'object' ? privateByPlayer : null,
-      fromHost: state.selfId || 'local',
-      ts: Date.now()
+  function broadcastStage(gameId, publicState, privateByPlayer) {
+    var resolved = resolveSlugAlias(gameId || state.activeGameSlug || '');
+    if (!resolved) return;
+    var pubObj = isPlainObject(publicState) ? publicState : {};
+    var privMap = isPlainObject(privateByPlayer) ? privateByPlayer : null;
+    var nextSeq = (stageSeqByGame[resolved] || 0) + 1;
+    stageSeqByGame[resolved] = nextSeq;
+    var ts = Date.now();
+
+    if (state.transport === 'ws') {
+      sendRaw({
+        type: 'stage_sync',
+        gameId: resolved,
+        seq: nextSeq,
+        state: pubObj,
+        privateByPlayer: privMap,
+        fromHost: state.selfId || 'local',
+        ts: ts
+      });
+      return;
+    }
+
+    // Zero-leak BroadcastChannel: NEVER post full `privateByPlayer` on shared channel!
+    if (state.transport === 'broadcast' && bc) {
+      bcLastStage = {
+        gameId: resolved,
+        seq: nextSeq,
+        state: pubObj,
+        privateByPlayer: privMap,
+        fromHost: state.selfId || 'local',
+        ts: ts
+      };
+      try {
+        bc.postMessage({
+          type: 'stage_sync_pub_bc',
+          gameId: resolved,
+          seq: nextSeq,
+          state: pubObj,
+          fromHost: state.selfId || 'local',
+          ts: ts
+        });
+        if (privMap) {
+          bcMembers.forEach(function (member) {
+            if (!member || member.role !== 'player' || member.id === state.selfId) return;
+            if (!Object.prototype.hasOwnProperty.call(privMap, member.id)) return;
+            bc.postMessage({
+              type: 'stage_sync_priv_bc',
+              targetId: member.id,
+              gameId: resolved,
+              seq: nextSeq,
+              privateState: privMap[member.id],
+              fromHost: state.selfId || 'local',
+              ts: ts
+            });
+          });
+        }
+      } catch (_e) { /* noop */ }
+    }
+  }
+
+  function sendControllerInput(gameId, action, payload) {
+    if (state.role === 'tv') return false;
+    var resolved = resolveSlugAlias(gameId || state.activeGameSlug || '');
+    var cleanAct = String(action || '').trim();
+    if (!cleanAct || !/^[a-zA-Z0-9_-]{1,32}$/.test(cleanAct)) return false;
+    var obj = isPlainObject(payload) ? payload : {};
+    if (state.transport === 'ws') {
+      return sendRaw({
+        type: 'controller_input',
+        gameId: resolved,
+        action: cleanAct,
+        payload: obj,
+        ts: Date.now()
+      });
+    }
+    if (state.transport === 'broadcast' && bc) {
+      var bcMsg = {
+        type: 'controller_input_bc',
+        targetRole: 'host',
+        gameId: resolved,
+        action: cleanAct,
+        payload: obj,
+        fromId: state.selfId || 'local',
+        fromName: state.name,
+        fromRole: state.role,
+        ts: Date.now()
+      };
+      if (state.role === 'host') handleBcMsg(bcMsg);
+      return sendRaw(bcMsg);
+    }
+    return false;
+  }
+
+  function sendSoundboard(clip) {
+    var cleanClip = String(clip || '').trim().toLowerCase();
+    if (SOUNDBOARD_CLIPS.indexOf(cleanClip) === -1) return false;
+    if (state.role === 'tv') return false;
+
+    if (state.transport === 'ws') {
+      // Server validates 1.2s cooldown authoritatively and broadcasts to ALL clients (including sender)
+      return sendRaw({ type: 'soundboard', clip: cleanClip, ts: Date.now() });
+    }
+
+    var now = Date.now();
+    var elapsed = now - lastLocalSoundboardAt;
+    if (lastLocalSoundboardAt > 0 && elapsed < SOUNDBOARD_COOLDOWN_MS) {
+      emit('error', {
+        code: 'soundboard_cooldown',
+        message: 'Soundboard cooling down.',
+        retryAfterMs: SOUNDBOARD_COOLDOWN_MS - elapsed
+      });
+      return false;
+    }
+    lastLocalSoundboardAt = now;
+    var evt = {
+      type: 'soundboard',
+      clip: cleanClip,
+      fromId: state.selfId || 'local',
+      fromName: state.name,
+      fromRole: state.role,
+      ts: now
     };
-    sendRaw(msg);
+    emit('soundboard', evt);
+    if (state.transport === 'broadcast' && bc) sendRaw(evt);
+    return true;
+  }
+
+  function isHost() {
+    return Boolean(state.connected && state.role === 'host');
+  }
+
+  function isController() {
+    return Boolean(state.connected && (state.role === 'player' || state.role === 'audience'));
+  }
+
+  function isTv() {
+    return Boolean(state.connected && state.role === 'tv');
+  }
+
+  function isAudience() {
+    return Boolean(state.connected && state.role === 'audience');
+  }
+
+  function getMyId() {
+    return state.selfId || '';
+  }
+
+  function getPlayers() {
+    return state.players.slice();
+  }
+
+  function isLiveMultiplayer() {
+    if (!state.connected) return false;
+    if (state.role !== 'host') return true;
+    var remotePlayers = 0;
+    for (var i = 0; i < state.players.length; i++) {
+      if (state.players[i].id !== state.selfId) remotePlayers++;
+    }
+    return remotePlayers > 0 || state.tvCount > 0 || state.audience.length > 0;
+  }
+
+  function getLastStageSync(gameId) {
+    var resolved = resolveSlugAlias(gameId || state.activeGameSlug || '');
+    return (resolved && lastStageByGame[resolved]) ? lastStageByGame[resolved] : null;
+  }
+
+  function renderControllerShell(opts) {
+    var o = opts || {};
+    var zh = o.lang === 'zh';
+    var title = o.title || (zh ? '手机手柄' : 'Phone Controller');
+    var subtitle = o.subtitle || '';
+    var code = state.roomCode || o.roomCode || '----';
+    var roleText = state.role === 'audience'
+      ? (zh ? '观众席' : 'AUDIENCE')
+      : (zh ? '玩家' : 'PLAYER');
+    var connText = state.connected
+      ? (zh ? '已连接' : 'LIVE')
+      : (zh ? '重连中…' : 'RECONNECTING');
+    var body = o.bodyHtml || '';
+    var showSb = o.showSoundboard !== false;
+    var sbHtml = '';
+    if (showSb) {
+      var pads = SOUNDBOARD_META.map(function (c) {
+        var lbl = zh ? c.labelZh : c.labelEn;
+        return (
+          '<button type="button" class="cl-sb-pad" data-soundboard-clip="' + escapeAttr(c.id) + '" aria-label="' + escapeAttr(lbl) + '">' +
+            '<span class="cl-sb-emoji" aria-hidden="true">' + c.emoji + '</span>' +
+            '<span class="cl-sb-label">' + escapeAttr(lbl) + '</span>' +
+          '</button>'
+        );
+      }).join('');
+      sbHtml = '<div class="cl-phone-soundboard" role="group" aria-label="' + (zh ? '实时音效板' : 'Live Soundboard') + '">' + pads + '</div>';
+    }
+    return (
+      '<section class="cl-phone-ctrl" data-role="controller-shell">' +
+        '<header class="cl-phone-ctrl-head">' +
+          '<div class="cl-phone-ctrl-meta">' +
+            '<span class="cl-role-badge cl-role-badge--' + escapeAttr(state.role) + '">' + escapeAttr(roleText) + '</span>' +
+            '<span class="cl-phone-ctrl-room">' + escapeAttr(code) + '</span>' +
+            '<span class="cl-phone-ctrl-conn' + (state.connected ? ' is-live' : '') + '">' + escapeAttr(connText) + '</span>' +
+          '</div>' +
+          '<h2 class="cl-phone-ctrl-title">' + escapeAttr(title) + '</h2>' +
+          (subtitle ? '<p class="cl-phone-ctrl-sub">' + escapeAttr(subtitle) + '</p>' : '') +
+        '</header>' +
+        '<div class="cl-phone-ctrl-body">' + body + '</div>' +
+        sbHtml +
+      '</section>'
+    );
   }
 
   function sendEyesUp(headlineEn, headlineZh) {
@@ -1124,7 +1533,18 @@
     castGameVote: castGameVote,
     switchGame: switchGame,
     broadcastStage: broadcastStage,
+    sendControllerInput: sendControllerInput,
+    sendSoundboard: sendSoundboard,
     sendEyesUp: sendEyesUp,
-    castAudienceVote: castAudienceVote
+    castAudienceVote: castAudienceVote,
+    isHost: isHost,
+    isController: isController,
+    isTv: isTv,
+    isAudience: isAudience,
+    getMyId: getMyId,
+    getPlayers: getPlayers,
+    isLiveMultiplayer: isLiveMultiplayer,
+    getLastStageSync: getLastStageSync,
+    renderControllerShell: renderControllerShell
   };
 })(typeof window !== 'undefined' ? window : globalThis);

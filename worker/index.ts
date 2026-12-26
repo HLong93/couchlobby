@@ -317,7 +317,7 @@ export default {
       return jsonResponse({
         ok: true,
         service: "couchlobby",
-        version: "11.0.0",
+        version: "12.0.0",
         games: GAMES_REGISTRY.length,
         guides: GUIDES.length,
         environment: env.ENVIRONMENT ?? "production",
@@ -401,11 +401,12 @@ export default {
 
     // Static assets & SPA app fallback (/, /tv, /join/:code, game routes)
     if (env.ASSETS) {
+      const slugCandidate = pathname.slice(1) === "quiz-showdown" ? "relay-trivia" : pathname.slice(1);
       const isAppRoute =
         pathname === "/" ||
         pathname === "/tv" ||
         /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(getGameBySlug(pathname.slice(1)));
+        Boolean(getGameBySlug(slugCandidate));
 
       if (!isAppRoute) {
         const assetResp = await env.ASSETS.fetch(request);

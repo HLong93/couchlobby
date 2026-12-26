@@ -452,10 +452,22 @@
     const roundTimeouts = new Set();
     const listeners = [];
     const subListeners = [];
+    const liveUnsubs = [];
     let dead = false;
 
     return {
       isDead: () => dead,
+      onLive(evt, fn, ctx) {
+        try {
+          const lv = (ctx && ctx.live) || (typeof window !== 'undefined' && window.CL_LIVE);
+          if (!lv || typeof lv.on !== 'function') return null;
+          const handler = (data) => { if (!dead) fn(data); };
+          lv.on(evt, handler);
+          const unsub = () => { try { if (typeof lv.off === 'function') lv.off(evt, handler); } catch (_) {} };
+          liveUnsubs.push(unsub);
+          return unsub;
+        } catch (_) { return null; }
+      },
       setInterval(fn, ms, roundScoped) {
         const id = window.setInterval(() => { if (!dead) fn(); }, ms);
         intervals.add(id);
@@ -511,6 +523,10 @@
           const l = subListeners.pop();
           l.target.removeEventListener(l.ev, l.fn, l.opts);
         }
+        while (liveUnsubs.length) {
+          const u = liveUnsubs.pop();
+          try { u(); } catch (_) {}
+        }
         listeners.forEach(l => l.target.removeEventListener(l.ev, l.fn, l.opts));
         listeners.length = 0;
       }
@@ -562,12 +578,62 @@
     } catch (_) {}
   }
 
-  function burst(ctx, target, preset) {
+  function burst(ctx, target, preset, opts) {
     try {
       const a = atmoOf(ctx);
-      if (target && a && typeof a.burstFromEl === 'function') { a.burstFromEl(target, preset || 'gold'); return; }
-      if (ctx && typeof ctx.burstAt === 'function') { ctx.burstAt(null, preset || 'gold'); return; }
-      if (a && typeof a.burstAt === 'function') { a.burstAt(null, null, preset || 'gold'); }
+      if (target && a && typeof a.burstFromEl === 'function') { a.burstFromEl(target, preset || 'gold', opts); return; }
+      if (ctx && typeof ctx.burstAt === 'function') { ctx.burstAt(null, preset || 'gold', opts); return; }
+      if (a && typeof a.burstAt === 'function') { a.burstAt(null, null, preset || 'gold', opts); }
+    } catch (_) {}
+  }
+
+  function hostQuip(ctx, mood, en, zh, vars) {
+    try {
+      let e = en, z = zh;
+      if (vars && typeof vars === 'object') {
+        Object.keys(vars).forEach(k => {
+          const re = new RegExp('\\{' + k + '\\}', 'g');
+          e = e.replace(re, String(vars[k]));
+          z = z.replace(re, String(vars[k]));
+        });
+      }
+      if (ctx && typeof ctx.hostQuip === 'function') { ctx.hostQuip(mood, e, z); return; }
+      if (typeof window !== 'undefined' && window.CL_HOST && typeof window.CL_HOST.say === 'function') {
+        window.CL_HOST.say(mood, e, z);
+      }
+    } catch (_) {}
+  }
+
+  function liveInfo(ctx) {
+    const lv = (ctx && ctx.live) || (typeof window !== 'undefined' && window.CL_LIVE) || null;
+    const mode = (ctx && ctx.liveMode) || (lv && typeof lv.getStatus === 'function' && lv.getStatus().connected
+      ? (lv.isHost && lv.isHost() ? 'host' : (lv.isTv && lv.isTv() ? 'tv' : (lv.isAudience && lv.isAudience() ? 'audience' : 'controller')))
+      : 'local');
+    const isLive = mode !== 'local' && !!lv;
+    const isHost = mode === 'host';
+    const isController = mode === 'controller';
+    const isTv = mode === 'tv';
+    const isAudience = mode === 'audience';
+    const myId = (ctx && ctx.myId) || (lv && typeof lv.getMyId === 'function' ? lv.getMyId() : '') || '';
+    const livePlayers = (isLive && Array.isArray(ctx && ctx.livePlayers) && ctx.livePlayers.length)
+      ? ctx.livePlayers
+      : (isLive && lv && typeof lv.getPlayers === 'function' ? lv.getPlayers() : []);
+    return { lv, mode, isLive, isHost, isController, isTv, isAudience, myId, livePlayers };
+  }
+
+  function liveBroadcast(ctx, game, seq, publicState, privateByPlayer) {
+    try {
+      const li = liveInfo(ctx);
+      if (!li.isHost || !li.lv || typeof li.lv.broadcastStage !== 'function') return;
+      li.lv.broadcastStage(game.slug, Object.assign({ seq }, publicState || {}), privateByPlayer || undefined);
+    } catch (_) {}
+  }
+
+  function liveSendInput(ctx, game, action, payload) {
+    try {
+      const li = liveInfo(ctx);
+      if (!li.lv || typeof li.lv.sendControllerInput !== 'function') return;
+      li.lv.sendControllerInput(game.slug, action, payload || {});
     } catch (_) {}
   }
 
@@ -1025,6 +1091,19 @@
     const variant = (game.engineConfig && game.engineConfig.variant) || 'word_pair';
     const baseTimer = (game.engineConfig && game.engineConfig.timerSeconds) || 180;
     const isBotMode = ctx.botMode !== false && ctx.playMode !== 'pass';
+    const li = liveInfo(ctx);
+    const liveWm = li.isLive && variant === 'word_pair';
+    let liveSeq = 0;
+    let wmRemoteState = null;
+    let wmPrivate = null;
+    let wmClueDraft = '';
+    let wmVotedId = '';
+    let wmPeekedIds = new Set();
+    let wmVoteMap = {}; // host-only: { [fromId]: targetId }
+    let wmPublicClues = []; // host-only/public: [{ fromId, name, text }]
+    let wmPeekOpen = false;
+    let wmLastCaught = false;
+    let wmLastReveal = null;
     let names = playersOf(ctx);
     if (variant === 'micro_mafia' && isBotMode && names.length < 5) {
       const extras = ['Zoe', 'Noah', 'Mia', 'Eli', 'Ava'];
@@ -1471,7 +1550,7 @@
           ${phase === 'deal' ? `
             <div class="cl-soc-between" style="margin-bottom:8px;">
               <small style="font-weight:700;opacity:0.86;">${esc(holdEnabled ? t('Press & hold wax seal to peek privately.', '按住红色火漆印私密查看。') : t('Tap a folder to peek privately.', '轻点档案查看身份。'))}</small>
-              <span class="cl-pill" data-role="e01-peeked-pill">${peeked.size}/${names.length} ${esc(t('peeked', '已查看'))}</span>
+              <span class="cl-pill" data-role="e01-peeked-pill">${isBotMode ? (peeked.has(0) ? 1 : 0) : peeked.size}/${isBotMode ? 1 : names.length} ${esc(t('peeked', '已查看'))}</span>
             </div>
             <div class="cl-flip-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;padding-top:10px;">
               ${names.map((n, i) => {
@@ -1570,14 +1649,17 @@
               <div class="cl-soc-grid">
                 ${names.map((n, i) => {
                   const rInfo = isTarot ? roleLabelOf(nvState.roleNow[i]) : { en: outsiders.has(i) ? meta.outsiderEn : 'Crew', zh: outsiders.has(i) ? meta.outsiderZh : '好人阵营', col: outsiders.has(i) ? '#D94136' : '#10B981' };
+                  const votersFor = Object.entries(botVotes).filter(([, tIdx]) => tIdx === i).map(([bIdx]) => names[Number(bIdx)]);
                   return `<div style="padding:10px;border-radius:12px;background:#FFFBF0;border:1.5px solid ${rInfo.col};color:#1D1712;">
                     ${avatar(ctx, n, i, 34)}<div style="font-weight:800;margin-top:4px;">${esc(n)}</div>
                     <span class="cl-badge" style="margin-top:4px;background:${rInfo.col};color:${rInfo.en === 'Robber' ? '#181123' : '#FFFFFF'};">${esc(t(rInfo.en, rInfo.zh))}</span>
+                    ${votersFor.length ? `<div class="cl-stamp-drop" data-wm-stamp="${i}" style="margin-top:6px;display:inline-block;padding:2px 6px;border-radius:4px;border:1.5px solid #D94136;color:#D94136;font-size:10px;font-weight:900;opacity:0;transition:opacity 0.2s ease;">${esc(votersFor.join(', '))}</div>` : ''}
                   </div>`;
                 }).join('')}
               </div>
               ${variant === 'grid_coordinate' ? renderGridBoard(true) : ''}
               <div class="cl-soc-row" style="margin-top:16px;">
+                <button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="open-victory">${ico(ctx, 'trophy')} ${esc(t('Victory Ceremony', '颁奖典礼'))}</button>
                 <button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${ico(ctx, 'refresh')} ${esc(t('Play Next Round', '再来一局'))}</button>
               </div>
             </div>
@@ -1617,7 +1699,7 @@
       function syncPeekUi(card, i) {
         card.classList.toggle('is-flipped', flipped.has(i));
         const pill = areaEl.querySelector('[data-role="e01-peeked-pill"]');
-        if (pill && phase === 'deal') pill.textContent = `${peeked.size}/${names.length} ${t('peeked', '已查看')}`;
+        if (pill && phase === 'deal') pill.textContent = `${isBotMode ? (peeked.has(0) ? 1 : 0) : peeked.size}/${isBotMode ? 1 : names.length} ${t('peeked', '已查看')}`;
       }
 
       const stopHold = () => {
@@ -1641,7 +1723,7 @@
           if (e.button != null && e.button !== 0) return;
           const i = Number(card.getAttribute('data-flip'));
           if (!holdEnabled) {
-            if (flipped.has(i)) flipped.delete(i); else { flipped.add(i); peeked.add(i); burst(ctx, card, 'wax'); haptic(ctx, 18); }
+            if (flipped.has(i)) flipped.delete(i); else { flipped.add(i); peeked.add(i); burst(ctx, card, 'wax', { minR: 54 }); haptic(ctx, 18); }
             sfx(ctx, 'waxCrack');
             syncPeekUi(card, i);
             return;
@@ -1658,7 +1740,7 @@
           }, 30, true);
           holdTimer = tr.setTimeout(() => {
             flipped.add(i); peeked.add(i);
-            sfx(ctx, 'waxCrack'); haptic(ctx, 18); burst(ctx, card, 'wax');
+            sfx(ctx, 'waxCrack'); haptic(ctx, 18); burst(ctx, card, 'wax', { minR: 54 });
             syncPeekUi(card, i);
             if (holdAnim) { tr.clearInterval(holdAnim); holdAnim = null; }
             if (ring) ring.style.setProperty('--hold-p', '100');
@@ -1732,7 +1814,6 @@
       }
       areaEl.querySelectorAll('[data-accuse]').forEach(b => b.addEventListener('click', () => {
         accusedIdx = Number(b.getAttribute('data-accuse'));
-        populateBotVotes(accusedIdx);
         sfx(ctx, 'stamp'); render();
       }));
       areaEl.querySelectorAll('[data-fib-in]').forEach(i => i.addEventListener('input', () => { fibState.s[Number(i.getAttribute('data-fib-in'))] = i.value; }));
@@ -1754,8 +1835,22 @@
         else if (act === 'start-discuss') {
           flipped.clear();
           if (variant === 'micro_mafia') phase = 'night';
-          else phase = 'discuss';
+          else {
+            phase = 'discuss';
+            if (!timerRunning) toggleTimer();
+            hostQuip(ctx, 'suspense', 'Clues out, eyes sharp. Someone here is already sweating.', '开始描述，擦亮眼睛。有人已经开始冒冷汗了。');
+          }
           sfx(ctx, 'press'); render();
+          if (liveWm && li.isHost) broadcastWmHost();
+        } else if (act === 'open-victory') {
+          triggerVictory(ctx, game, {
+            won: wmLastCaught,
+            headline: winnerBanner,
+            statLabel: t('Accused', '被指认'),
+            statValue: names[accusedIdx] || '—',
+            awardTitle: wmLastCaught ? t('Master Sleuths', '神探拍档') : t('Silver Tongue', '巧舌如簧'),
+            onPlayAgain: () => { round += 1; dealRound(); }
+          });
         } else if (act === 'nv-dawn') {
           nvState.claims = buildDawnClaims();
           phase = 'discuss';
@@ -1773,7 +1868,9 @@
         } else if (act === 'reveal-role') {
           stopTimer();
           setDanger(ctx, 0);
+          populateBotVotes(accusedIdx);
           const caught = variant === 'micro_mafia' ? nvState.roleNow[accusedIdx] === 'shadow' : roundData.outsiders.has(accusedIdx);
+          wmLastCaught = caught;
           runSuspense(ctx, 'Unmasking the Mole…', '正在揭晓卧底真身…', 540, () => {
             if (tr.isDead()) return;
             phase = 'reveal';
@@ -1783,27 +1880,27 @@
                 const bad = variant === 'micro_mafia' ? nvState.roleNow[i] === 'shadow' : roundData.outsiders.has(i);
                 if (!bad) award(ctx, i, 2);
               });
-              sfx(ctx, 'crowdCheer'); popConfetti(ctx, areaEl); burst(ctx, null, 'gold');
+              sfx(ctx, 'crowdCheer'); popConfetti(ctx, areaEl); burst(ctx, null, 'gold', { minR: 60 });
+              hostQuip(ctx, 'celebrate', 'Brilliant deduction! The Mole never stood a chance.', '精彩推理！卧底插翅难逃。');
             } else {
               winnerBanner = voice(ctx, 'announcer.E01.verdictLost', 'The Mole Walked Free.', '卧底全身而退。');
               names.forEach((_, i) => {
                 const bad = variant === 'micro_mafia' ? nvState.roleNow[i] === 'shadow' : roundData.outsiders.has(i);
                 if (bad) award(ctx, i, 3);
               });
-              sfx(ctx, 'buzzer'); burst(ctx, null, 'crimson'); shake(ctx, 6, 260);
+              sfx(ctx, 'buzzer'); burst(ctx, null, 'crimson', { minR: 60 }); shake(ctx, 6, 260);
+              hostQuip(ctx, 'shock', 'The Mole walked right past everyone!', '卧底竟然全身而退了！');
             }
             render();
+            // Staggered 150ms ballot stamp slams on verdict cards
+            const stampEls = areaEl.querySelectorAll('[data-wm-stamp]');
+            stampEls.forEach((el, idx) => {
+              tr.setTimeout(() => { el.style.opacity = '1'; sfx(ctx, 'stamp'); }, 150 * (idx + 1), true);
+            });
             liveEyesUp(ctx, 'Eyes Up — Verdict Time!', '抬头看大屏 — 裁决揭晓！');
-            liveSync(ctx, game.slug, { phase: 'reveal', caught, winnerBanner, accused: names[accusedIdx] || '' });
+            if (liveWm && li.isHost) broadcastWmHost();
+            else liveSync(ctx, game.slug, { phase: 'reveal', caught, winnerBanner, accused: names[accusedIdx] || '' });
             if (typeof ctx.onRoundEnd === 'function') ctx.onRoundEnd({ variant, caught });
-            tr.setTimeout(() => triggerVictory(ctx, game, {
-              won: caught,
-              headline: winnerBanner,
-              statLabel: t('Accused', '被指认'),
-              statValue: names[accusedIdx] || '—',
-              awardTitle: caught ? t('Master Sleuths', '神探拍档') : t('Silver Tongue', '巧舌如簧'),
-              onPlayAgain: () => { round += 1; dealRound(); }
-            }), 650, true);
           });
         } else if (act === 'fib-toggle-hide') { fibState.hidden = !fibState.hidden; sfx(ctx, 'press'); render(); }
         else if (act === 'fib-start-vote') { phase = 'vote'; accusedIdx = -1; sfx(ctx, 'press'); render(); }
@@ -1817,7 +1914,135 @@
       }));
     }
 
+    /* --- V12 Live Multiplayer Word Mole (Host-authoritative, zero secret leak) --- */
+    function wmSeatPlayers() {
+      const ps = (li.livePlayers || []).filter(p => !p.role || p.role === 'player' || p.role === 'host');
+      return ps.length ? ps : names.map((n, i) => ({ id: 'local_' + i, name: n }));
+    }
+
+    function broadcastWmHost() {
+      if (!liveWm || !li.isHost) return;
+      const wp = roundData.wp || {};
+      const ps = wmSeatPlayers();
+      const priv = {};
+      ps.forEach((p, idx) => {
+        const isOut = roundData.outsiders.has(idx);
+        priv[p.id] = { word: isOut ? wp.decoy : wp.majority, category: wp.category, isMole: isOut };
+      });
+      liveSeq += 1;
+      const scArr = scoresOf(ctx, ps.length);
+      const pub = {
+        phase, round,
+        players: ps.map((p, idx) => ({ id: p.id, name: p.name, score: Number(scArr[idx] || 0) })),
+        peekedIds: Array.from(wmPeekedIds),
+        clues: wmPublicClues.slice(),
+        voteLockedIds: Object.keys(wmVoteMap),
+        reveal: phase === 'reveal' ? {
+          caught: wmLastCaught,
+          winnerBanner,
+          majority: wp.majority,
+          decoy: wp.decoy,
+          roles: ps.map((p, idx) => ({ id: p.id, name: p.name, isMole: roundData.outsiders.has(idx) })),
+          votes: wmVoteMap
+        } : null
+      };
+      liveBroadcast(ctx, game, liveSeq, pub, priv);
+    }
+
+    function renderWmRemoteView() {
+      const st = wmRemoteState || { phase: 'deal', round: 1, players: wmSeatPlayers(), peekedIds: [], clues: [], voteLockedIds: [], reveal: null };
+      const shellFn = li.lv && typeof li.lv.renderControllerShell === 'function' ? li.lv.renderControllerShell : null;
+      if (li.isTv || li.isAudience) {
+        const pubClues = st.clues || [];
+        const body = `<div style="text-align:center;">
+          <span class="cl-badge">${esc(t(`WORD MOLE · ROUND ${st.round || 1}`, `词海卧底 · 第 ${st.round || 1} 轮`))}</span>
+          <h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(26px,3.6vw,42px);margin:10px 0;">${esc(st.phase === 'deal' ? t('Check your phone for your secret word!', '请看手机上的私密词语！') : st.phase === 'discuss' ? t('Live Clues From the Table', '全场实时线索') : st.phase === 'vote' ? t('Cast Your Votes on Your Phone!', '请在手机上投票！') : (st.reveal && st.reveal.winnerBanner) || t('Verdict Revealed!', '裁决揭晓！'))}</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0;">
+            ${(st.players || []).map(p => `<span class="cl-pill">${esc(p.name)} ${(st.peekedIds || []).includes(p.id) ? '✓' : '…'}${(st.voteLockedIds || []).includes(p.id) ? ' · 🗳' : ''}</span>`).join('')}
+          </div>
+          ${pubClues.length ? `<div class="cl-dossier-card" style="padding:16px;text-align:left;max-width:720px;margin:12px auto;">${pubClues.map(c => `<div style="padding:8px 4px;border-bottom:1px dashed rgba(29,23,18,0.18);font-size:18px;"><strong>${esc(c.name)}:</strong> “${esc(c.text)}”</div>`).join('')}</div>` : ''}
+          ${st.phase === 'reveal' && st.reveal ? `<div class="cl-verdict-card" style="max-width:760px;margin:14px auto;"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Majority: ','平民词：'))}<strong>${esc(st.reveal.majority)}</strong> · ${esc(t('Decoy: ','卧底词：'))}<strong>${esc(st.reveal.decoy)}</strong></p></div>` : ''}
+        </div>`;
+        const wmRows = (st.players || []).slice().sort((a, b) => (Number(b.score || 0) - Number(a.score || 0)));
+        const wmRail = `<div class="cl-rail-block"><div class="cl-rail-title" style="margin-bottom:8px;">${esc(t('Detective Table', '侦探积分榜'))}</div>${wmRows.map((p, ri) => `<div class="cl-podium-row"><span class="cl-podium-rank">#${ri + 1}</span><span style="flex:1;font-weight:700;">${esc(p.name)}</span><span class="cl-podium-pts">${Number(p.score || 0)}</span></div>`).join('')}</div>`;
+        areaEl.innerHTML = arenaWrap(body, wmRail, ctx, game);
+        return;
+      }
+      // Phone Controller view (private secret card + clue + vote)
+      const privWord = wmPrivate && wmPrivate.word ? wmPrivate.word : '…';
+      const privCat = wmPrivate && wmPrivate.category ? wmPrivate.category : '';
+      const header = shellFn ? shellFn({ title: t('Word Mole', '词海卧底'), phase: st.phase, role: 'controller' }) : '';
+      let body = `${header}<div class="cl-phone-ctrl" style="text-align:center;display:grid;gap:12px;">
+        <div class="cl-dossier-card" data-role="private-word-card" style="padding:22px 16px;cursor:pointer;" data-action="wm-toggle-peek">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;color:#9B2C2C;">${esc(t('YOUR PRIVATE WORD — DO NOT SHOW', '你的私密词语 — 切勿示人'))}</div>
+          <div style="font-size:30px;font-weight:900;margin:12px 0;color:#1D1712;">${wmPeekOpen ? esc(privWord) : esc(t('TAP TO PEEK', '点击偷看'))}</div>
+          ${wmPeekOpen && privCat ? `<span class="cl-badge" style="background:#0F3D34;color:#FAF5EC;">${esc(privCat)}</span>` : ''}
+        </div>`;
+      if (st.phase === 'discuss') {
+        body += `<div class="cl-soc-row"><input id="wmCtrlClue" class="cl-input" type="text" value="${esc(wmClueDraft)}" style="flex:1;min-height:52px;" placeholder="${esc(t('Write one subtle clue…','写下你的微妙线索…'))}"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" style="min-height:52px;" data-action="wm-send-clue">${esc(t('Send Clue','发送线索'))}</button></div>`;
+      } else if (st.phase === 'vote') {
+        body += `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+          ${(st.players || []).map(p => `<button type="button" class="cl-ballot-card ${wmVotedId === p.id ? 'is-selected' : ''}" data-wm-vote-id="${esc(p.id)}" style="min-height:60px;font-weight:800;">${esc(p.name)}</button>`).join('')}
+        </div>`;
+      } else if (st.phase === 'reveal' && st.reveal) {
+        body += `<div class="cl-verdict-card"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Majority: ','平民词：'))}<strong>${esc(st.reveal.majority)}</strong> · ${esc(t('Decoy: ','卧底词：'))}<strong>${esc(st.reveal.decoy)}</strong></p></div>`;
+      }
+      body += `</div>`;
+      areaEl.innerHTML = arenaWrap(body, '', ctx, game);
+      areaEl.querySelector('[data-action="wm-toggle-peek"]')?.addEventListener('click', () => {
+        wmPeekOpen = !wmPeekOpen; sfx(ctx, 'waxCrack');
+        if (wmPeekOpen) liveSendInput(ctx, game, 'peeked', {});
+        renderWmRemoteView();
+      });
+      const ci = areaEl.querySelector('#wmCtrlClue');
+      if (ci) ci.addEventListener('input', () => { wmClueDraft = ci.value; });
+      areaEl.querySelector('[data-action="wm-send-clue"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#wmCtrlClue')?.value || wmClueDraft || '').trim();
+        if (!val) return;
+        wmClueDraft = '';
+        liveSendInput(ctx, game, 'submit_clue', { text: val });
+        sfx(ctx, 'stamp'); renderWmRemoteView();
+      });
+      areaEl.querySelectorAll('[data-wm-vote-id]').forEach(b => b.addEventListener('click', () => {
+        wmVotedId = b.getAttribute('data-wm-vote-id');
+        liveSendInput(ctx, game, 'cast_vote', { targetId: wmVotedId });
+        sfx(ctx, 'stamp'); renderWmRemoteView();
+      }));
+    }
+
+    if (liveWm) {
+      tr.onLive('stage_sync', (ev) => {
+        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug)) return;
+        if (li.isHost) return;
+        wmRemoteState = ev.state || ev.publicPatch || wmRemoteState;
+        if (ev.privateState !== undefined) wmPrivate = ev.privateState;
+        renderWmRemoteView();
+      }, ctx);
+      if (li.isHost) {
+        tr.onLive('controller_input', (ev) => {
+          if (!ev || ev.gameId !== game.slug) return;
+          if (ev.action === 'peeked' && ev.fromId) { wmPeekedIds.add(ev.fromId); broadcastWmHost(); render(); }
+          else if (ev.action === 'submit_clue' && ev.payload && ev.payload.text) {
+            wmPublicClues.push({ fromId: ev.fromId, name: ev.fromName, text: String(ev.payload.text).slice(0, 80) });
+            const pIdx = names.indexOf(ev.fromName);
+            if (!clueEntries.some(c => c.name === ev.fromName)) clueEntries.push({ playerIdx: pIdx >= 0 ? pIdx : 0, name: ev.fromName, text: String(ev.payload.text).slice(0, 80) });
+            broadcastWmHost(); render();
+          } else if (ev.action === 'cast_vote' && ev.fromId && ev.payload && ev.payload.targetId) {
+            wmVoteMap[ev.fromId] = ev.payload.targetId;
+            broadcastWmHost(); render();
+          }
+        }, ctx);
+      }
+      if (!li.isHost && li.lv && typeof li.lv.getLastStageSync === 'function') {
+        const cached = li.lv.getLastStageSync(game.slug);
+        if (cached) { wmRemoteState = cached.state || cached.publicPatch || null; wmPrivate = cached.privateState || null; }
+        renderWmRemoteView();
+        return () => { setDanger(ctx, 0); tr.cleanup(); };
+      }
+    }
+
     dealRound();
+    if (liveWm && li.isHost) broadcastWmHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 
@@ -1907,7 +2132,15 @@
         if (vig) vig.style.opacity = timerLeft <= 5 && timerLeft > 0 ? '1' : '0';
         setDanger(ctx, timerLeft < 10 ? (10 - timerLeft) / 10 : 0);
         if (timerLeft <= 5 && timerLeft > 0) sfx(ctx, 'heartbeat');
-        if (timerLeft === 0) { stopTimer(); setDanger(ctx, 0); }
+        if (timerLeft === 0) {
+          stopTimer(); setDanger(ctx, 0);
+          if (phase === 'submit' && entries.length === 0) {
+            const bank = lookupBotBank();
+            entries.push({ authorIdx: 0, text: bank.houseLine, isTruth: false, votes: 0, stamps: [] });
+            hostQuip(ctx, 'roast', 'Saved by the House Line!', '官方金句救场成功！');
+          }
+          if (phase === 'submit') { fillBotReplies(); openBallot(); }
+        }
       }, 1000, true);
     }
 
@@ -1999,31 +2232,43 @@
           ballotOrder[bIdx].stamps.push(Number(vStr));
         }
       });
-      runSuspense(ctx, 'Counting the Laughs…', '全场投票统计中…', 460, () => {
-        if (tr.isDead()) return;
-        phase = 'tally';
-        if (variant === 'bluff_trivia') {
-          const truthIdx = ballotOrder.findIndex(b => b.isTruth);
-          Object.entries(voterPicks).forEach(([vStr, bIdx]) => {
-            const v = Number(vStr);
-            if (bIdx === truthIdx) award(ctx, v, 200);
-            else if (ballotOrder[bIdx] && ballotOrder[bIdx].authorIdx >= 0) award(ctx, ballotOrder[bIdx].authorIdx, 100);
-          });
-          resultNote = t('Truth spot: +200 · Each fooled player: +100', '猜中真相 +200 · 每骗到一人 +100');
-        } else {
-          const maxV = Math.max(0, ...ballotOrder.map(b => b.votes));
-          const winners = ballotOrder.filter(b => b.votes === maxV && maxV > 0);
-          const sweep = maxV === names.length;
-          winners.forEach(w => { if (w.authorIdx >= 0) award(ctx, w.authorIdx, sweep ? 400 : 200); });
-          resultNote = sweep ? t('CLEAN SWEEP! +400', '全票横扫！+400') : (winners.length ? `${winners.map(w => names[w.authorIdx] || '').join(', ')} +200` : t('Votes tied!', '票数持平！'));
+      phase = 'tally';
+      if (variant === 'bluff_trivia') {
+        const truthIdx = ballotOrder.findIndex(b => b.isTruth);
+        Object.entries(voterPicks).forEach(([vStr, bIdx]) => {
+          const v = Number(vStr);
+          if (bIdx === truthIdx) award(ctx, v, 200);
+          else if (ballotOrder[bIdx] && ballotOrder[bIdx].authorIdx >= 0) award(ctx, ballotOrder[bIdx].authorIdx, 100);
+        });
+        const maxFooled = Math.max(0, ...ballotOrder.filter(b => !b.isTruth).map(b => b.votes));
+        if (maxFooled >= 2) {
+          const slick = ballotOrder.find(b => !b.isTruth && b.votes === maxFooled);
+          hostQuip(ctx, 'hype', '{name} just sold the whole table!', '{name} 刚把全场都骗到了！', { name: (slick && names[slick.authorIdx]) || t('Someone', '有人') });
         }
+        resultNote = t('Truth spot: +200 · Each fooled player: +100', '猜中真相 +200 · 每骗到一人 +100');
+      } else {
+        const maxV = Math.max(0, ...ballotOrder.map(b => b.votes));
+        const winners = ballotOrder.filter(b => b.votes === maxV && maxV > 0);
+        const sweep = maxV === names.length;
+        winners.forEach(w => { if (w.authorIdx >= 0) award(ctx, w.authorIdx, sweep ? 400 : 200); });
+        if (sweep) hostQuip(ctx, 'celebrate', 'Clean sweep! Give them the microphone!', '全票横扫！把麦克风颁给他！');
+        resultNote = sweep ? t('CLEAN SWEEP! +400', '全票横扫！+400') : (winners.length ? `${winners.map(w => names[w.authorIdx] || '').join(', ')} +200` : t('Votes tied!', '票数持平！'));
+      }
+      render();
+      // 3-beat reveal: 180ms staggered voter stamps -> drumroll -> cheer + burst
+      const stampEls = areaEl.querySelectorAll('.cl-stamp-drop');
+      stampEls.forEach((el, idx) => {
+        el.style.opacity = '0';
+        tr.setTimeout(() => { el.style.opacity = '1'; sfx(ctx, 'stamp'); }, 180 * (idx + 1), true);
+      });
+      tr.setTimeout(() => sfx(ctx, 'drumroll'), Math.min(480, 180 * stampEls.length), true);
+      tr.setTimeout(() => {
         sfx(ctx, 'crowdCheer');
         burst(ctx, null, 'gold');
         popConfetti(ctx, areaEl);
         liveSync(ctx, game.slug, { phase: 'tally', resultNote });
         if (typeof ctx.onRoundEnd === 'function') ctx.onRoundEnd({ variant, round });
-        render();
-      });
+      }, 550, true);
     }
 
     function renderPromptHeader() {
@@ -2182,7 +2427,15 @@
       areaEl.querySelectorAll('[data-vote-ballot]').forEach(b => b.addEventListener('click', () => {
         voterPicks[currentVoter] = Number(b.getAttribute('data-vote-ballot'));
         sfx(ctx, 'stamp');
-        if (currentVoter + 1 < names.length) { currentVoter += 1; render(); } else finalizeTally();
+        const autoBotVote = ctx.botMode !== false && ctx.playMode !== 'pass' && currentVoter === 0 && names.length > 1;
+        if (autoBotVote) {
+          for (let vi = 1; vi < names.length; vi++) {
+            voterPicks[vi] = Math.floor(Math.random() * ballotOrder.length);
+          }
+          currentVoter = names.length;
+          finalizeTally();
+        } else if (currentVoter + 1 < names.length) { currentVoter += 1; render(); }
+        else finalizeTally();
       }));
       areaEl.querySelectorAll('[data-duel-win]').forEach(b => b.addEventListener('click', () => {
         const pickIdx = Number(b.getAttribute('data-duel-win'));
@@ -2227,8 +2480,12 @@
           if (!val) return;
           entries.push({ authorIdx: entries.length, text: val, isTruth: false, votes: 0, stamps: [] });
           draftText = ''; sfx(ctx, 'cardSlap');
-          if (ctx.botMode !== false && ctx.playMode !== 'pass' && entries.length === 1 && entries.length < names.length) {
+          const botAuto = ctx.botMode !== false && ctx.playMode !== 'pass' && entries.length === 1 && entries.length < names.length;
+          if (botAuto) {
             fillBotReplies();
+            render();
+            tr.setTimeout(() => { if (!tr.isDead() && phase === 'submit') openBallot(); }, 550, true);
+            return;
           }
           render();
         } else if (a === 'use-house-line') {
@@ -2294,7 +2551,120 @@
       }));
     }
 
+    const e02Li = liveInfo(ctx);
+    const liveE02 = e02Li.isLive && (variant === 'wit_duel' || variant === 'head_to_head' || variant === 'bluff_trivia' || game.slug === 'wit-duel' || game.slug === 'bluffopedia');
+    let e02Seq = 0, e02Remote = null, e02Priv = null, e02EntriesById = {}, e02VotesById = {}, e02Draft = '', e02VotedChoice = '';
+
+    function e02BroadcastHost() {
+      if (!liveE02 || !e02Li.isHost) return;
+      const pText = variant === 'bluff_trivia' ? (promptObj && promptObj.q) : (promptObj && promptObj.text);
+      const ballotPub = ballotOrder.map((b, i) => ({ choiceId: b.choiceId || ('c' + i), text: b.text }));
+      const priv = {};
+      (e02Li.livePlayers || []).forEach(p => {
+        const ownEntry = e02EntriesById[p.id];
+        const ownChoice = ballotOrder.find(b => b.fromId && b.fromId === p.id);
+        priv[p.id] = { submitted: !!ownEntry, ownChoiceId: ownChoice ? ownChoice.choiceId : null };
+      });
+      e02Seq += 1;
+      liveBroadcast(ctx, game, e02Seq, {
+        phase, round, totalRounds, promptText: pText || '',
+        submittedIds: Object.keys(e02EntriesById),
+        ballot: ballotPub,
+        voteCount: Object.keys(e02VotesById).length,
+        tally: phase === 'tally' ? ballotOrder.map(b => ({ text: b.text, votes: b.votes, isTruth: !!b.isTruth, author: b.authorIdx >= 0 ? names[b.authorIdx] : (b.fromName || t('Fact','真相')) })) : null,
+        resultNote: phase === 'tally' ? resultNote : ''
+      }, priv);
+    }
+
+    function renderE02Remote() {
+      const st = e02Remote || { phase: 'submit', round: 1, totalRounds, promptText: '', submittedIds: [], ballot: [], tally: null };
+      const shellFn = e02Li.lv && typeof e02Li.lv.renderControllerShell === 'function' ? e02Li.lv.renderControllerShell : null;
+      if (e02Li.isTv || e02Li.isAudience) {
+        let b = `<div style="text-align:center;"><span class="cl-badge">${esc(game.name)} · ${esc(t(`Round ${st.round || 1}/${st.totalRounds || 3}`, `第 ${st.round || 1}/${st.totalRounds || 3} 轮`))}</span><h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:12px 0;">${esc(st.promptText || '')}</h2>`;
+        if (st.phase === 'vote') {
+          b += `<div class="cl-ballot-grid" style="max-width:780px;margin:14px auto;">${(st.ballot || []).map(c => `<div class="cl-comedy-card" style="cursor:default;font-size:20px;font-weight:800;">“${esc(c.text)}”</div>`).join('')}</div>`;
+          if (e02Li.isAudience) {
+            b += `<div style="display:grid;gap:8px;max-width:480px;margin:12px auto;">${(st.ballot || []).map(c => `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-e02-vote-cid="${esc(c.choiceId)}" style="min-height:52px;">${esc(c.text)}</button>`).join('')}</div>`;
+          }
+        } else if (st.phase === 'tally' && st.tally) {
+          b += `<div style="display:grid;gap:10px;max-width:760px;margin:12px auto;">${st.tally.map(it => `<div class="cl-comedy-card" style="cursor:default;text-align:left;${it.isTruth ? 'border:2.5px solid #10B981;' : ''}"><strong>“${esc(it.text)}”</strong> — <span>${esc(it.author)} (${it.votes})</span></div>`).join('')}</div>`;
+        } else {
+          b += `<div style="opacity:0.82;margin-top:10px;">${(st.submittedIds || []).length} ${esc(t('locked in!','已锁定！'))}</div>`;
+        }
+        b += `</div>`;
+        areaEl.innerHTML = arenaWrap(b, railStandingsHtml(ctx, -1, true, t('Comedy Standings','喜剧积分榜')), ctx, game);
+        if (e02Li.isAudience) {
+          areaEl.querySelectorAll('[data-e02-vote-cid]').forEach(btn => btn.addEventListener('click', () => {
+            liveSendInput(ctx, game, 'vote_entry', { choiceId: btn.getAttribute('data-e02-vote-cid') });
+            sfx(ctx, 'stamp');
+          }));
+        }
+        return;
+      }
+      const header = shellFn ? shellFn({ title: game.name, phase: st.phase, role: 'controller' }) : '';
+      let b = `${header}<div class="cl-phone-ctrl" style="text-align:center;display:grid;gap:12px;"><div class="cl-prompt-card"><h3>${esc(st.promptText || '')}</h3></div>`;
+      if (st.phase === 'submit') {
+        if (e02Priv && e02Priv.submitted) b += `<div class="cl-badge" style="background:#10B981;color:#FFFFFF;padding:10px;">✓ ${esc(t('Locked In! Eyes on the TV.', '已锁定！请看大屏。'))}</div>`;
+        else b += `<input id="e02CtrlIn" class="cl-input" type="text" maxlength="80" value="${esc(e02Draft)}" style="min-height:54px;" placeholder="${esc(t('Drop your punchline…','写下你的绝妙回答…'))}"/><div class="cl-soc-row"><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e02-ctrl-send" style="min-height:54px;flex:1;">${esc(t('Lock In','锁定'))}</button><button type="button" class="cl-btn cl-btn-ghost" data-action="e02-ctrl-house" style="min-height:54px;">${esc(t('House Line','官方金句'))}</button></div>`;
+      } else if (st.phase === 'vote') {
+        const ownId = e02Priv && e02Priv.ownChoiceId;
+        b += `<div style="display:grid;gap:10px;">${(st.ballot || []).map(c => `<button type="button" class="cl-comedy-card ${e02VotedChoice === c.choiceId ? 'is-selected' : ''}" data-e02-vote-cid="${esc(c.choiceId)}" ${ownId === c.choiceId ? 'disabled' : ''} style="min-height:64px;opacity:${ownId === c.choiceId ? 0.4 : 1};"><strong>“${esc(c.text)}”</strong>${ownId === c.choiceId ? ` <small>(${esc(t('Yours','你的'))})</small>` : ''}</button>`).join('')}</div>`;
+      } else if (st.phase === 'tally' && st.tally) {
+        b += `<div class="cl-badge" style="background:#F4C35C;color:#181123;padding:8px;">${esc(st.resultNote || t('Scores updated!','分数已更新！'))}</div>`;
+      }
+      b += `</div>`;
+      areaEl.innerHTML = arenaWrap(b, '', ctx, game);
+      const ci = areaEl.querySelector('#e02CtrlIn'); if (ci) ci.addEventListener('input', () => { e02Draft = ci.value; });
+      areaEl.querySelector('[data-action="e02-ctrl-house"]')?.addEventListener('click', () => {
+        e02Draft = lookupBotBank().houseLine; renderE02Remote();
+      });
+      areaEl.querySelector('[data-action="e02-ctrl-send"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#e02CtrlIn')?.value || e02Draft || '').trim();
+        if (!val) return;
+        e02Draft = ''; e02Priv = Object.assign({}, e02Priv || {}, { submitted: true });
+        liveSendInput(ctx, game, 'submit_entry', { text: val });
+        sfx(ctx, 'cardSlap'); renderE02Remote();
+      });
+      areaEl.querySelectorAll('[data-e02-vote-cid]').forEach(btn => btn.addEventListener('click', () => {
+        e02VotedChoice = btn.getAttribute('data-e02-vote-cid');
+        liveSendInput(ctx, game, 'vote_entry', { choiceId: e02VotedChoice });
+        sfx(ctx, 'stamp'); renderE02Remote();
+      }));
+    }
+
+    if (liveE02) {
+      tr.onLive('stage_sync', (ev) => {
+        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e02Li.isHost) return;
+        e02Remote = ev.state || ev.publicPatch || e02Remote;
+        if (ev.privateState !== undefined) e02Priv = ev.privateState;
+        renderE02Remote();
+      }, ctx);
+      if (e02Li.isHost) {
+        tr.onLive('controller_input', (ev) => {
+          if (!ev || ev.gameId !== game.slug) return;
+          if (ev.action === 'submit_entry' && ev.fromId && ev.payload && ev.payload.text) {
+            const text = String(ev.payload.text).slice(0, 80);
+            e02EntriesById[ev.fromId] = { fromId: ev.fromId, fromName: ev.fromName, text };
+            entries.push({ authorIdx: Math.max(0, names.indexOf(ev.fromName)), fromId: ev.fromId, fromName: ev.fromName, choiceId: 'c_' + ev.fromId, text, isTruth: false, votes: 0, stamps: [] });
+            e02BroadcastHost(); render();
+          } else if (ev.action === 'vote_entry' && ev.fromId && ev.payload && ev.payload.choiceId) {
+            e02VotesById[ev.fromId] = ev.payload.choiceId;
+            const bIdx = ballotOrder.findIndex(x => x.choiceId === ev.payload.choiceId);
+            if (bIdx >= 0) voterPicks[ev.fromId] = bIdx;
+            e02BroadcastHost(); render();
+          }
+        }, ctx);
+      }
+      if (!e02Li.isHost && e02Li.lv && typeof e02Li.lv.getLastStageSync === 'function') {
+        const cached = e02Li.lv.getLastStageSync(game.slug);
+        if (cached) { e02Remote = cached.state || cached.publicPatch || null; e02Priv = cached.privateState || null; }
+        renderE02Remote();
+        return () => { setDanger(ctx, 0); tr.cleanup(); };
+      }
+    }
+
     loadRound();
+    if (liveE02 && e02Li.isHost) e02BroadcastHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 
@@ -3038,7 +3408,7 @@
       const dialMain = `<div class="cl-dial-open-stage">
         ${asyncIncoming ? `<div class="cl-async-banner" style="margin-bottom:8px;text-align:center;">⚔ ${esc(t(`Async Dial Challenge from ${asyncIncoming.sender || 'a friend'} — Tune the Needle!`, `来自 ${asyncIncoming.sender || '好友'} 的心电接力 — 旋转指针猜靶心！`))}</div>` : ''}
         <div class="cl-soc-between" style="margin-bottom:8px;">
-          <span class="cl-badge">${esc(variant === 'hot_cold_100' ? t('Hot / Cold 100','冷暖 1–100') : variant === 'scale_1_10' ? t('Scale 1–10 Sync','1–10 刻度') : variant === 'pair_dial' ? t('2P Sync Dial','双人同步') : `${t("Psychic's Clue","灵媒线索")} · ${t(`Round ${round}`,`第 ${round} 轮`)}`)}</span>
+          <span class="cl-badge">${esc(variant === 'hot_cold_100' ? t('Hot / Cold 100','冷暖 1–100') : variant === 'scale_1_10' ? t('Scale 1–10 Sync','1–10 刻度') : variant === 'pair_dial' ? t('2P Sync Dial','双人同步') : `${!clue ? t('Step 1: Give Clue','第 1 步：给出线索') : t('Step 2: Tune & Drop Shutter','第 2 步：调盘揭晓')} · ${t(`Round ${round}`,`第 ${round} 轮`)}`)}</span>
           <div class="cl-soc-row">
             ${variant === 'pair_dial' ? `<button type="button" class="cl-chip ${activeNeedle === 1 ? 'is-active' : ''}" data-needle="1">${esc(names[0])}</button><button type="button" class="cl-chip ${activeNeedle === 2 ? 'is-active' : ''}" data-needle="2">${esc(names[1] || 'P2')}</button>` : ''}
             <button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="bot-clue">${ico(ctx, 'spark')} ${esc(t('Psychic Clue','自动线索'))}</button>
@@ -3052,10 +3422,8 @@
         </div>
         <div class="cl-dial-wrap" style="text-align:center;">
           ${dialSvg()}
-          <div style="margin:10px auto 4px;max-width:560px;display:flex;align-items:center;gap:10px;">
-            <span style="font-size:11.5px;font-weight:800;color:#93C5FD;max-width:116px;text-align:right;line-height:1.15;">${esc(scale.left)}</span>
-            <input id="clDialRange" class="cl-parlor-range" type="range" min="0" max="100" value="${Math.round(activeNeedle === 2 ? p2NeedleVal : needleVal)}" style="flex:1;"/>
-            <span style="font-size:11.5px;font-weight:800;color:#FCA5A5;max-width:116px;text-align:left;line-height:1.15;">${esc(scale.right)}</span>
+          <div style="margin:10px auto 4px;max-width:520px;display:flex;align-items:center;gap:10px;">
+            <input id="clDialRange" class="cl-parlor-range" type="range" min="0" max="100" value="${Math.round(activeNeedle === 2 ? p2NeedleVal : needleVal)}" aria-label="${esc(t('Dial needle position','指针刻度'))}" style="flex:1;"/>
           </div>
           <div data-role="dial-readout" style="font-size:13.5px;font-weight:800;color:#FAF5EC;font-variant-numeric:tabular-nums;">${revealed ? `${Math.round(diff)}° ${esc(t('Off Dead Center','偏离靶心'))}` : `${esc(t('Needle: ','指针：'))}${displayVal}${variant === 'scale_1_10' ? ' / 10' : ''}`}</div>
           <div data-role="dial-bot-notes" style="font-size:12px;color:#FDE68A;margin-top:4px;min-height:16px;"></div>
@@ -3064,7 +3432,7 @@
           ${(!clue || editingClue) ? `<input id="clClueIn" class="cl-input" type="text" value="${esc(clue)}" style="flex:1;min-width:190px;" placeholder="${esc(t('Write a custom clue…','输入自定义线索…'))}"/><button type="button" class="cl-btn cl-btn-primary cl-btn-sm" data-action="save-clue">${esc(t('Set Clue','锁定线索'))}</button>` : `<button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="edit-clue">${esc(t('Edit Clue','修改线索'))}</button>`}
           ${!revealed ? `<button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="bot-dial-guess">${esc(t('Bot Guess','机器人猜'))}</button>` : ''}
           ${variant === 'hot_cold_100' && !revealed ? `<button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="hc-check">${esc(t('Test Temp','测冷暖'))}</button>` : ''}
-          ${!revealed ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="reveal-dial">${esc(voice(ctx, 'announcer.E04.revealTarget', 'Drop the Shutter', '揭开刻度计分'))}</button>` : `<button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Spectrum','下一组光谱'))}</button>`}
+          ${!revealed ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="reveal-dial">${esc(voice(ctx, 'announcer.E04.revealTarget', 'Drop the Shutter', '揭开刻度计分'))}</button>` : `${round >= (Number(ruleVal(ctx, 'rounds', 5)) || 5) ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="open-dial-victory">${ico(ctx, 'trophy')} ${esc(t('Final Podium','最终颁奖'))}</button>` : ''}<button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Spectrum','下一组光谱'))}</button>`}
           ${!revealed && clue && typeof ctx.openAsyncPass === 'function' ? `<button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="async-pass">${esc(t('Pass Turn via Link','异步接力链接'))}</button>` : ''}
         </div>
         ${hcTries.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;">${hcTries.map(trItem => `<span class="cl-badge" style="background:${trItem.col};color:#FFFFFF;">${trItem.val} · ${esc(trItem.label)}</span>`).join('')}</div>` : ''}
@@ -3121,7 +3489,13 @@
         tr.onSub(window, 'pointermove', e => { if (dragging) updateFromPointer(e); });
         tr.onSub(window, 'pointerup', () => { dragging = false; });
       }
-      if (range) range.addEventListener('input', () => { const v = Number(range.value); if (activeNeedle === 2) p2NeedleVal = v; else needleVal = v; syncDialVisual(); });
+      if (range) range.addEventListener('input', () => {
+        const v = Number(range.value);
+        if (activeNeedle === 2) p2NeedleVal = v; else needleVal = v;
+        const bucket = Math.floor(v / 10);
+        if (bucket !== lastTickBucket) { lastTickBucket = bucket; sfx(ctx, 'pegTick'); }
+        syncDialVisual();
+      });
       areaEl.querySelectorAll('[data-nudge]').forEach(b => b.addEventListener('click', () => { if (!revealed) { const d = Number(b.getAttribute('data-nudge')); if (activeNeedle === 2) p2NeedleVal = clamp(p2NeedleVal + d, 0, 100); else needleVal = clamp(needleVal + d, 0, 100); sfx(ctx, 'pegTick'); syncDialVisual(); } }));
       const ci = areaEl.querySelector('#clClueIn'); if (ci) ci.addEventListener('input', () => { clue = ci.value; });
       areaEl.querySelectorAll('[data-needle]').forEach(b => b.addEventListener('click', () => { activeNeedle = Number(b.getAttribute('data-needle')); renderDialMode(); }));
@@ -3170,22 +3544,37 @@
           const d = Math.abs(Math.round(needleVal) - targetVal);
           hcTries.push({ val: Math.round(needleVal), ...(d <= 5 ? { label: t('Scorching!','滚烫！'), col:'#D94136' } : d <= 12 ? { label: t('Hot','很热'), col:'#F07C2E' } : d <= 22 ? { label: t('Warm','偏暖'), col:'#D97706' } : { label: t('Cold','偏冷'), col:'#2563EB' }) });
           sfx(ctx, d <= 12 ? 'correct' : 'press'); renderDialMode();
+        } else if (a === 'open-dial-victory') {
+          const lastPts = dialHistory.length ? dialHistory[dialHistory.length - 1].pts : 0;
+          triggerVictory(ctx, game, { headline: t('Mind Dial Session Complete!', '光谱心灵挑战完成！'), statLabel: t('Last Score','本轮得分'), statValue: `+${lastPts}`, awardTitle: t('Telepathy Ace','心灵感应大师'), onPlayAgain: () => { round = 1; resetRound(); } });
         } else if (a === 'reveal-dial') {
-          runSuspense(ctx, 'Dropping the Shutter…', '挡板即将落下…', 520, () => {
+          // Real-time 0.85s mechanical brass shutter sweep with drumroll (no opaque overlay!)
+          sfx(ctx, 'drumroll');
+          const shutter = areaEl.querySelector('[data-role="dial-shutter"]');
+          if (shutter) { shutter.style.transition = 'transform 0.85s cubic-bezier(.22,.68,.2,1.08), opacity 0.6s ease'; shutter.classList.add('is-open'); }
+          tr.setTimeout(() => {
             if (tr.isDead()) return;
             revealed = true; targetHidden = false;
-            const scPts = variant === 'pair_dial' ? dialPoints(Math.abs(needleVal - p2NeedleVal)) : dialPoints(Math.abs(needleVal - targetVal));
+            const dOff = Math.abs(needleVal - targetVal);
+            const scPts = variant === 'pair_dial' ? dialPoints(Math.abs(needleVal - p2NeedleVal)) : dialPoints(dOff);
             dialHistory.push({ clue, pair: `${scale.left} / ${scale.right}`, pts: scPts });
             if (scPts > 0) {
               award(ctx, activePlayer, scPts);
-              if (scPts === 4) { sfx(ctx, 'crowdCheer'); shake(ctx, 5, 220); burst(ctx, areaEl.querySelector('[data-role="mind-dial-svg"]'), 'gold'); }
-              else { sfx(ctx, scPts >= 3 ? 'fanfare' : 'correct'); if (scPts >= 3) burst(ctx, areaEl.querySelector('[data-role="mind-dial-svg"]'), 'gold'); }
+              if (scPts === 4) {
+                sfx(ctx, 'crowdCheer'); shake(ctx, 5, 220); burst(ctx, areaEl.querySelector('[data-role="mind-dial-svg"]'), 'gold', { minR: 72 });
+                hostQuip(ctx, 'celebrate', 'Dead center! Are you reading each other’s minds?', '正中靶心！你们是不是会读心术？');
+              } else {
+                sfx(ctx, scPts >= 3 ? 'fanfare' : 'correct');
+                if (scPts >= 3) burst(ctx, areaEl.querySelector('[data-role="mind-dial-svg"]'), 'gold', { minR: 72 });
+                if (dOff <= 3) hostQuip(ctx, 'shock', 'So close it hurts!', '就差毫厘！');
+              }
               if (scPts >= 3) popConfetti(ctx, areaEl);
-            } else sfx(ctx, 'wrong');
+            } else {
+              sfx(ctx, 'wrong');
+              hostQuip(ctx, 'roast', 'Signal lost. Blame the Psychic.', '信号丢失，这锅归灵媒。');
+            }
             renderDialMode();
-            const dialRounds = Number(ruleVal(ctx, 'rounds', 5)) || 5;
-            if (round >= dialRounds) tr.setTimeout(() => triggerVictory(ctx, game, { headline: t('Mind Dial Session Complete!', '光谱心灵挑战完成！'), statLabel: t('Last Score','本轮得分'), statValue: `+${scPts}`, awardTitle: t('Telepathy Ace','心灵感应大师'), onPlayAgain: () => { round = 1; resetRound(); } }), 700, true);
-          });
+          }, 850, true);
         } else if (a === 'next-round') { asyncIncoming = null; round += 1; activePlayer = (activePlayer + 1) % names.length; sfx(ctx, 'spin'); resetRound(); }
       }));
     }
@@ -3297,7 +3686,92 @@
       else renderDialMode();
     }
 
+    const e04Li = liveInfo(ctx);
+    const liveDial = e04Li.isLive && variant === 'dial_spectrum';
+    let e04Seq = 0, e04Remote = null, e04Priv = null, e04ClueDraft = '', e04LastEmit = 0;
+
+    function e04BroadcastHost() {
+      if (!liveDial || !e04Li.isHost) return;
+      const ps = (e04Li.livePlayers || []).filter(p => !p.role || p.role === 'player' || p.role === 'host');
+      const psychic = ps[activePlayer % Math.max(1, ps.length)] || { id: e04Li.myId, name: names[activePlayer] || names[0] };
+      const priv = {};
+      if (psychic && psychic.id) priv[psychic.id] = { isPsychic: true, target: targetVal };
+      e04Seq += 1;
+      liveBroadcast(ctx, game, e04Seq, {
+        phase: revealed ? 'reveal' : (clue ? 'guess' : 'clue'),
+        round, psychicId: psychic.id || '', psychicName: psychic.name || names[0],
+        scale, clue, needleVal: Math.round(needleVal), revealed,
+        target: revealed ? targetVal : null,
+        pts: revealed ? dialPoints(Math.abs(needleVal - targetVal)) : 0
+      }, priv);
+    }
+
+    function renderE04Remote() {
+      const st = e04Remote || { phase: 'clue', round: 1, psychicName: '', scale: { left: 'Cold', right: 'Hot' }, clue: '', needleVal: 50, revealed: false, target: null, pts: 0 };
+      const shellFn = e04Li.lv && typeof e04Li.lv.renderControllerShell === 'function' ? e04Li.lv.renderControllerShell : null;
+      const isPsychic = !!(e04Priv && e04Priv.isPsychic);
+      if (e04Li.isTv || e04Li.isAudience) {
+        const b = `<div class="cl-dial-open-stage" style="text-align:center;">
+          <div class="cl-clue-marquee" style="color:#FAF5EC;">${st.clue ? `“${esc(st.clue)}”` : esc(t(`${st.psychicName || 'Psychic'} is thinking…`, `${st.psychicName || '灵媒'}正在思考线索…`))}</div>
+          <div class="cl-soc-between" style="margin-bottom:8px;"><span class="cl-endpoint-plaque" style="color:#E0F2FE;background:rgba(15,34,46,0.88);">← ${esc(st.scale.left)}</span><span class="cl-endpoint-plaque" style="color:#FEE2E2;background:rgba(46,18,22,0.88);">${esc(st.scale.right)} →</span></div>
+          <div style="font-size:28px;font-weight:900;color:#F4C35C;">${esc(t('Needle','指针'))}: ${st.needleVal}${st.revealed ? ` · ${esc(t('Target','靶心'))}: ${st.target} (+${st.pts})` : ''}</div>
+        </div>`;
+        areaEl.innerHTML = arenaWrap(b, railStandingsHtml(ctx, -1, false, t('Studio Podium','演播室积分榜')), ctx, game);
+        return;
+      }
+      const header = shellFn ? shellFn({ title: t('Mind Dial','心电拨盘'), phase: st.phase, role: 'controller' }) : '';
+      let b = `${header}<div class="cl-phone-ctrl" style="text-align:center;display:grid;gap:12px;">`;
+      if (isPsychic && !st.revealed) {
+        b += `<div class="cl-prompt-card" data-role="private-target-card"><strong>${esc(t('ONLY YOU SEE THIS TARGET','仅你可见的靶心'))}</strong><div style="font-size:44px;font-weight:900;color:#9E2A2B;">${e04Priv.target}</div><small>${esc(st.scale.left)} ↔ ${esc(st.scale.right)}</small></div>
+        <input id="e04CtrlClue" class="cl-input" type="text" value="${esc(e04ClueDraft)}" style="min-height:52px;" placeholder="${esc(t('Type your clue…','输入你的线索…'))}"/>
+        <button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e04-send-clue" style="min-height:54px;">${esc(t('Send Clue to TV','发送线索到大屏'))}</button>`;
+      } else {
+        b += `<div class="cl-clue-marquee" style="color:#FAF5EC;">${st.clue ? `“${esc(st.clue)}”` : esc(t('Waiting for Psychic clue…','等待灵媒线索…'))}</div>
+        <input id="e04CtrlDial" class="cl-parlor-range" type="range" min="0" max="100" value="${st.needleVal}" ${st.revealed ? 'disabled' : ''}/>
+        <div style="font-size:20px;font-weight:800;color:#F4C35C;">${st.needleVal}</div>`;
+      }
+      b += `</div>`;
+      areaEl.innerHTML = arenaWrap(b, '', ctx, game);
+      const ci = areaEl.querySelector('#e04CtrlClue'); if (ci) ci.addEventListener('input', () => { e04ClueDraft = ci.value; });
+      areaEl.querySelector('[data-action="e04-send-clue"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#e04CtrlClue')?.value || e04ClueDraft || '').trim();
+        if (!val) return;
+        e04ClueDraft = ''; liveSendInput(ctx, game, 'submit_clue', { clue: val }); sfx(ctx, 'stamp');
+      });
+      const di = areaEl.querySelector('#e04CtrlDial');
+      if (di) di.addEventListener('input', () => {
+        const now = Date.now();
+        if (now - e04LastEmit > 100) { e04LastEmit = now; liveSendInput(ctx, game, 'set_dial', { value: Number(di.value) }); }
+      });
+    }
+
+    if (liveDial) {
+      tr.onLive('stage_sync', (ev) => {
+        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e04Li.isHost) return;
+        e04Remote = ev.state || ev.publicPatch || e04Remote;
+        if (ev.privateState !== undefined) e04Priv = ev.privateState;
+        renderE04Remote();
+      }, ctx);
+      if (e04Li.isHost) {
+        tr.onLive('controller_input', (ev) => {
+          if (!ev || ev.gameId !== game.slug) return;
+          if (ev.action === 'submit_clue' && ev.payload && ev.payload.clue) {
+            clue = String(ev.payload.clue).slice(0, 60); editingClue = false; e04BroadcastHost(); render();
+          } else if (ev.action === 'set_dial' && ev.payload && typeof ev.payload.value === 'number') {
+            needleVal = clamp(ev.payload.value, 0, 100); e04BroadcastHost(); render();
+          }
+        }, ctx);
+      }
+      if (!e04Li.isHost && e04Li.lv && typeof e04Li.lv.getLastStageSync === 'function') {
+        const cached = e04Li.lv.getLastStageSync(game.slug);
+        if (cached) { e04Remote = cached.state || cached.publicPatch || null; e04Priv = cached.privateState || null; }
+        renderE04Remote();
+        return () => { setDanger(ctx, 0); tr.cleanup(); };
+      }
+    }
+
     resetRound();
+    if (liveDial && e04Li.isHost) e04BroadcastHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 
@@ -3331,7 +3805,13 @@
     let syllable = 'TH', bombTurn = 0, bombHearts = names.map(() => Number(ruleVal(ctx, 'hearts', 3)) || 3), bombClearedAlpha = new Set(), usedWords = [], bombMsg = '', bombBotTyping = '', bombLastWords = {};
     let rareQ = null, rareTried = [], rareLast = null, rareShowAll = false;
     let boardTiles = [], boardOpen = -1, boardRev = false, doubleIdx = 5;
-    let quizMode = ruleVal(ctx, 'quizMode', 'board') === 'showdown', quizDeck = [], quizQ = null, quizReady = false, quizPicked = -1, quizBonus = 1000, quizIdx = 0, quizTotal = Number(ruleVal(ctx, 'questions', 8)) || 8, quizBotPicks = {};
+    const e05Li = liveInfo(ctx);
+    const liveQuiz = e05Li.isLive && variant === 'board_trivia';
+    const liveBuzz = e05Li.isLive && (variant === 'buzzer_only' || variant === 'emoji_buzzer');
+    let e05Seq = 0, e05Remote = null, e05CtrlPicked = -1, e05HostPeekAns = false;
+    let buzzState = 'go', buzzArmTimer = null, buzzPenaltyMsg = ''; // idle|ready|go
+    let autoReadLeft = 0, autoReadId = null;
+    let quizMode = (liveQuiz || ruleVal(ctx, 'quizMode', 'board') === 'showdown'), quizDeck = [], quizQ = null, quizReady = false, quizPicked = -1, quizBonus = 1000, quizIdx = 0, quizTotal = Number(ruleVal(ctx, 'questions', 8)) || 8, quizBotPicks = {}, quizLiveAns = {};
     let bingoGrid = [], bingoMarks = new Set([12]), bingoCaller = '', bingoWin = false, bingoPool = [];
     let hostPrompt = null;
 
@@ -3352,13 +3832,25 @@
 
     function triggerBuzz(playerIdx) {
       if (buzzLocked >= 0) return;
+      const isReady = buzzState === 'ready';
+      if (isReady) {
+        award(ctx, playerIdx, -50);
+        buzzPenaltyMsg = `${names[playerIdx]} ${t('FALSE START! -50','抢跑犯规！-50')}`;
+        sfx(ctx, 'wrong'); shake(ctx, 5, 180);
+        hostQuip(ctx, 'roast', 'Jumped the gun — minus 50!', '抢跑啦 — 扣 50 分！');
+        render();
+        return;
+      }
       buzzLocked = playerIdx;
+      buzzPenaltyMsg = '';
       buzzMs = Math.max(12, Date.now() - buzzArmedAt);
+      if (buzzMs < 350) hostQuip(ctx, 'shock', 'Sub-350ms reflexes! Unreal!', '反应快过 350 毫秒！神速！');
       shockwave = true;
       sfx(ctx, 'buzzer');
       haptic(ctx, 24);
       burst(ctx, areaEl.querySelector('.cl-buzzer-dome') || areaEl.querySelector(`[data-key-buzz="${playerIdx}"]`), 'spark');
-      liveSync(ctx, game.slug, { buzzLocked, winner: names[playerIdx], buzzMs });
+      if (liveBuzz && e05Li.isHost) e05BroadcastHost();
+      else liveSync(ctx, game.slug, { buzzLocked, winner: names[playerIdx], buzzMs });
       tr.setTimeout(() => { shockwave = false; }, 500, true);
       render();
     }
@@ -3385,14 +3877,35 @@
       return true;
     }
 
+    function stopAutoRead() { if (autoReadId != null) { tr.clearInterval(autoReadId); autoReadId = null; } }
     function loadNextQuizQ() {
+      stopAutoRead();
       if (!quizDeck.length) quizDeck = ctx.shuffle(showdownList().slice());
       quizQ = quizDeck.shift();
-      quizReady = ruleVal(ctx, 'readFirst', true) === false;
       quizPicked = -1;
       quizBonus = 1000;
       quizBotPicks = {};
-      if (quizReady) startQuizBonusTimer();
+      quizLiveAns = {};
+      e05CtrlPicked = -1;
+      const skipRead = ruleVal(ctx, 'readFirst', true) === false;
+      if (skipRead) { quizReady = true; startQuizBonusTimer(); }
+      else {
+        quizReady = false;
+        autoReadLeft = 1.6;
+        autoReadId = tr.setInterval(() => {
+          autoReadLeft = Math.max(0, autoReadLeft - 0.1);
+          const bar = areaEl.querySelector('[data-role="auto-read-bar"]');
+          if (bar) bar.style.width = `${Math.round(((1.6 - autoReadLeft) / 1.6) * 100)}%`;
+          if (autoReadLeft <= 0) {
+            stopAutoRead();
+            quizReady = true;
+            if (liveQuiz && e05Li.isHost) e05BroadcastHost();
+            render();
+            startQuizBonusTimer();
+          }
+        }, 100, true);
+      }
+      if (liveQuiz && e05Li.isHost) e05BroadcastHost();
     }
 
     function startQuizBonusTimer() {
@@ -3403,7 +3916,15 @@
         const lbl = areaEl.querySelector('[data-role="quiz-bonus-num"]');
         if (bar) bar.style.width = `${clamp((left / 10) * 100, 0, 100)}%`;
         if (lbl) lbl.textContent = `+${quizBonus}`;
-      }, null);
+      }, () => {
+        if (quizPicked < 0 && quizQ) {
+          quizPicked = 99; // timeout lock
+          streak = 0;
+          hostQuip(ctx, 'roast', 'Time is up! Faster thumbs next time!', '时间到！下题手速要更快啦！');
+          if (liveQuiz && e05Li.isHost) e05BroadcastHost();
+          render();
+        }
+      });
     }
 
     function answerQuiz(optIdx) {
@@ -3419,9 +3940,11 @@
         award(ctx, 0, ruleVal(ctx, 'speedBonus', true) === false ? 500 : quizBonus);
         sfx(ctx, 'crowdCheer'); popConfetti(ctx, areaEl);
         burst(ctx, areaEl.querySelector(`[data-quiz-ans="${optIdx}"]`), 'gold');
+        if (streak >= 3) hostQuip(ctx, 'hype', 'On fire! {n} in a row!', '手感滚烫！连对 {n} 题！', { n: streak });
       } else { streak = 0; sfx(ctx, 'wrong'); shake(ctx, 4, 180); }
       names.slice(1).forEach((_, off) => { const bi = off + 1; if (quizBotPicks[bi] === quizQ.ans) award(ctx, bi, 500); });
-      liveSync(ctx, game.slug, { quizIdx, picked: optIdx, ans: quizQ.ans, streak });
+      if (liveQuiz && e05Li.isHost) e05BroadcastHost();
+      else liveSync(ctx, game.slug, { quizIdx, picked: optIdx, ans: quizQ.ans, streak });
       render();
     }
 
@@ -3594,7 +4117,8 @@
       let html = '';
 
       if (variant === 'buzzer_only') {
-        html = `${hostPrompt ? `<div class="cl-prompt-card" style="text-align:center;margin-bottom:10px;"><span class="cl-pill">${esc(t('Host Trivia Prompt','主持题卡'))} · ${esc(ctx.lang === 'zh' ? hostPrompt.catZh : hostPrompt.cat)}</span><h3 style="margin:8px 0 0;">${esc(ctx.lang === 'zh' ? hostPrompt.qZh : hostPrompt.q)}</h3><button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="next-host-q" style="margin-top:8px;">${esc(t('Next Prompt','换题'))}</button></div>` : ''}${renderBuzzerDeck()}`;
+        const ansTxt = hostPrompt ? (ctx.lang === 'zh' ? (hostPrompt.optionsZh?.[hostPrompt.ans] || hostPrompt.options[hostPrompt.ans]) : hostPrompt.options[hostPrompt.ans]) : '';
+        html = `${hostPrompt ? `<div class="cl-prompt-card" style="text-align:center;margin-bottom:10px;"><span class="cl-pill">${esc(t('Host Trivia Prompt','主持题卡'))} · ${esc(ctx.lang === 'zh' ? hostPrompt.catZh : hostPrompt.cat)}</span><h3 style="margin:8px 0 0;">${esc(ctx.lang === 'zh' ? hostPrompt.qZh : hostPrompt.q)}</h3>${e05HostPeekAns ? `<div style="margin-top:6px;font-weight:900;color:#176B53;">${esc(t('Answer: ','答案：'))}${esc(ansTxt)}</div>` : ''}<div class="cl-soc-row" style="margin-top:8px;"><button type="button" class="cl-btn cl-btn-gold cl-btn-sm cl-btn-3d" data-action="arm-buzzer">${esc(buzzState === 'ready' ? t('HOLD… READY!','屏息等待…') : t('Arm Buzzer','蓄力开抢'))}</button><button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="host-peek-ans">${esc(e05HostPeekAns ? t('Hide Answer','隐藏答案') : t('Host: Peek Answer','主持偷看答案'))}</button><button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="next-host-q">${esc(t('Next Prompt','换题'))}</button></div></div>` : ''}${buzzPenaltyMsg ? `<div style="text-align:center;color:#FCA5A5;font-weight:900;margin-bottom:6px;">${esc(buzzPenaltyMsg)}</div>` : ''}${renderBuzzerDeck()}`;
       } else if (variant === 'true_false') {
         const right = fmPicked === fmItem.isTrue;
         html = `<div style="text-align:center;"><div class="cl-prompt-card" style="margin-bottom:14px;"><span class="cl-pill">${esc(t('Fact or Myth','真伪判断'))} · ${streak}</span><h2 style="margin:10px 0 0;">${esc(fmItem.statement)}</h2></div>
@@ -3725,7 +4249,7 @@
               <span class="cl-pill">${esc(ctx.lang === 'zh' ? quizQ.catZh : quizQ.cat)} · Q${quizIdx + 1}/${quizTotal}</span>
               <h2 style="margin:8px 0 0;font-size:clamp(20px,2.4vw,26px);">${esc(ctx.lang === 'zh' ? (quizQ.qZh || quizQ.q) : quizQ.q)}</h2>
             </div>
-            ${!quizReady ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-lg cl-btn-3d" data-action="quiz-ready">${esc(voice(ctx, 'cues.readReady', 'Read it — tap when ready', '读完题了 — 点击作答'))}</button>` : `
+            ${!quizReady ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-lg cl-btn-3d" data-action="quiz-ready" style="min-width:260px;position:relative;overflow:hidden;"><span data-role="auto-read-bar" style="position:absolute;left:0;top:0;bottom:0;width:0%;background:rgba(255,255,255,0.28);pointer-events:none;"></span><span style="position:relative;z-index:1;">${esc(t('Starting in 1.6s — tap to answer now', '1.6秒后自动开答 — 点击立即跳过'))}</span></button>` : `
               <div style="display:flex;align-items:center;gap:10px;max-width:480px;margin:0 auto 10px;">
                 <div class="cl-vote-bar" style="flex:1;"><div data-role="quiz-bonus-bar" class="cl-vote-fill" style="width:100%;background:linear-gradient(90deg,#F4C35C,#9E2A2B);"></div></div>
                 <strong data-role="quiz-bonus-num" style="font-variant-numeric:tabular-nums;color:#F4C35C;">+${quizBonus}</strong>
@@ -3787,7 +4311,21 @@
         if (a === 'center-buzz') triggerBuzz(0);
         else if (a === 'buzz-right') { award(ctx, buzzLocked, 100); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'correct'); popConfetti(ctx, areaEl); render(); }
         else if (a === 'buzz-wrong') { award(ctx, buzzLocked, -50); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'wrong'); render(); }
-        else if (a === 'buzz-reset') { buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'press'); render(); }
+        else if (a === 'host-peek-ans') { e05HostPeekAns = !e05HostPeekAns; sfx(ctx, 'flip'); render(); }
+        else if (a === 'arm-buzzer') {
+          buzzLocked = -1; buzzState = 'ready'; buzzPenaltyMsg = '';
+          if (buzzArmTimer) tr.clearInterval(buzzArmTimer);
+          const delay = 1200 + Math.floor(Math.random() * 1300);
+          sfx(ctx, 'drumroll'); render();
+          if (liveBuzz && e05Li.isHost) e05BroadcastHost();
+          tr.setTimeout(() => {
+            if (tr.isDead() || buzzState !== 'ready') return;
+            buzzState = 'go'; buzzArmedAt = Date.now();
+            sfx(ctx, 'press'); render();
+            if (liveBuzz && e05Li.isHost) e05BroadcastHost();
+          }, delay, true);
+        }
+        else if (a === 'buzz-reset') { buzzLocked = -1; buzzState = 'go'; buzzPenaltyMsg = ''; buzzArmedAt = Date.now(); sfx(ctx, 'press'); render(); if (liveBuzz && e05Li.isHost) e05BroadcastHost(); }
         else if (a === 'next-host-q') { hostPrompt = ctx.pick(showdownList()); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'flip'); render(); }
         else if (a === 'next-item') { initVariant(); sfx(ctx, 'spin'); render(); }
         else if (a === 'hl-next') { hlA = hlB; const f = (ctx.decks.facts || []).filter(x => x.item !== hlA.item && x.unit === hlA.unit); hlB = f.length ? ctx.pick(f) : hlA; hlPicked = null; render(); }
@@ -3840,7 +4378,7 @@
         else if (a === 'bt-reveal') { boardRev = true; sfx(ctx, 'flip'); render(); }
         else if (a === 'bt-done') { const tl = boardTiles[boardOpen]; tl.done = true; award(ctx, 0, tl.pts * (tl.isDouble ? 2 : 1)); boardOpen = -1; boardRev = false; sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl); render(); }
         else if (a === 'bt-back') { boardOpen = -1; boardRev = false; render(); }
-        else if (a === 'quiz-ready') { quizReady = true; sfx(ctx, 'press'); render(); startQuizBonusTimer(); }
+        else if (a === 'quiz-ready') { stopAutoRead(); quizReady = true; sfx(ctx, 'press'); render(); startQuizBonusTimer(); if (liveQuiz && e05Li.isHost) e05BroadcastHost(); }
         else if (a === 'quiz-next') {
           quizIdx += 1;
           if (quizIdx >= quizTotal) {
@@ -3852,8 +4390,102 @@
       }));
     }
 
+    function e05BroadcastHost() {
+      if ((!liveQuiz && !liveBuzz) || !e05Li.isHost) return;
+      e05Seq += 1;
+      if (liveQuiz && quizQ) {
+        const opts = ctx.lang === 'zh' ? (quizQ.optionsZh || quizQ.options) : quizQ.options;
+        liveBroadcast(ctx, game, e05Seq, {
+          mode: 'showdown', quizIdx, quizTotal,
+          question: ctx.lang === 'zh' ? (quizQ.qZh || quizQ.q) : quizQ.q,
+          options: opts, ready: quizReady, revealed: quizPicked >= 0,
+          correctIdx: quizPicked >= 0 ? quizQ.ans : null,
+          lockedCount: Object.keys(quizLiveAns).length,
+          lockedIds: Object.keys(quizLiveAns),
+          raceScores: names.map((n, i) => ({ name: n, score: scoresOf(ctx, names.length)[i] || 0 }))
+        }, {});
+      } else if (liveBuzz) {
+        liveBroadcast(ctx, game, e05Seq, {
+          mode: 'buzzer', buzzState, buzzLocked,
+          winner: buzzLocked >= 0 ? names[buzzLocked] : null,
+          buzzMs, prompt: hostPrompt ? (ctx.lang === 'zh' ? hostPrompt.qZh : hostPrompt.q) : '',
+          raceScores: names.map((n, i) => ({ name: n, score: scoresOf(ctx, names.length)[i] || 0 }))
+        }, {});
+      }
+    }
+
+    function renderE05Remote() {
+      const st = e05Remote || { mode: liveQuiz ? 'showdown' : 'buzzer', quizIdx: 0, quizTotal: 8, question: '', options: ['A','B','C','D'], ready: false, revealed: false, buzzState: 'go', winner: null, buzzMs: 0 };
+      const shellFn = e05Li.lv && typeof e05Li.lv.renderControllerShell === 'function' ? e05Li.lv.renderControllerShell : null;
+      const buildRaceRail = () => {
+        const rows = Array.isArray(st.raceScores) && st.raceScores.length
+          ? st.raceScores.slice().sort((a, b) => Number(b.score || 0) - Number(a.score || 0))
+          : null;
+        if (!rows) return railStandingsHtml(ctx, -1, true, t('Showdown Standings','竞答积分榜'));
+        return `<div class="cl-rail-block"><div class="cl-rail-title" style="margin-bottom:8px;">${esc(t('Showdown Standings','竞答积分榜'))}</div>${rows.map((r, ri) => `<div class="cl-podium-row"><span class="cl-podium-rank">#${ri + 1}</span><span style="flex:1;font-weight:700;">${esc(r.name)}</span><span class="cl-podium-pts">${Number(r.score || 0)}</span></div>`).join('')}</div>`;
+      };
+      if (st.mode === 'buzzer') {
+        if (e05Li.isTv || e05Li.isAudience) {
+          areaEl.innerHTML = arenaWrap(`<div style="text-align:center;padding:24px;"><span class="cl-badge">${esc(t('FLASH BUZZER','极速抢答器'))}</span><h2 style="font-size:clamp(28px,4vw,44px);margin:14px 0;">${esc(st.winner ? `${st.winner} · ${st.buzzMs} ms` : (st.buzzState === 'ready' ? t('HOLD…','准备…') : t('BUZZ OPEN!','开抢！')))}</h2><div style="font-size:18px;opacity:0.85;">${esc(st.prompt || '')}</div></div>`, buildRaceRail(), ctx, game);
+          return;
+        }
+        const header = shellFn ? shellFn({ title: t('Flash Buzzer','极速抢答器'), role: 'controller' }) : '';
+        areaEl.innerHTML = arenaWrap(`${header}<div class="cl-phone-ctrl" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 12px;"><button type="button" class="cl-buzzer-dome" data-action="e05-ctrl-buzz" style="width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#FF8B72,#D94136 62%,#881337);color:#FFFFFF;font-size:34px;font-weight:900;box-shadow:0 0 56px rgba(217,65,54,0.65);border:3px solid rgba(255,255,255,0.4);">${esc(st.winner ? st.winner : (st.buzzState === 'ready' ? t('HOLD','等待') : t('BUZZ!','抢答！')))}</button></div>`, '', ctx, game);
+        areaEl.querySelector('[data-action="e05-ctrl-buzz"]')?.addEventListener('click', () => {
+          liveSendInput(ctx, game, 'buzz', { ts: Date.now() });
+          haptic(ctx, 28); sfx(ctx, 'buzzer');
+        });
+        return;
+      }
+      if (e05Li.isTv || e05Li.isAudience) {
+        const lk = Number(st.lockedCount || (Array.isArray(st.lockedIds) ? st.lockedIds.length : 0));
+        areaEl.innerHTML = arenaWrap(`<div style="text-align:center;"><div class="cl-soc-row" style="margin-bottom:6px;"><span class="cl-badge">Q${(st.quizIdx || 0) + 1}/${st.quizTotal || 8}</span><span class="cl-pill" data-role="tv-locked-count">${lk} ${esc(t('locked','已锁'))}</span></div><h2 style="font-size:clamp(24px,3.2vw,38px);margin:12px 0;">${esc(st.question || '')}</h2><div class="cl-plaque-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">${(st.options || []).map((o, i) => `<div class="cl-plaque-btn ${PLAQUE_SHAPES[i].cls}" style="padding:18px;border-radius:14px;color:#FFFFFF;font-weight:800;font-size:18px;display:flex;align-items:center;gap:10px;${st.revealed && st.correctIdx === i ? 'box-shadow:0 0 0 4px #F4C35C;' : ''}"><span class="cl-plaque-emblem">${PLAQUE_SHAPES[i].sym}</span><span>${esc(o)}</span></div>`).join('')}</div></div>`, buildRaceRail(), ctx, game);
+        return;
+      }
+      const header = shellFn ? shellFn({ title: t('Quiz Showdown','限时竞答秀'), role: 'controller' }) : '';
+      areaEl.innerHTML = arenaWrap(`${header}<div class="cl-phone-ctrl" style="display:grid;gap:12px;"><div class="cl-prompt-card" style="text-align:center;"><strong>Q${(st.quizIdx || 0) + 1}/${st.quizTotal || 8}</strong><div style="font-weight:700;margin-top:4px;">${esc(st.question || '')}</div></div><div class="cl-plaque-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">${(st.options || []).map((o, i) => `<button type="button" class="cl-plaque-btn ${PLAQUE_SHAPES[i].cls}" data-e05-ans="${i}" ${st.revealed || e05CtrlPicked >= 0 ? 'disabled' : ''} style="min-height:96px;border-radius:16px;color:#FFFFFF;font-weight:900;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;${e05CtrlPicked === i ? 'box-shadow:0 0 0 4px #F4C35C;' : ''}"><span class="cl-plaque-emblem">${PLAQUE_SHAPES[i].sym}</span><span>${esc(String.fromCharCode(65 + i))}</span></button>`).join('')}</div></div>`, '', ctx, game);
+      areaEl.querySelectorAll('[data-e05-ans]').forEach(btn => btn.addEventListener('click', () => {
+        e05CtrlPicked = Number(btn.getAttribute('data-e05-ans'));
+        liveSendInput(ctx, game, 'submit_answer', { answerIdx: e05CtrlPicked, ts: Date.now() });
+        haptic(ctx, 18); sfx(ctx, 'stamp'); renderE05Remote();
+      }));
+    }
+
+    if (liveQuiz || liveBuzz) {
+      tr.onLive('stage_sync', (ev) => {
+        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e05Li.isHost) return;
+        const nextSt = ev.state || ev.publicPatch;
+        if (nextSt && nextSt.quizIdx !== e05Remote?.quizIdx) e05CtrlPicked = -1;
+        e05Remote = nextSt || e05Remote;
+        renderE05Remote();
+      }, ctx);
+      if (e05Li.isHost) {
+        tr.onLive('controller_input', (ev) => {
+          if (!ev || ev.gameId !== game.slug) return;
+          if (liveBuzz && ev.action === 'buzz') {
+            const pIdx = Math.max(0, names.indexOf(ev.fromName));
+            triggerBuzz(pIdx);
+          } else if (liveQuiz && ev.action === 'submit_answer' && ev.payload && typeof ev.payload.answerIdx === 'number' && quizQ && quizPicked < 0) {
+            const pIdx = names.indexOf(ev.fromName);
+            if (pIdx >= 0 && quizLiveAns[ev.fromId] === undefined) {
+              quizLiveAns[ev.fromId] = ev.payload.answerIdx;
+              if (ev.payload.answerIdx === quizQ.ans) award(ctx, pIdx, quizBonus);
+              e05BroadcastHost(); render();
+            }
+          }
+        }, ctx);
+      }
+      if (!e05Li.isHost && e05Li.lv && typeof e05Li.lv.getLastStageSync === 'function') {
+        const cached = e05Li.lv.getLastStageSync(game.slug);
+        if (cached) e05Remote = cached.state || cached.publicPatch || null;
+        renderE05Remote();
+        return () => { setDanger(ctx, 0); tr.cleanup(); };
+      }
+    }
+
     initVariant();
     render();
-    return () => { setDanger(ctx, 0); tr.cleanup(); };
+    if ((liveQuiz || liveBuzz) && e05Li.isHost) e05BroadcastHost();
+    return () => { stopAutoRead(); setDanger(ctx, 0); tr.cleanup(); };
   };
 })();

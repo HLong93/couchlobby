@@ -1330,12 +1330,28 @@
 
     var award2;
     if (sorted.length === 1) {
-      award2 = {
-        icon: '⚡',
-        title: tr('Laser Focus', '专注激光眼'),
-        winner: top.name,
-        reason: tr('Zero distractions, pure table momentum', '零失误节奏稳健')
-      };
+      if (stats.mistakes === 0) {
+        award2 = {
+          icon: '✨',
+          title: tr('Flawless Run', '零失误通关'),
+          winner: top.name,
+          reason: tr('Clean sheet from first tile to final stamp', '从第一格到终章印记全无失误')
+        };
+      } else if (typeof stats.seconds === 'number' && stats.seconds > 0 && stats.seconds < 60) {
+        award2 = {
+          icon: '⏱️',
+          title: tr('Speed Solver', '闪电破局'),
+          winner: top.name,
+          reason: tr('Beat the one-minute broadsheet mark', '一分钟内俐落破局')
+        };
+      } else {
+        award2 = {
+          icon: '⚡',
+          title: tr('Laser Focus', '专注激光眼'),
+          winner: top.name,
+          reason: tr('Zero distractions, pure table momentum', '零失误节奏稳健')
+        };
+      }
     } else if (spread <= 2) {
       award2 = {
         icon: '🤝',

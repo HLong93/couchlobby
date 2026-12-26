@@ -1879,10 +1879,106 @@
       }
     },
     tick: function () { var j = pitchJitter(); playTone({ type: 'triangle', freq: 960 * j, endFreq: 660 * j, duration: 0.028, volume: 0.08 }); },
-    pegTick: function () {
+    pegTick: function (velNorm) {
+      var v = (typeof velNorm === 'number' && isFinite(velNorm)) ? Math.max(0, Math.min(1, velNorm)) : 0.5;
       var j = pitchJitter();
-      playTone({ type: 'triangle', freq: 1320 * j, endFreq: 740 * j, duration: 0.022, volume: 0.10, attack: 0.002 });
-      playNoise({ duration: 0.016, filterType: 'highpass', filterFreq: 2600, volume: 0.06, decay: 0.28 });
+      var baseFreq = (760 + v * 760) * j;
+      var endFreq = (300 + v * 480) * j;
+      var dur = 0.042 - v * 0.020;
+      var vol = 0.085 + (1 - v) * 0.055;
+      playTone({ type: 'triangle', freq: baseFreq, endFreq: endFreq, duration: dur, volume: vol, attack: 0.002 });
+      playNoise({ duration: 0.018 + (1 - v) * 0.012, filterType: 'bandpass', filterFreq: 1400 + v * 1500, filterQ: 1.8, volume: 0.055 + (1 - v) * 0.03 });
+    },
+    hostChatter: function (mood) {
+      var m = String(mood || 'idle');
+      var presets = {
+        idle:      { notes: [340, 392, 360], dur: 0.062, gap: 0.068, vol: 0.07 },
+        hype:      { notes: [460, 560, 680, 620, 740], dur: 0.056, gap: 0.058, vol: 0.085 },
+        suspense:  { notes: [260, 248, 276], dur: 0.074, gap: 0.095, vol: 0.072 },
+        roast:     { notes: [320, 290, 250, 280], dur: 0.066, gap: 0.074, vol: 0.076 },
+        shock:     { notes: [520, 780, 410, 660], dur: 0.055, gap: 0.060, vol: 0.085 },
+        celebrate: { notes: [523, 659, 784, 659, 1046], dur: 0.060, gap: 0.062, vol: 0.086 }
+      };
+      var pr = presets[m] || presets.idle;
+      BGM.duck(280);
+      for (var i = 0; i < pr.notes.length; i++) {
+        var f = pr.notes[i] * pitchJitter();
+        var d = i * pr.gap;
+        var bend = (m === 'roast' || m === 'suspense') ? 0.88 : 1.09;
+        playTone({ type: 'triangle', freq: f, endFreq: f * bend, duration: pr.dur, delay: d, volume: pr.vol, attack: 0.008 });
+        playTone({ type: 'sine', freq: f * 1.5, endFreq: f * 1.5 * bend, duration: pr.dur * 0.78, delay: d, volume: pr.vol * 0.32, attack: 0.008 });
+      }
+    },
+    reactPop: function (emoji) {
+      var e = String(emoji || '');
+      var j = pitchJitter();
+      if (e === '🔥') {
+        playNoise({ duration: 0.08, filterType: 'bandpass', filterFreq: 980 * j, filterQ: 1.0, volume: 0.11 });
+        playTone({ type: 'triangle', freq: 380 * j, endFreq: 760 * j, duration: 0.08, volume: 0.09 });
+      } else if (e === '😂') {
+        playTone({ type: 'triangle', freq: 580 * j, endFreq: 860 * j, duration: 0.05, delay: 0, volume: 0.09 });
+        playTone({ type: 'triangle', freq: 640 * j, endFreq: 940 * j, duration: 0.05, delay: 0.055, volume: 0.09 });
+      } else if (e === '🤯') {
+        playTone({ type: 'sawtooth', freq: 240 * j, endFreq: 880 * j, duration: 0.12, volume: 0.08 });
+        playNoise({ duration: 0.09, delay: 0.06, filterType: 'highpass', filterFreq: 1800, volume: 0.10 });
+      } else if (e === '👏') {
+        playNoise({ duration: 0.038, delay: 0, filterType: 'bandpass', filterFreq: 1650 * j, filterQ: 1.2, volume: 0.12 });
+        playNoise({ duration: 0.042, delay: 0.075, filterType: 'bandpass', filterFreq: 1850 * j, filterQ: 1.2, volume: 0.11 });
+      } else if (e === '🍅') {
+        playTone({ type: 'sine', freq: 220 * j, endFreq: 68 * j, duration: 0.09, volume: 0.14 });
+        playNoise({ duration: 0.07, delay: 0.015, filterType: 'lowpass', filterFreq: 860, volume: 0.12 });
+      } else if (e === '🎉') {
+        playTone({ type: 'triangle', freq: 523.25 * j, duration: 0.08, delay: 0, volume: 0.09 });
+        playTone({ type: 'triangle', freq: 783.99 * j, duration: 0.10, delay: 0.045, volume: 0.09 });
+        playTone({ type: 'triangle', freq: 1046.5 * j, duration: 0.14, delay: 0.09, volume: 0.09 });
+      } else {
+        SFX.tap();
+      }
+    },
+    soundboard: function (clip) {
+      var c = String(clip || '').toLowerCase();
+      if (!_SOUNDBOARD_SET[c]) return false;
+      BGM.duck(640);
+      if (c === 'rimshot') {
+        /* Ba-dum-tss! */
+        playTone({ type: 'triangle', freq: 185, endFreq: 95, duration: 0.09, delay: 0, volume: 0.17, attack: 0.003 });
+        playNoise({ duration: 0.06, delay: 0, filterType: 'bandpass', filterFreq: 1200, filterQ: 1.2, volume: 0.13 });
+        playTone({ type: 'sine', freq: 142, endFreq: 68, duration: 0.11, delay: 0.14, volume: 0.18, attack: 0.003 });
+        playNoise({ duration: 0.34, delay: 0.28, filterType: 'highpass', filterFreq: 4200, filterQ: 0.9, volume: 0.12 });
+      } else if (c === 'crickets') {
+        var cDelays = [0, 0.26, 0.54];
+        for (var ci = 0; ci < cDelays.length; ci++) {
+          for (var pulse = 0; pulse < 3; pulse++) {
+            playTone({ type: 'sine', freq: 4120, endFreq: 4320, duration: 0.036, delay: cDelays[ci] + pulse * 0.045, volume: 0.055, attack: 0.006 });
+          }
+        }
+      } else if (c === 'gavel') {
+        playTone({ type: 'sine', freq: 196, endFreq: 64, duration: 0.11, delay: 0, volume: 0.22, attack: 0.002 });
+        playNoise({ duration: 0.045, delay: 0, filterType: 'bandpass', filterFreq: 760, filterQ: 1.8, volume: 0.17 });
+        playTone({ type: 'sine', freq: 186, endFreq: 58, duration: 0.14, delay: 0.20, volume: 0.24, attack: 0.002 });
+        playNoise({ duration: 0.055, delay: 0.20, filterType: 'bandpass', filterFreq: 680, filterQ: 1.8, volume: 0.18 });
+      } else if (c === 'gasp') {
+        playNoise({ duration: 0.22, delay: 0, filterType: 'bandpass', filterFreq: 780, filterQ: 1.1, volume: 0.11 });
+        playNoise({ duration: 0.18, delay: 0.08, filterType: 'bandpass', filterFreq: 1480, filterQ: 1.2, volume: 0.13 });
+        playTone({ type: 'triangle', freq: 370, endFreq: 587, duration: 0.22, delay: 0.02, volume: 0.09, attack: 0.02 });
+        playTone({ type: 'sine', freq: 392, endFreq: 622, duration: 0.22, delay: 0.04, volume: 0.06, attack: 0.02 });
+      } else if (c === 'airhorn') {
+        var hits = [0, 0.17, 0.34];
+        var chord = [349.23, 440.0, 523.25];
+        for (var hi = 0; hi < hits.length; hi++) {
+          var dur = hi === 2 ? 0.36 : 0.12;
+          for (var ch = 0; ch < chord.length; ch++) {
+            playTone({ type: 'sawtooth', freq: chord[ch], endFreq: chord[ch] * 0.985, duration: dur, delay: hits[hi], volume: 0.068, attack: 0.006 });
+          }
+        }
+      } else if (c === 'tada') {
+        playTone({ type: 'triangle', freq: 523.25, duration: 0.12, delay: 0, volume: 0.12, attack: 0.005 });
+        playTone({ type: 'triangle', freq: 659.25, duration: 0.14, delay: 0.09, volume: 0.12, attack: 0.005 });
+        playTone({ type: 'sawtooth', freq: 783.99, duration: 0.42, delay: 0.18, volume: 0.075, attack: 0.01 });
+        playTone({ type: 'triangle', freq: 1046.5, duration: 0.46, delay: 0.18, volume: 0.12, attack: 0.01 });
+        playTone({ type: 'sine', freq: 1318.5, duration: 0.48, delay: 0.22, volume: 0.08, attack: 0.015 });
+      }
+      return true;
     },
     heartbeat: function () {
       if (!getTensionAudio()) return;
@@ -2055,7 +2151,7 @@
     }
     if (slug.indexOf('daily-') === 0 || eng === 'E09') {
       return [
-        { key: 'preStartCurtain', labelEn: 'Ritual Curtain', labelZh: '开局幕布', options: [{ val: true, en: 'On', zh: '开启' }, { val: false, en: 'Off', zh: '关闭' }], defaultVal: true }
+        { key: 'preStartCurtain', labelEn: 'Ritual Curtain', labelZh: '开局幕布', options: [{ val: true, en: 'On', zh: '开启' }, { val: false, en: 'Off', zh: '关闭' }], defaultVal: false }
       ];
     }
     if (slug === 'four-drop' || slug === 'flip-grid' || eng === 'E08') {
@@ -2113,8 +2209,138 @@
     return out;
   }
 
+  var _owlSvgSeq = 0;
+  function hostMascotSvg(mood, opts) {
+    var m = String(mood || 'idle');
+    var valid = { idle: 1, hype: 1, suspense: 1, roast: 1, shock: 1, celebrate: 1 };
+    if (!valid[m]) m = 'idle';
+    var o = opts || {};
+    var sz = Math.max(28, Math.min(240, parseInt(o.size, 10) || 72));
+    var uid = 'clOwl' + (++_owlSvgSeq);
+    var extraCls = o.className ? (' ' + escAttr(o.className)) : '';
+    var title = escAttr(o.title || 'Barnaby the Brass Owl');
+
+    var wingL = m === 'hype' || m === 'celebrate'
+      ? 'M18,48 Q4,34 11,22 Q20,30 25,44 Z'
+      : (m === 'shock' ? 'M19,50 Q6,42 10,30 Q21,36 25,48 Z' : 'M21,49 Q11,57 18,70 Q26,64 28,51 Z');
+    var wingR = m === 'hype' || m === 'celebrate'
+      ? 'M70,48 Q84,34 77,22 Q68,30 63,44 Z'
+      : (m === 'shock' ? 'M69,50 Q82,42 78,30 Q67,36 63,48 Z' : 'M67,49 Q77,57 70,70 Q62,64 60,51 Z');
+
+    var eyesInner = '';
+    if (m === 'celebrate') {
+      eyesInner =
+        '<path d="M29,39 Q34,32 39,39" fill="none" stroke="#1B1226" stroke-width="3" stroke-linecap="round"/>' +
+        '<path d="M49,39 Q54,32 59,39" fill="none" stroke="#1B1226" stroke-width="3" stroke-linecap="round"/>';
+    } else if (m === 'roast') {
+      eyesInner =
+        '<ellipse cx="34" cy="39" rx="5.5" ry="3.2" fill="#FFFDF7" stroke="#1B1226" stroke-width="2"/>' +
+        '<circle cx="36" cy="39" r="2.2" fill="#1B1226"/>' +
+        '<ellipse cx="54" cy="39" rx="5.5" ry="3.2" fill="#FFFDF7" stroke="#1B1226" stroke-width="2"/>' +
+        '<circle cx="56" cy="39" r="2.2" fill="#1B1226"/>' +
+        '<line x1="27" y1="32" x2="40" y2="34" stroke="#1B1226" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<line x1="48" y1="31" x2="61" y2="28" stroke="#1B1226" stroke-width="2.4" stroke-linecap="round"/>';
+    } else if (m === 'suspense') {
+      eyesInner =
+        '<ellipse cx="34" cy="39" rx="6" ry="3.6" fill="#FFFDF7" stroke="#1B1226" stroke-width="2"/>' +
+        '<circle cx="34" cy="39" r="2.4" fill="#1B1226"/>' +
+        '<ellipse cx="54" cy="39" rx="6" ry="3.6" fill="#FFFDF7" stroke="#1B1226" stroke-width="2"/>' +
+        '<circle cx="54" cy="39" r="2.4" fill="#1B1226"/>' +
+        '<line x1="26" y1="31" x2="41" y2="35" stroke="#1B1226" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<line x1="62" y1="31" x2="47" y2="35" stroke="#1B1226" stroke-width="2.5" stroke-linecap="round"/>';
+    } else if (m === 'shock') {
+      eyesInner =
+        '<circle cx="34" cy="38" r="6.8" fill="#FFFDF7" stroke="#1B1226" stroke-width="2.2"/>' +
+        '<circle cx="34" cy="38" r="2.1" fill="#1B1226"/>' +
+        '<circle cx="54" cy="38" r="6.8" fill="#FFFDF7" stroke="#1B1226" stroke-width="2.2"/>' +
+        '<circle cx="54" cy="38" r="2.1" fill="#1B1226"/>';
+    } else if (m === 'hype') {
+      eyesInner =
+        '<circle cx="34" cy="38" r="6.4" fill="#FFFDF7" stroke="#1B1226" stroke-width="2.1"/>' +
+        '<circle cx="34" cy="38" r="3.4" fill="#C87A14"/>' +
+        '<circle cx="34" cy="38" r="2" fill="#1B1226"/>' +
+        '<circle cx="32.2" cy="36" r="1.4" fill="#FFFFFF"/>' +
+        '<circle cx="54" cy="38" r="6.4" fill="#FFFDF7" stroke="#1B1226" stroke-width="2.1"/>' +
+        '<circle cx="54" cy="38" r="3.4" fill="#C87A14"/>' +
+        '<circle cx="54" cy="38" r="2" fill="#1B1226"/>' +
+        '<circle cx="52.2" cy="36" r="1.4" fill="#FFFFFF"/>';
+    } else {
+      eyesInner =
+        '<circle cx="34" cy="38" r="6" fill="#FFFDF7" stroke="#1B1226" stroke-width="2"/>' +
+        '<circle cx="34.5" cy="38" r="2.9" fill="#1B1226"/>' +
+        '<circle cx="32.8" cy="36.2" r="1.2" fill="#FFFFFF"/>' +
+        '<circle cx="54" cy="38" r="6" fill="#FFFDF7" stroke="#1B1226" stroke-width="2"/>' +
+        '<circle cx="54.5" cy="38" r="2.9" fill="#1B1226"/>' +
+        '<circle cx="52.8" cy="36.2" r="1.2" fill="#FFFFFF"/>';
+    }
+
+    var monocle = m === 'shock'
+      ? '<g class="cl-owl-monocle"><path d="M63,40 Q70,51 64,61" fill="none" stroke="#F4C35C" stroke-width="1.3"/><circle cx="62" cy="63" r="8.5" fill="rgba(255,253,245,0.22)" stroke="#1B1226" stroke-width="2.2"/></g>'
+      : '<g class="cl-owl-monocle"><circle cx="54" cy="38" r="9.4" fill="rgba(255,253,245,0.14)" stroke="#1B1226" stroke-width="2.2"/><path d="M63.4,39 Q68,51 62,62" fill="none" stroke="#F4C35C" stroke-width="1.25"/></g>';
+
+    var hat = m === 'celebrate'
+      ? '<g transform="translate(44,12) rotate(-11)"><polygon points="-14,6 -9,-6 0,-1 9,-6 14,6" fill="#F9D77F" stroke="#7A4C08" stroke-width="1.5" stroke-linejoin="round"/></g>'
+      : '';
+
+    return (
+      '<svg class="cl-owl-svg cl-owl--' + m + extraCls + '" viewBox="0 0 88 88" width="' + sz + '" height="' + sz + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + title + '">' +
+        '<defs>' +
+          '<linearGradient id="' + uid + 'Body" x1="18%" y1="8%" x2="84%" y2="94%">' +
+            '<stop offset="0%" stop-color="#FFE69A"/>' +
+            '<stop offset="48%" stop-color="#E6B244"/>' +
+            '<stop offset="100%" stop-color="#9E6514"/>' +
+          '</linearGradient>' +
+          '<radialGradient id="' + uid + 'Belly" cx="50%" cy="35%" r="65%">' +
+            '<stop offset="0%" stop-color="#FFF7DE"/>' +
+            '<stop offset="100%" stop-color="#E5C072"/>' +
+          '</radialGradient>' +
+        '</defs>' +
+        '<g class="cl-owl-wings">' +
+          '<path class="cl-owl-wing cl-owl-wing--l" d="' + wingL + '" fill="#B87A18" stroke="#1B1226" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path class="cl-owl-wing cl-owl-wing--r" d="' + wingR + '" fill="#B87A18" stroke="#1B1226" stroke-width="2" stroke-linejoin="round"/>' +
+        '</g>' +
+        '<polygon points="26,27 21,11 36,21" fill="url(#' + uid + 'Body)" stroke="#1B1226" stroke-width="2" stroke-linejoin="round"/>' +
+        '<polygon points="62,27 67,11 52,21" fill="url(#' + uid + 'Body)" stroke="#1B1226" stroke-width="2" stroke-linejoin="round"/>' +
+        '<ellipse cx="44" cy="49" rx="26" ry="30" fill="url(#' + uid + 'Body)" stroke="#1B1226" stroke-width="2.2"/>' +
+        '<ellipse cx="44" cy="60" rx="16.5" ry="15.5" fill="url(#' + uid + 'Belly)" fill-opacity="0.92"/>' +
+        '<path d="M36,59 Q40,62 44,59 Q48,62 52,59" fill="none" stroke="#B88228" stroke-width="1.3" stroke-linecap="round"/>' +
+        '<path d="M38,65 Q41,68 44,65 Q47,68 50,65" fill="none" stroke="#B88228" stroke-width="1.3" stroke-linecap="round"/>' +
+        '<ellipse cx="34" cy="38" rx="10.5" ry="10.5" fill="#FBE5A4" fill-opacity="0.65"/>' +
+        '<ellipse cx="54" cy="38" rx="10.5" ry="10.5" fill="#FBE5A4" fill-opacity="0.65"/>' +
+        '<g class="cl-owl-eye">' + eyesInner + '</g>' +
+        '<polygon points="44,41 39,47 44,52 49,47" fill="#C97416" stroke="#1B1226" stroke-width="1.8" stroke-linejoin="round"/>' +
+        monocle +
+        '<g class="cl-owl-bowtie">' +
+          '<polygon points="44,57 32,51 32,63" fill="#A82127" stroke="#1B1226" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<polygon points="44,57 56,51 56,63" fill="#A82127" stroke="#1B1226" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<circle cx="44" cy="57" r="3.4" fill="#D43A40" stroke="#1B1226" stroke-width="1.4"/>' +
+        '</g>' +
+        '<path d="M31,77 L34,82 M36,77 L36,83 M52,77 L52,83 M57,77 L54,82" stroke="#1B1226" stroke-width="2.4" stroke-linecap="round"/>' +
+        hat +
+      '</svg>'
+    );
+  }
+
+  var SOUNDBOARD_CLIPS = [
+    { id: 'rimshot',  emoji: '🥁', labelEn: 'Rimshot',  labelZh: '包袱响', stampEn: 'BA-DUM-TSS!',   stampZh: '包袱响亮！' },
+    { id: 'crickets', emoji: '🦗', labelEn: 'Crickets', labelZh: '冷场了', stampEn: '…CRICKETS…',    stampZh: '乌鸦飞过…' },
+    { id: 'gavel',    emoji: '⚖️', labelEn: 'Gavel',    labelZh: '拍案',   stampEn: 'OVERRULED!',    stampZh: '本庭驳回！' },
+    { id: 'gasp',     emoji: '😱', labelEn: 'Gasp',     labelZh: '惊呼',   stampEn: 'OH NO!',        stampZh: '大事不妙！' },
+    { id: 'airhorn',  emoji: '📣', labelEn: 'Airhorn',  labelZh: '号角',   stampEn: 'LEGENDARY!',    stampZh: '全场沸腾！' },
+    { id: 'tada',     emoji: '🎺', labelEn: 'Ta-Da!',   labelZh: '亮相',   stampEn: 'TA-DA!',        stampZh: '闪亮登场！' }
+  ];
+
+  var _SOUNDBOARD_SET = { rimshot: 1, crickets: 1, gavel: 1, gasp: 1, airhorn: 1, tada: 1 };
+
+  var SOUNDBOARD = {
+    CLIPS: SOUNDBOARD_CLIPS.slice(),
+    play: function (clip) {
+      return SFX.soundboard(clip);
+    }
+  };
+
   /* ------------------------------------------------------------------------
-     CouchLobby 8.0 — 1080x1350 Studio Brag Card PNG & 3-Slide Victory Ceremony
+     CouchLobby 12.0 — 1080x1350 THE COUCHLOBBY GAZETTE Collector Poster
      ------------------------------------------------------------------------ */
   function wrapCanvasLines(ctx, text, maxW, maxLines) {
     var raw = String(text || '').trim();
@@ -2223,11 +2449,74 @@
     ctx.restore();
   }
 
+  function drawGazetteOwlCrest(ctx, cx, cy, r, gold, ink) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = gold;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1.5, r * 0.09);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    /* Ears */
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.48, -r * 0.42);
+    ctx.lineTo(-r * 0.62, -r * 0.88);
+    ctx.lineTo(-r * 0.18, -r * 0.56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.48, -r * 0.42);
+    ctx.lineTo(r * 0.62, -r * 0.88);
+    ctx.lineTo(r * 0.18, -r * 0.56);
+    ctx.closePath();
+    ctx.fill();
+    /* Owl head disc */
+    ctx.fillStyle = '#FFF7DE';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.04, r * 0.66, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    /* Eyes & monocle */
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.arc(-r * 0.24, -r * 0.10, r * 0.13, 0, Math.PI * 2);
+    ctx.arc(r * 0.24, -r * 0.10, r * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.beginPath();
+    ctx.arc(r * 0.24, -r * 0.10, r * 0.26, 0, Math.PI * 2);
+    ctx.stroke();
+    /* Beak + tiny crimson bowtie */
+    ctx.fillStyle = '#C97416';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-r * 0.14, r * 0.18);
+    ctx.lineTo(0, r * 0.30);
+    ctx.lineTo(r * 0.14, r * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#A82127';
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.48);
+    ctx.lineTo(-r * 0.28, r * 0.34);
+    ctx.lineTo(-r * 0.28, r * 0.62);
+    ctx.closePath();
+    ctx.moveTo(0, r * 0.48);
+    ctx.lineTo(r * 0.28, r * 0.34);
+    ctx.lineTo(r * 0.28, r * 0.62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function downloadBragCard(opts) {
     var o = opts || {};
     var isZh = (o.lang || getLang()) === 'zh';
     var isPaper = o.world === 'morning-paper' || o.theme === 'paper';
-    var filename = 'couchlobby-' + String(o.gameName || 'victory').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-brag.png';
+    var filename = 'couchlobby-gazette-' + String(o.gameName || 'edition').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
 
     try {
       if (typeof document === 'undefined') return { ok: false, filename: filename };
@@ -2239,143 +2528,262 @@
       var ctx = canvas.getContext('2d');
       if (!ctx) return { ok: false, filename: filename };
 
-      /* Background collector poster surface */
+      /* Background: Cotton Newsprint (paper/morning-paper) vs Midnight Velvet Special Edition */
       if (isPaper) {
         var pg = ctx.createLinearGradient(0, 0, 0, H);
-        pg.addColorStop(0, '#FFFDF7');
-        pg.addColorStop(0.55, '#FAF3E5');
-        pg.addColorStop(1, '#EFE3CC');
+        pg.addColorStop(0, '#FBF7EE');
+        pg.addColorStop(0.55, '#F5EDDC');
+        pg.addColorStop(1, '#EADEC6');
         ctx.fillStyle = pg;
         ctx.fillRect(0, 0, W, H);
       } else {
-        var bg = ctx.createRadialGradient(W * 0.5, H * 0.18, 40, W * 0.5, H * 0.48, H * 0.80);
-        bg.addColorStop(0, '#321E52');
-        bg.addColorStop(0.52, '#160E26');
-        bg.addColorStop(1, '#090611');
+        var bg = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.52, H * 0.85);
+        bg.addColorStop(0, '#2B1B46');
+        bg.addColorStop(0.56, '#150E24');
+        bg.addColorStop(1, '#0A0612');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
       }
 
-      var ink = isPaper ? '#1B1525' : '#FAF5EC';
-      var muted = isPaper ? '#5C5368' : 'rgba(250,245,236,0.74)';
-      var gold = isPaper ? '#B87914' : '#F4C35C';
-      var goldSoft = isPaper ? 'rgba(184,121,20,0.14)' : 'rgba(244,195,92,0.16)';
-      var panelBg = isPaper ? 'rgba(27,21,37,0.045)' : 'rgba(250,245,236,0.068)';
-
-      /* Ornate double filigree border + 4 corner gold star ornaments */
-      ctx.strokeStyle = gold;
-      ctx.lineWidth = 4.5;
-      drawRoundedRect(ctx, 40, 40, W - 80, H - 80, 36);
-      ctx.stroke();
-
-      ctx.strokeStyle = isPaper ? 'rgba(184,121,20,0.34)' : 'rgba(244,195,92,0.36)';
-      ctx.lineWidth = 1.5;
-      drawRoundedRect(ctx, 62, 62, W - 124, H - 124, 24);
-      ctx.stroke();
-
-      drawCornerStar(ctx, 88, 88, 16, gold);
-      drawCornerStar(ctx, W - 88, 88, 16, gold);
-      drawCornerStar(ctx, 88, H - 88, 16, gold);
-      drawCornerStar(ctx, W - 88, H - 88, 16, gold);
-
-      /* Top Colophon + Game Badge */
+      var ink = isPaper ? '#1B1410' : '#FAF5EC';
+      var muted = isPaper ? '#5A4D43' : 'rgba(250,245,236,0.74)';
+      var gold = isPaper ? '#9E6B12' : '#F4C35C';
+      var stampCol = isPaper ? '#9E1F24' : '#E04D52';
+      var ruleCol = isPaper ? 'rgba(27,20,16,0.28)' : 'rgba(244,195,92,0.34)';
+      var panelBg = isPaper ? 'rgba(27,20,16,0.04)' : 'rgba(250,245,236,0.055)';
       var dispFont = '"Fraunces", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", Georgia, serif';
       var bodyFont = '"Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = gold;
-      ctx.font = '700 22px ' + bodyFont;
-      ctx.fillText(isZh ? '✦ CouchLobby 珍藏战报卡 ✦' : '✦ COUCHLOBBY COLLECTOR EDITION ✦', W / 2, 124);
+      var monoFont = '"Cascadia Mono", Consolas, monospace';
 
-      var gameTitle = String(o.gameName || 'CouchLobby');
-      ctx.fillStyle = panelBg;
-      drawRoundedRect(ctx, W / 2 - 245, 148, 490, 58, 29);
-      ctx.fill();
-      ctx.strokeStyle = isPaper ? 'rgba(184,121,20,0.32)' : 'rgba(244,195,92,0.42)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = ink;
-      ctx.font = '700 28px ' + dispFont;
-      ctx.fillText(gameTitle, W / 2, 187);
-
-      if (o.subtitle) {
-        ctx.fillStyle = muted;
-        ctx.font = '600 22px ' + bodyFont;
-        ctx.fillText(String(o.subtitle), W / 2, 240);
+      /* Subtle cotton grain dots for newsprint tactility */
+      ctx.save();
+      ctx.fillStyle = isPaper ? 'rgba(90,70,40,0.032)' : 'rgba(244,195,92,0.025)';
+      for (var gy = 48; gy < H; gy += 36) {
+        for (var gx = ((gy * 7) % 36) + 24; gx < W; gx += 44) {
+          ctx.fillRect(gx, gy, 2, 2);
+        }
       }
+      ctx.restore();
 
-      /* Monumental Headline (auto-steps 60 -> 48 -> 40 -> 34px + full CJK/EN grapheme wrap) */
+      /* Outer broadsheet border frame */
+      ctx.strokeStyle = isPaper ? '#2A201A' : gold;
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(42, 42, W - 84, H - 84);
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.25;
+      ctx.strokeRect(54, 54, W - 108, H - 108);
+
+      /* Top Newspaper Ear-Boxes + Center Barnaby Crest */
+      var dObj = new Date();
+      var issueNum = String(dObj.getFullYear()) +
+        String(dObj.getMonth() + 1).padStart(2, '0') +
+        String(dObj.getDate()).padStart(2, '0');
+      var earY = 74;
+      var earH = 54;
+      ctx.fillStyle = panelBg;
+      drawRoundedRect(ctx, 78, earY, 196, earH, 6);
+      ctx.fill();
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      drawRoundedRect(ctx, W - 274, earY, 196, earH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ink;
+      ctx.font = '700 17px ' + monoFont;
+      ctx.fillText(isZh ? '2026 创刊' : 'EST. 2026', 176, earY + 24);
+      ctx.fillStyle = muted;
+      ctx.font = '600 14px ' + bodyFont;
+      ctx.fillText(o.roomCode ? (isZh ? ('房间 ' + String(o.roomCode).toUpperCase()) : ('ROOM ' + String(o.roomCode).toUpperCase())) : (isZh ? '典藏版' : 'COLLECTOR PRINT'), 176, earY + 44);
+
+      ctx.fillStyle = ink;
+      ctx.font = '700 16px ' + monoFont;
+      ctx.fillText(isZh ? ('第 ' + issueNum + ' 期') : ('ISSUE № ' + issueNum), W - 176, earY + 24);
+      ctx.fillStyle = muted;
+      ctx.font = '600 14px ' + bodyFont;
+      ctx.fillText(isZh ? (isPaper ? '晨光纸本' : '午夜特刊') : (isPaper ? 'MORNING STOCK' : 'VELVET EDITION'), W - 176, earY + 44);
+
+      drawGazetteOwlCrest(ctx, W / 2, earY + 27, 26, '#F4C35C', '#1B1226');
+
+      /* Monumental Masthead between double horizontal rules */
+      ctx.strokeStyle = isPaper ? '#1B1410' : gold;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(78, 148);
+      ctx.lineTo(W - 78, 148);
+      ctx.stroke();
+
+      ctx.fillStyle = ink;
+      ctx.font = '900 ' + (isZh ? 58 : 50) + 'px ' + dispFont;
+      ctx.fillText(isZh ? '客厅沙龙号外' : 'THE COUCHLOBBY GAZETTE', W / 2, 208);
+
+      ctx.fillStyle = gold;
+      ctx.font = '700 18px ' + bodyFont;
+      var gameTitle = String(o.gameName || 'CouchLobby').toUpperCase();
+      ctx.fillText(gameTitle + (o.subtitle ? ('  ·  ' + String(o.subtitle).toUpperCase()) : ''), W / 2, 238);
+
+      ctx.strokeStyle = isPaper ? '#1B1410' : gold;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(78, 254);
+      ctx.lineTo(W - 78, 254);
+      ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(78, 261);
+      ctx.lineTo(W - 78, 261);
+      ctx.stroke();
+
+      /* Monumental Front-Page Headline */
       ctx.fillStyle = ink;
       var fittedHead = fitCanvasHeadline(
         ctx,
         o.headline || (isZh ? '本场大获全胜！' : 'Table Victory!'),
         W - 180,
         2,
-        [60, 48, 40, 34],
+        [64, 52, 42, 36],
         dispFont
       );
-      ctx.font = '700 ' + fittedHead.size + 'px ' + dispFont;
+      ctx.font = '800 ' + fittedHead.size + 'px ' + dispFont;
       var headLines = fittedHead.lines;
-      var headStep = Math.round(fittedHead.size * 1.22);
-      var y = headLines.length === 1 ? 336 : 316;
+      var headStep = Math.round(fittedHead.size * 1.16);
+      var hy = headLines.length === 1 ? 344 : 322;
       for (var hl = 0; hl < headLines.length; hl++) {
-        ctx.fillText(headLines[hl], W / 2, y);
-        y += headStep;
+        ctx.fillText(headLines[hl], W / 2, hy);
+        hy += headStep;
       }
 
-      /* Sculpted Stat Block + Award Ribbon Banner */
-      var cardTop = Math.max(414, y + 6);
+      /* Horizontal divider below headline */
+      var bodyTop = Math.max(408, hy + 14);
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(78, bodyTop);
+      ctx.lineTo(W - 78, bodyTop);
+      ctx.stroke();
+
+      /* Vertical Column Divider */
+      var colGap = 40;
+      var leftX = 78;
+      var leftW = 446;
+      var rightX = leftX + leftW + colGap;
+      var rightW = W - 78 - rightX;
+      var bodyBottom = 1142;
+
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(leftX + leftW + colGap / 2, bodyTop + 18);
+      ctx.lineTo(leftX + leftW + colGap / 2, bodyBottom);
+      ctx.stroke();
+
+      /* ---------------- LEFT COLUMN: Hero Stat + Ribbon + Grid/Quote ---------------- */
+      var lxCenter = leftX + leftW / 2;
+      var statBoxY = bodyTop + 34;
       ctx.fillStyle = panelBg;
-      drawRoundedRect(ctx, 112, cardTop, W - 224, 212, 28);
+      drawRoundedRect(ctx, leftX, statBoxY, leftW, 212, 16);
       ctx.fill();
-      ctx.strokeStyle = gold;
+      ctx.strokeStyle = isPaper ? '#2A201A' : gold;
       ctx.lineWidth = 2;
       ctx.stroke();
 
+      ctx.textAlign = 'center';
       ctx.fillStyle = gold;
-      ctx.font = '700 84px "Fraunces", Georgia, serif';
-      ctx.fillText(String(o.statValue != null ? o.statValue : '★'), W / 2, cardTop + 102);
+      ctx.font = '800 84px ' + dispFont;
+      ctx.fillText(String(o.statValue != null ? o.statValue : '★'), lxCenter, statBoxY + 106);
 
       ctx.fillStyle = muted;
-      ctx.font = '600 23px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillText(String(o.statLabel || (isZh ? '高光成绩' : 'Match Highlight')), W / 2, cardTop + 148);
+      ctx.font = '700 20px ' + bodyFont;
+      ctx.fillText(String(o.statLabel || (isZh ? '本场高光成绩' : 'MATCH HIGHLIGHT')).toUpperCase(), lxCenter, statBoxY + 150);
 
-      /* Swallowtail Sculpted Award Ribbon */
+      /* Sculpted Award Ribbon */
       var awardTxt = String(o.awardTitle || (isZh ? '客厅焦点 MVP' : 'Parlor MVP'));
-      var ribY = cardTop + 186;
-      var ribW = 440;
-      ctx.fillStyle = isPaper ? '#9A1F24' : '#F4C35C';
-      drawRoundedRect(ctx, W / 2 - ribW / 2, ribY, ribW, 50, 25);
+      var ribY = statBoxY + 184;
+      ctx.fillStyle = isPaper ? '#9E1F24' : '#F4C35C';
+      drawRoundedRect(ctx, lxCenter - 196, ribY, 392, 48, 24);
       ctx.fill();
       ctx.fillStyle = isPaper ? '#FFFDF8' : '#181123';
-      ctx.font = '700 24px "Fraunces", Georgia, serif';
-      ctx.fillText('★  ' + awardTxt + '  ★', W / 2, ribY + 34);
+      ctx.font = '700 21px ' + dispFont;
+      ctx.fillText('★  ' + awardTxt + '  ★', lxCenter, ribY + 32);
 
-      /* Balanced Lower Showcase (Emoji Grid + ALWAYS Player Podium if >1 players, or Broadsheet Seal if solo!) */
+      /* Grid / Highlights / Editorial Quote Box */
+      var lowerLeftY = ribY + 78;
+      var lowerLeftH = bodyBottom - lowerLeftY - 10;
+      ctx.fillStyle = panelBg;
+      drawRoundedRect(ctx, leftX, lowerLeftY, leftW, lowerLeftH, 16);
+      ctx.fill();
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
       var hasGrid = Boolean(o.emojiGrid && String(o.emojiGrid).trim().length > 0);
-      var hasMultiPlayers = Array.isArray(o.players) && o.players.length > 1;
-      var curY = ribY + 86;
-
       if (hasGrid) {
-        var gridLines = String(o.emojiGrid).trim().split(/\r?\n/).slice(0, hasMultiPlayers ? 4 : 7);
-        var lineH = hasMultiPlayers ? 44 : 52;
-        var boxH = Math.max(150, gridLines.length * lineH + 44);
-        ctx.fillStyle = panelBg;
-        drawRoundedRect(ctx, 136, curY, W - 272, boxH, 24);
-        ctx.fill();
-        ctx.strokeStyle = isPaper ? 'rgba(27,21,37,0.14)' : 'rgba(244,195,92,0.24)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
+        ctx.fillStyle = muted;
+        ctx.font = '700 17px ' + monoFont;
+        ctx.fillText(isZh ? '战局轨迹' : 'BOARD DISPATCH', lxCenter, lowerLeftY + 36);
+        var gridLines = String(o.emojiGrid).trim().split(/\r?\n/).slice(0, 6);
+        var gLineH = Math.min(54, Math.floor((lowerLeftH - 80) / Math.max(1, gridLines.length)));
+        var gStartY = lowerLeftY + 70 + Math.floor((lowerLeftH - 96 - (gridLines.length - 1) * gLineH) / 2);
         ctx.fillStyle = ink;
-        ctx.font = '600 ' + (hasMultiPlayers ? 32 : 38) + 'px "Segoe UI Emoji", "Apple Color Emoji", monospace';
-        var startGridY = curY + (boxH - (gridLines.length - 1) * lineH) / 2 + 12;
+        ctx.font = '600 32px "Segoe UI Emoji", "Apple Color Emoji", monospace';
         for (var gl = 0; gl < gridLines.length; gl++) {
-          ctx.fillText(gridLines[gl], W / 2, startGridY + gl * lineH);
+          ctx.fillText(gridLines[gl], lxCenter, gStartY + gl * gLineH);
         }
-        curY += boxH + 26;
+      } else if (Array.isArray(o.highlights) && o.highlights.length > 0) {
+        ctx.fillStyle = muted;
+        ctx.font = '700 17px ' + monoFont;
+        ctx.fillText(isZh ? '精彩瞬间' : 'DISPATCH NOTES', lxCenter, lowerLeftY + 38);
+        ctx.textAlign = 'left';
+        var hy2 = lowerLeftY + 82;
+        for (var hi = 0; hi < Math.min(4, o.highlights.length); hi++) {
+          var note = wrapCanvasLines(ctx, '• ' + String(o.highlights[hi]), leftW - 52, 2);
+          ctx.fillStyle = ink;
+          ctx.font = '600 20px ' + bodyFont;
+          for (var nl = 0; nl < note.length && hy2 < bodyBottom - 36; nl++) {
+            ctx.fillText(note[nl], leftX + 26, hy2);
+            hy2 += 29;
+          }
+          hy2 += 18;
+        }
+        ctx.textAlign = 'center';
+      } else {
+        ctx.fillStyle = muted;
+        ctx.font = '700 17px ' + monoFont;
+        ctx.fillText(isZh ? '主理人手记' : 'EDITOR’S NOTE', lxCenter, lowerLeftY + 46);
+        var qText = o.quote || (isZh ? '「今夜笑声不断，客厅座无虚席。」' : '“A memorable night around the grand parlor table.”');
+        var qLines = wrapCanvasLines(ctx, qText, leftW - 60, 4);
+        ctx.fillStyle = ink;
+        ctx.font = 'italic 700 25px ' + dispFont;
+        var qy = lowerLeftY + 114;
+        for (var ql = 0; ql < qLines.length; ql++) {
+          ctx.fillText(qLines[ql], lxCenter, qy);
+          qy += 38;
+        }
+        ctx.fillStyle = gold;
+        ctx.font = '700 17px ' + bodyFont;
+        ctx.fillText(isZh ? '— 猫头鹰主理人 · 巴纳比' : '— Barnaby the Brass Owl', lxCenter, qy + 24);
       }
 
-      if (hasMultiPlayers) {
+      /* ---------------- RIGHT COLUMN: Table Ledger + Superlatives ---------------- */
+      var rxCenter = rightX + rightW / 2;
+      var ry = bodyTop + 42;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = gold;
+      ctx.font = '800 18px ' + monoFont;
+      ctx.fillText(isZh ? '官方桌榜记录' : 'OFFICIAL TABLE LEDGER', rightX, ry);
+      ry += 12;
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(rightX, ry);
+      ctx.lineTo(rightX + rightW, ry);
+      ctx.stroke();
+      ry += 22;
+
+      var hasPlayers = Array.isArray(o.players) && o.players.length > 0;
+      if (hasPlayers) {
         var ranked = [];
         for (var pi = 0; pi < o.players.length; pi++) {
           var pObj = o.players[pi];
@@ -2387,73 +2795,147 @@
         }
         ranked.sort(function (a, b) { return b.score - a.score; });
         var maxScore = Math.max(1, ranked[0].score || 1);
-        var showCount = Math.min(hasGrid ? 3 : 4, ranked.length);
-        var rowH = hasGrid ? 54 : 66;
-        var rowGap = hasGrid ? 12 : 16;
-
-        ctx.fillStyle = muted;
-        ctx.font = '700 20px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-        ctx.fillText(isZh ? '本场桌榜' : 'TABLE STANDINGS', W / 2, curY + 12);
-        curY += 32;
-
+        var showCount = Math.min(4, ranked.length);
         for (var rk = 0; rk < showCount; rk++) {
-          var rowY = curY + rk * (rowH + rowGap);
-          ctx.fillStyle = rk === 0 ? goldSoft : panelBg;
-          drawRoundedRect(ctx, 136, rowY, W - 272, rowH, 16);
+          ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(158,107,18,0.12)' : 'rgba(244,195,92,0.15)') : panelBg;
+          drawRoundedRect(ctx, rightX, ry, rightW, 48, 10);
           ctx.fill();
-          if (rk === 0) {
-            ctx.strokeStyle = gold;
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-          }
-          /* Proportional subtle score bar fill */
-          var fillW = Math.max(36, Math.round(((W - 272) * Math.max(0, ranked[rk].score)) / maxScore * 0.46));
-          ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(184,121,20,0.18)' : 'rgba(244,195,92,0.18)') : 'rgba(255,255,255,0.04)';
-          drawRoundedRect(ctx, 136, rowY, fillW, rowH, 16);
+          var barW = Math.max(24, Math.round((rightW * Math.max(0, ranked[rk].score)) / maxScore * 0.42));
+          ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(158,107,18,0.20)' : 'rgba(244,195,92,0.20)') : 'rgba(255,255,255,0.04)';
+          drawRoundedRect(ctx, rightX, ry, barW, 48, 10);
           ctx.fill();
 
           ctx.textAlign = 'left';
           ctx.fillStyle = rk === 0 ? gold : ink;
-          ctx.font = '700 25px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-          ctx.fillText((rk === 0 ? '♛ #1  ' : '#' + (rk + 1) + '  ') + ranked[rk].name, 172, rowY + rowH * 0.65);
+          ctx.font = '700 21px ' + bodyFont;
+          ctx.fillText((rk === 0 ? '♛ ' : '#' + (rk + 1) + ' ') + String(ranked[rk].name).slice(0, 14), rightX + 16, ry + 31);
 
           ctx.textAlign = 'right';
           ctx.fillStyle = gold;
-          ctx.font = '800 26px "Cascadia Mono", Consolas, monospace';
-          ctx.fillText(String(ranked[rk].score) + (isZh ? ' 分' : ' pts'), W - 172, rowY + rowH * 0.65);
+          ctx.font = '800 21px ' + monoFont;
+          ctx.fillText(String(ranked[rk].score) + (isZh ? ' 分' : ' pts'), rightX + rightW - 16, ry + 31);
+          ry += 58;
         }
-        ctx.textAlign = 'center';
       } else {
-        /* Solo / Broadsheet Collector Seal Strip so lower poster stays balanced & heirloom-rich */
-        var sealY = Math.min(H - 292, Math.max(curY + 12, 956));
-        ctx.fillStyle = goldSoft;
-        drawRoundedRect(ctx, 156, sealY, W - 312, 106, 22);
+        ctx.fillStyle = panelBg;
+        drawRoundedRect(ctx, rightX, ry, rightW, 92, 12);
         ctx.fill();
-        ctx.strokeStyle = gold;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = ruleCol;
         ctx.stroke();
+        ctx.textAlign = 'left';
         ctx.fillStyle = ink;
-        ctx.font = '700 26px "Fraunces", Georgia, serif';
-        ctx.fillText(isZh ? '认证头版通关 · 零失误典藏印' : 'Verified Parlor Keepsake · First-Edition Print', W / 2, sealY + 46);
+        ctx.font = '700 22px ' + dispFont;
+        ctx.fillText(isZh ? '单人典藏通关记录' : 'Verified Solo Keepsake', rightX + 20, ry + 40);
         ctx.fillStyle = muted;
-        ctx.font = '600 20px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-        ctx.fillText(isZh ? '零下载 · 纯浏览器即开即玩' : 'Zero Downloads · Instant Browser Play', W / 2, sealY + 80);
+        ctx.font = '600 18px ' + bodyFont;
+        ctx.fillText(
+          o.streakCount
+            ? (isZh ? ('当前连胜：' + o.streakCount + ' 天') : ('Active Streak: ' + o.streakCount + ' days'))
+            : (isZh ? '零失误头版认证' : 'First-Edition Print Certified'),
+          rightX + 20,
+          ry + 72
+        );
+        ry += 116;
       }
 
-      /* Footer Colophon */
-      ctx.strokeStyle = isPaper ? 'rgba(27,21,37,0.16)' : 'rgba(244,195,92,0.32)';
-      ctx.lineWidth = 1.5;
+      /* TONIGHT'S SUPERLATIVES */
+      var supY = Math.max(ry + 28, bodyTop + 316);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = gold;
+      ctx.font = '800 18px ' + monoFont;
+      ctx.fillText(isZh ? '今日趣味榜单' : 'TONIGHT’S SUPERLATIVES', rightX, supY);
+      supY += 12;
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(136, H - 154);
-      ctx.lineTo(W - 136, H - 154);
+      ctx.moveTo(rightX, supY);
+      ctx.lineTo(rightX + rightW, supY);
       ctx.stroke();
+      supY += 20;
 
+      var sups = Array.isArray(o.superlatives) && o.superlatives.length > 0
+        ? o.superlatives.slice(0, 3)
+        : (global.CL_V10 && typeof global.CL_V10.computeSuperlatives === 'function'
+          ? global.CL_V10.computeSuperlatives({
+              players: o.players || [],
+              scores: o.scores || {},
+              stats: o.stats || { seconds: o.seconds, score: o.score },
+              lang: isZh ? 'zh' : 'en'
+            })
+          : []);
+
+      for (var si = 0; si < sups.length && supY + 96 <= bodyBottom; si++) {
+        var sp = sups[si] || {};
+        ctx.fillStyle = panelBg;
+        drawRoundedRect(ctx, rightX, supY, rightW, 96, 12);
+        ctx.fill();
+        ctx.strokeStyle = ruleCol;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = ink;
+        ctx.font = '700 28px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.fillText(String(sp.icon || '★'), rightX + 16, supY + 52);
+
+        ctx.fillStyle = gold;
+        ctx.font = '700 16px ' + monoFont;
+        ctx.fillText(String(sp.title || '').toUpperCase().slice(0, 22), rightX + 60, supY + 30);
+
+        ctx.fillStyle = ink;
+        ctx.font = '800 22px ' + dispFont;
+        ctx.fillText(String(sp.winner || '').slice(0, 18), rightX + 60, supY + 58);
+
+        ctx.fillStyle = muted;
+        ctx.font = '500 15px ' + bodyFont;
+        var rLine = wrapCanvasLines(ctx, String(sp.reason || ''), rightW - 76, 1);
+        ctx.fillText(rLine[0] || '', rightX + 60, supY + 82);
+        supY += 110;
+      }
+
+      /* Angled -7deg Rubber Ink Stamp */
+      ctx.save();
+      ctx.translate(W - 196, 336);
+      ctx.rotate(-7 * Math.PI / 180);
+      ctx.strokeStyle = stampCol;
+      ctx.fillStyle = isPaper ? 'rgba(158,31,36,0.08)' : 'rgba(224,77,82,0.12)';
+      ctx.lineWidth = 3.5;
+      drawRoundedRect(ctx, -108, -34, 216, 68, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 1.3;
+      drawRoundedRect(ctx, -100, -26, 200, 52, 6);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = stampCol;
+      ctx.font = '900 22px ' + monoFont;
+      ctx.fillText(String(o.stampText || (isZh ? '认证头版' : 'FIRST EDITION')).toUpperCase().slice(0, 14), 0, 8);
+      ctx.restore();
+
+      /* Perforated Tear-Off Footer */
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = ruleCol;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(64, 1172);
+      ctx.lineTo(W - 64, 1172);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.textAlign = 'center';
       ctx.fillStyle = ink;
-      ctx.font = '700 34px "Fraunces", Georgia, serif';
-      ctx.fillText('CouchLobby', W / 2, H - 102);
+      ctx.font = '800 34px ' + dispFont;
+      ctx.fillText('CouchLobby', W / 2, 1226);
       ctx.fillStyle = muted;
-      ctx.font = '500 20px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-      ctx.fillText(isZh ? '100款原创浏览器派对与每日益智游戏' : '100 Original Browser Party & Daily Games', W / 2, H - 68);
+      ctx.font = '600 18px ' + bodyFont;
+      ctx.fillText(
+        isZh
+          ? '100 款原创浏览器派对与每日益智游戏 · 零下载即开即玩'
+          : '100 Original Browser Party & Daily Games · Zero Downloads · Instant Play',
+        W / 2,
+        1262
+      );
 
       var dataUrl = canvas.toDataURL('image/png');
       try {
@@ -2744,10 +3226,13 @@
 
     goToSlide(0);
     SFX.crowdCheer();
+    var atmoEnabled = Boolean(global.CL_ATMO && typeof global.CL_ATMO.isEnabled === 'function' && global.CL_ATMO.isEnabled());
     if (global.CL_ATMO && typeof global.CL_ATMO.burstAt === 'function') {
       global.CL_ATMO.burstAt(null, null, 'confetti');
     }
-    confetti(backdrop.querySelector('.cl-story-modal'));
+    if (!atmoEnabled) {
+      confetti(backdrop.querySelector('.cl-story-modal'));
+    }
     return { close: close, goToSlide: goToSlide };
   }
 
@@ -2888,6 +3373,8 @@
     GOLD_STAR_SVG: GOLD_STAR_SVG,
     WAX_STAR_SVG: WAX_STAR_SVG,
     UI_ICONS: UI_ICONS,
+    hostMascotSvg: hostMascotSvg,
+    SOUNDBOARD: SOUNDBOARD,
     worldForGame: worldForGame,
     getGameTheme: getGameTheme,
     iconKeyForGame: iconKeyForGame,

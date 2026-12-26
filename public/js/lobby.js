@@ -1,4 +1,4 @@
-/* CouchLobby 11.0 — Living Grand Velvet Parlor, Volumetric Atmosphere, Playbill Curtain, Oval Roundtable & Synaesthesia 2.0 */
+/* CouchLobby 12.0 — Grand Velvet Parlor, Barnaby Owl Host, Live Soundboard, True Multi-Device Sync, Morning Chronicle & Gazette */
 (function () {
   'use strict';
 
@@ -10,6 +10,42 @@
   const ENGINES = window.CL_ENGINES || {};
 
   const ROOM_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const SLUG_ALIASES = { 'quiz-showdown': 'relay-trivia' };
+  const resolveSlug = s => (s && SLUG_ALIASES[String(s)]) ? SLUG_ALIASES[String(s)] : s;
+  const SOUNDBOARD_FALLBACK = [
+    { id: 'rimshot', emoji: '🥁', labelEn: 'Rimshot', labelZh: '捧哏鼓', stampEn: 'BA-DUM-TSS!', stampZh: '咚哒呲！', mood: 'roast' },
+    { id: 'crickets', emoji: '🦗', labelEn: 'Crickets', labelZh: '冷场蟋蟀', stampEn: 'CRICKETS...', stampZh: '一阵冷场…', mood: 'roast' },
+    { id: 'gavel', emoji: '🔨', labelEn: 'Gavel', labelZh: '法槌', stampEn: 'OVERRULED!', stampZh: '驳回！', mood: 'suspense' },
+    { id: 'gasp', emoji: '😱', labelEn: 'Gasp', labelZh: '倒吸气', stampEn: 'OH NO!', stampZh: '天哪！', mood: 'shock' },
+    { id: 'airhorn', emoji: '📣', labelEn: 'Airhorn', labelZh: '汽笛', stampEn: 'BWAAAMP!', stampZh: '高能！', mood: 'hype' },
+    { id: 'tada', emoji: '🎺', labelEn: 'Ta-Da', labelZh: '庆典', stampEn: 'TA-DA!', stampZh: '咚咚锵！', mood: 'celebrate' }
+  ];
+  const BARNABY_FALLBACK_QUIPS = {
+    idle: [
+      ['Take your time. The brass keeps polish.', '慢慢来，黄铜越擦越亮。'],
+      ['Someone at this table is bluffing. Statistically.', '这桌肯定有人在装。统计学说的。']
+    ],
+    hype: [
+      ['Now THIS is a table worth keeping open!', '这才叫值得通宵的牌桌！'],
+      ['Look at those numbers climb — glorious!', '分数一路飙升，漂亮！']
+    ],
+    suspense: [
+      ['Hold your breath... steady hands, folks.', '屏住呼吸……各位手稳着点。'],
+      ['Quiet in the parlor. This next move counts.', '全场安静，这一步决定胜负。']
+    ],
+    roast: [
+      ['Bold strategy. Questionable outcome.', '很大胆的策略，很堪忧的结果。'],
+      ['Well, at least you played with confidence.', '至少你刚才自信得像赢了一样。']
+    ],
+    shock: [
+      ['My monocle nearly hit the carpet!', '我的单片眼镜差点掉地毯上！'],
+      ['Did ANYONE see that coming?!', '刚才这波谁能想到？！']
+    ],
+    celebrate: [
+      ['Bravissimo! Ring the parlor bell!', '太精彩了！快敲响沙龙铜铃！'],
+      ['Print the front page — we have a champion!', '快印头版头条，冠军诞生了！']
+    ]
+  };
   const BLOCKED_CODES = new Set([
     'FUCK', 'SHIT', 'DAMN', 'HELL', 'ARSE', 'BASS', 'CUNT', 'DICK', 'PISS', 'SLUT',
     'TWAT', 'WANK', 'POOP', 'FART', 'JERK', 'SEXY', 'BOOB', 'TITS', 'PORN', 'NAZI',
@@ -179,6 +215,7 @@
     bgmVolume: typeof saved.bgmVolume === 'number' && Number.isFinite(saved.bgmVolume) ? Math.max(0, Math.min(1, saved.bgmVolume)) : 0.28,
     sfxVolume: typeof saved.sfxVolume === 'number' && Number.isFinite(saved.sfxVolume) ? Math.max(0, Math.min(1, saved.sfxVolume)) : 0.8,
     tensionAudio: saved.tensionAudio !== false,
+    hostVoice: saved.hostVoice !== false,
     playMode: ['bots', 'pass', 'tv'].includes(saved.playMode) ? saved.playMode : 'pass',
     houseRulesBySlug: (saved.houseRulesBySlug && typeof saved.houseRulesBySlug === 'object') ? saved.houseRulesBySlug : {},
     dailyStreakDays: (saved.dailyStreakDays && typeof saved.dailyStreakDays === 'object') ? saved.dailyStreakDays : {},
@@ -246,7 +283,7 @@
     saveJson(STORAGE_KEY, {
       lang: state.lang, theme: state.theme, muted: state.muted,
       bgmEnabled: state.bgmEnabled, bgmVolume: state.bgmVolume,
-      sfxVolume: state.sfxVolume, tensionAudio: state.tensionAudio,
+      sfxVolume: state.sfxVolume, tensionAudio: state.tensionAudio, hostVoice: state.hostVoice,
       playMode: state.playMode, houseRulesBySlug: state.houseRulesBySlug,
       dailyStreakDays: state.dailyStreakDays, personalBests: state.personalBests,
       roomCode: state.roomCode, players: state.players, scores: state.scores,
@@ -589,7 +626,14 @@
     deckStudioDraft: { name: '', itemsText: '' },
     liveVoteState: null,
     liveBound: false,
-    eyesUpTimer: null
+    eyesUpTimer: null,
+    tableMenuOpen: false,
+    soundboardOpen: false,
+    sbCooldownUntil: 0,
+    hostMood: 'idle',
+    hostTimer: null,
+    hostLastSayAt: 0,
+    hostQuipOpen: false
   };
 
   function injectLayoutCss() {
@@ -623,14 +667,14 @@
       /* Stage Chrome & Popover */
       .cl-playlist-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 14px; margin:4px 0 8px; border-radius:999px; background:rgba(244,195,92,0.16); border:1px solid rgba(244,195,92,0.38); color:var(--cl-ink); font-size:12.5px; font-weight:700; }
       .cl-playlist-next { border:0; border-radius:999px; padding:5px 12px; background:#F4C35C; color:#181123; font-size:12px; font-weight:800; cursor:pointer; }
-      .cl-stage-chrome { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 2px 12px; }
-      .cl-stage-chrome-left { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
-      .cl-stage-chrome-right { display:flex; align-items:center; gap:7px; flex-shrink:0; flex-wrap:nowrap; }
       .cl-chrome-btn { width:38px; height:38px; border-radius:50%; border:1px solid var(--cl-border, rgba(247,240,228,0.18)); background:var(--cl-glass, rgba(247,240,228,0.08)); color:var(--cl-ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; white-space:nowrap; }
       .cl-chrome-btn-pill { width:auto; border-radius:999px; padding:0 12px; gap:6px; font-size:12.5px; font-weight:700; }
       .cl-stage-title-wrap { min-width:0; }
       .cl-stage-title-wrap h1 { margin:0; font-family:var(--font-display, 'Fraunces', Georgia, serif); font-size:clamp(20px,2.3vw,26px); font-weight:700; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .cl-stage-title-wrap #gameMeta { font-size:12.5px; color:var(--cl-muted); }
+      .cl-sb-stamp { position:fixed; left:50%; top:24%; transform:translate(-50%,-50%) rotate(-6deg); z-index:940; pointer-events:none; padding:10px 22px; border-radius:12px; border:3px solid #F4C35C; background:rgba(20,13,30,0.92); color:#FCE08B; font-family:var(--font-display,'Fraunces',Georgia,serif); font-size:clamp(20px,3.2vw,34px); font-weight:800; letter-spacing:0.08em; text-transform:uppercase; box-shadow:0 14px 34px rgba(0,0,0,0.45); animation:clSbStampPop 1.35s cubic-bezier(.16,.84,.44,1) forwards; }
+      .cl-sb-stamp small { display:block; font-family:var(--font-body,'Plus Jakarta Sans',sans-serif); font-size:11px; letter-spacing:0.12em; text-align:center; color:rgba(247,240,228,0.82); margin-top:2px; }
+      @keyframes clSbStampPop { 0%{opacity:0;transform:translate(-50%,-50%) scale(1.6) rotate(-14deg);} 16%{opacity:1;transform:translate(-50%,-50%) scale(0.96) rotate(-6deg);} 75%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-6deg);} 100%{opacity:0;transform:translate(-50%,-62%) scale(0.92) rotate(-4deg);} }
 
       .cl-tv-badge { position:fixed; top:14px; right:18px; z-index:880; padding:7px 14px; border-radius:999px; background:rgba(18,12,27,0.84); border:1px solid rgba(244,195,92,0.42); color:#F7F0E4; font-size:13px; font-weight:800; letter-spacing:0.12em; backdrop-filter:blur(10px); }
       .cl-react-float { position:fixed; left:24px; bottom:66px; z-index:770; font-size:28px; pointer-events:none; animation:clReactRise 1.35s cubic-bezier(.16,.84,.44,1) forwards; }
@@ -689,13 +733,6 @@
       .cl-av-pick-btn.is-active { border-color:var(--cl-ink); }
       .cl-av-pick-btn img { width:100%; height:100%; border-radius:50%; object-fit:cover; display:block; }
       .cl-empty-box { grid-column:1/-1; text-align:center; padding:36px 20px; border-radius:22px; background:var(--cl-glass, rgba(24,19,31,0.04)); border:1px dashed var(--cl-border-strong, rgba(24,19,31,0.2)); color:var(--cl-muted); }
-
-      @media (max-width: 640px) {
-        .cl-stage-chrome-right #btnFocusRail, .cl-stage-chrome-right .cl-tv-desktop-btn, .cl-stage-chrome-right #btnRules span:last-child { display:none; }
-        .cl-stage-chrome-right #btnRules { width:34px; padding:0; justify-content:center; }
-        .cl-stage-chrome-right .cl-chrome-btn-pill span:last-child { display:none; }
-        .cl-stage-chrome-right .cl-chrome-btn-pill { width:34px; padding:0; justify-content:center; }
-      }
     `;
     document.head.appendChild(style);
   }
@@ -726,11 +763,160 @@
     document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
   }
 
+  function getActiveRoomCode() {
+    const st = getLiveStatus();
+    return (st.connected && st.roomCode) ? st.roomCode : state.roomCode;
+  }
+  function getLiveMode() {
+    const st = getLiveStatus();
+    if (!st.connected) return 'local';
+    if (st.role === 'tv') return 'tv';
+    if (st.role === 'audience') return 'audience';
+    if (st.role === 'host') return 'host';
+    return 'controller';
+  }
+  function getSoundboardClips() {
+    if (ART.SOUNDBOARD && Array.isArray(ART.SOUNDBOARD.CLIPS) && ART.SOUNDBOARD.CLIPS.length) {
+      return ART.SOUNDBOARD.CLIPS;
+    }
+    return SOUNDBOARD_FALLBACK;
+  }
+  function hostOwlSvg(mood, size) {
+    const m = mood || 'idle';
+    const sz = size || 64;
+    if (ART.hostMascotSvg && typeof ART.hostMascotSvg === 'function') {
+      try { return ART.hostMascotSvg(m, { size: sz }); } catch (_) { /* fallback */ }
+    }
+    return `<svg viewBox="0 0 88 88" width="${sz}" height="${sz}" aria-hidden="true"><defs><linearGradient id="clOwlFb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F9D77F"/><stop offset="1" stop-color="#C88A24"/></linearGradient></defs><circle cx="44" cy="46" r="30" fill="url(#clOwlFb)" stroke="#1B1226" stroke-width="3"/><polygon points="22,22 30,10 35,24" fill="#C88A24" stroke="#1B1226" stroke-width="2.5"/><polygon points="66,22 58,10 53,24" fill="#C88A24" stroke="#1B1226" stroke-width="2.5"/><circle cx="34" cy="41" r="9" fill="#FAF5EC" stroke="#1B1226" stroke-width="2.5"/><circle cx="54" cy="41" r="9" fill="#FAF5EC" stroke="#1B1226" stroke-width="2.5"/><circle cx="34" cy="41" r="3.5" fill="#1B1226"/><circle cx="54" cy="41" r="3.5" fill="#1B1226"/><polygon points="44,46 39,53 49,53" fill="#B6721A" stroke="#1B1226" stroke-width="2"/><polygon points="34,63 44,68 54,63 54,73 44,69 34,73" fill="#A82127" stroke="#1B1226" stroke-width="2"/></svg>`;
+  }
+  function pickHostQuipPair(mood) {
+    const m = BARNABY_FALLBACK_QUIPS[mood] ? mood : 'idle';
+    if (VOICE && typeof VOICE.get === 'function') {
+      const enVal = VOICE.get(`v12.quips.${m}`, 'en');
+      const zhVal = VOICE.get(`v12.quips.${m}`, 'zh');
+      if (Array.isArray(enVal) && enVal.length) {
+        const idx = Math.floor(Math.random() * enVal.length);
+        const en = String(enVal[idx] || '');
+        const zh = (Array.isArray(zhVal) && zhVal[idx]) ? String(zhVal[idx]) : en;
+        if (en) return [en, zh];
+      } else if (typeof enVal === 'string' && enVal) {
+        return [enVal, typeof zhVal === 'string' && zhVal ? zhVal : enVal];
+      }
+    }
+    const list = BARNABY_FALLBACK_QUIPS[m] || BARNABY_FALLBACK_QUIPS.idle;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+  function ensureHostCorner() {
+    let el = document.getElementById('clHostCorner');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'clHostCorner';
+      el.className = 'cl-host-corner';
+      el.setAttribute('data-mood', ui.hostMood || 'idle');
+      el.innerHTML = `
+        <button type="button" class="cl-host-mascot-btn" id="btnHostMascot" aria-label="${esc(t('Tap Barnaby for a table quip','点按猫头鹰巴纳比听一句'))}">${hostOwlSvg(ui.hostMood, 64)}</button>
+        <div class="cl-host-quip" id="clHostQuip" role="status" aria-live="polite"></div>
+      `;
+      const btn = el.querySelector('#btnHostMascot');
+      if (btn) btn.onclick = () => {
+        const [en, zh] = pickHostQuipPair(ui.hostMood || 'idle');
+        window.CL_HOST.say(ui.hostMood || 'idle', en, zh, { force: true });
+      };
+      document.body.appendChild(el);
+    }
+    el.style.display = ui.currentGame ? '' : 'none';
+    const mb = el.querySelector('#btnHostMascot');
+    if (mb) mb.setAttribute('aria-label', t('Tap Barnaby for a table quip','点按猫头鹰巴纳比听一句'));
+    return el;
+  }
+  function hideHostCorner() {
+    const el = document.getElementById('clHostCorner');
+    if (el) {
+      el.classList.remove('is-speaking');
+      el.style.display = 'none';
+    }
+    clearTimeout(ui.hostTimer);
+  }
+  window.CL_HOST = {
+    say(mood, en, zh, opts) {
+      const m = BARNABY_FALLBACK_QUIPS[mood] ? mood : 'idle';
+      const now = Date.now();
+      const force = Boolean(opts && opts.force);
+      if (!force && ui.hostLastSayAt && (now - ui.hostLastSayAt) < 2500) return false;
+      ui.hostLastSayAt = now;
+      ui.hostMood = m;
+      const el = ensureHostCorner();
+      el.setAttribute('data-mood', m);
+      el.classList.add('is-speaking');
+      const mb = el.querySelector('#btnHostMascot');
+      if (mb) mb.innerHTML = hostOwlSvg(m, 64);
+      const q = el.querySelector('#clHostQuip');
+      const text = state.lang === 'zh' ? (zh || en || '') : (en || zh || '');
+      if (q) {
+        if (!text) {
+          const [fbEn, fbZh] = pickHostQuipPair(m);
+          q.textContent = state.lang === 'zh' ? fbZh : fbEn;
+        } else {
+          q.textContent = text;
+        }
+      }
+      if (state.hostVoice && !state.muted && !(opts && opts.silent)) {
+        try { if (ART.SFX && typeof ART.SFX.hostChatter === 'function') ART.SFX.hostChatter(m); } catch (_) { /* optional */ }
+      }
+      clearTimeout(ui.hostTimer);
+      const isNarrow = window.innerWidth <= 640;
+      const dur = (opts && Number(opts.durationMs)) || (isNarrow ? 3500 : 4200);
+      ui.hostTimer = setTimeout(() => {
+        const cur = document.getElementById('clHostCorner');
+        if (cur) cur.classList.remove('is-speaking');
+        ui.hostQuipOpen = false;
+      }, dur);
+      ui.hostQuipOpen = true;
+      return true;
+    },
+    react(mood) {
+      const m = BARNABY_FALLBACK_QUIPS[mood] ? mood : 'idle';
+      ui.hostMood = m;
+      const el = ensureHostCorner();
+      el.setAttribute('data-mood', m);
+      const mb = el.querySelector('#btnHostMascot');
+      if (mb) mb.innerHTML = hostOwlSvg(m, 64);
+      if (state.hostVoice && !state.muted) {
+        try { if (ART.SFX && typeof ART.SFX.hostChatter === 'function') ART.SFX.hostChatter(m); } catch (_) { /* optional */ }
+      }
+    },
+    setVoiceEnabled(b) {
+      state.hostVoice = Boolean(b);
+      saveState();
+      const hv = document.getElementById('btnHostVoiceToggle');
+      if (hv) {
+        hv.setAttribute('aria-pressed', state.hostVoice ? 'true' : 'false');
+        const stLbl = hv.querySelector('.cl-tm-val');
+        if (stLbl) stLbl.textContent = state.hostVoice ? t('On','开') : t('Off','关');
+      }
+      return state.hostVoice;
+    },
+    isVoiceEnabled() { return Boolean(state.hostVoice); },
+    getMood() { return ui.hostMood || 'idle'; }
+  };
+
   function toggleTvMode(forceOn) {
     ui.tvMode = typeof forceOn === 'boolean' ? forceOn : !ui.tvMode;
     document.body.classList.toggle('is-tv-mode', ui.tvMode);
     const badge = document.getElementById('clTvCornerBadge');
-    if (badge) { badge.style.display = ui.tvMode ? 'block' : 'none'; badge.textContent = `${t('ROOM','房间')} ${state.roomCode}`; }
+    if (badge) {
+      badge.className = 'cl-tv-corner-badge';
+      if (ui.tvMode) {
+        const live = LIVE();
+        const activeCode = getActiveRoomCode();
+        const joinUrl = (live && live.buildJoinUrl) ? live.buildJoinUrl(activeCode, 'player') : `${location.href.split('#')[0].split('?')[0]}?join=${activeCode}`;
+        const qrSvg = (live && live.renderQrSvg) ? live.renderQrSvg(joinUrl, 64) : '';
+        badge.innerHTML = `${qrSvg ? `<span class="cl-tv-qr-wrap" aria-hidden="true">${qrSvg}</span>` : ''}<span class="cl-tv-badge-meta"><small>${esc(t('JOIN ON PHONE','手机扫码加入'))}</small><strong>${esc(t('ROOM','房间'))} ${esc(activeCode)}</strong></span>`;
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
     try {
       if (ui.tvMode && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
       else if (!ui.tvMode && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -1058,7 +1244,7 @@
       ${heroBg ? `<div class="cl-hero-backdrop-art" aria-hidden="true"><img src="${heroBg}" alt="" decoding="async"></div>` : ''}
       <section class="cl-salon-hero" id="salonHero">
         <div class="cl-salon-masthead">
-          <div class="cl-salon-kicker">${esc(greetingByHour())} · ${esc(v('v11.parlor.status','Lamps Lit · 100 Tables Open','暖灯已亮 · 100 桌待开'))}</div>
+          <div class="cl-salon-kicker"><span class="cl-hero-owl-crest" aria-hidden="true" style="display:inline-flex;vertical-align:middle;margin-right:6px;">${hostOwlSvg('idle', 24)}</span>${esc(greetingByHour())} · ${esc(v('v11.parlor.status','Lamps Lit · 100 Tables Open','暖灯已亮 · 100 桌待开'))}</div>
           <h1 class="cl-salon-h1">${esc(v('salon.h1Line1','The table is set.','牌桌已备好，'))}<br><span class="cl-salon-h1-accent">${esc(v('salon.h1Line2','Pick a game.','选一局开场。'))}</span></h1>
           <p class="cl-salon-sub">${esc(v('salon.sub','Pass one phone around the sofa or throw it on the living-room TV. Zero installs, zero sign-in walls, instant laughs.','一部手机传着玩，或投屏到客厅电视。零下载、零登录墙，开局即开演。'))}</p>
           <div class="cl-salon-cta-row">
@@ -1715,13 +1901,20 @@
           </div>
         </div>
 
-        <div style="margin:16px 0 22px;padding:16px 20px;border-radius:20px;background:var(--cl-card, #FFFDF9);border:1px solid var(--cl-border, rgba(24,19,31,0.12));">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
-            <strong style="font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:15px;">${esc(t('Personal Speed Distribution','个人解题速度分布'))}</strong>
-            <span style="font-size:12px;color:var(--cl-muted);">${esc(t(`${pp.dailySolvedTotal || 0} total solved · Streak ${pp.streak || streakCount()}d`, `累计解出 ${pp.dailySolvedTotal || 0} 题 · 连胜 ${pp.streak || streakCount()} 天`))}</span>
+        ${(pp.dailySolvedTotal || 0) === 0 ? `
+          <div class="cl-hist-empty-strip" role="status">
+            <span>✦ <strong>${esc(t('Personal Speed Distribution','个人解题速度分布'))}</strong></span>
+            <span>${esc(t(`0 total solved · Streak ${pp.streak || streakCount()}d · Solve today's puzzle to plot your curve!`, `累计解出 0 题 · 连胜 ${pp.streak || streakCount()} 天 · 解开今日一题即可绘出速度曲线！`))}</span>
           </div>
-          ${histogramHtml(null)}
-        </div>
+        ` : `
+          <div style="margin:16px 0 22px;padding:16px 20px;border-radius:20px;background:var(--cl-card, #FFFDF9);border:1px solid var(--cl-border, rgba(24,19,31,0.12));">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+              <strong style="font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:15px;">${esc(t('Personal Speed Distribution','个人解题速度分布'))}</strong>
+              <span style="font-size:12px;color:var(--cl-muted);">${esc(t(`${pp.dailySolvedTotal || 0} total solved · Streak ${pp.streak || streakCount()}d`, `累计解出 ${pp.dailySolvedTotal || 0} 题 · 连胜 ${pp.streak || streakCount()} 天`))}</span>
+            </div>
+            ${histogramHtml(null)}
+          </div>
+        `}
 
         <div class="cl-pavilion-grid">
           ${DAILY_GAMES.map(g => {
@@ -1779,10 +1972,25 @@
     const liveAud = Array.isArray(st.audience) ? st.audience : [];
     const tableArt = heroUri('hero_lounge');
 
-    // Build 8 radial seats around the oval roundtable
-    const seatSource = liveMembers.length
-      ? liveMembers.map((m, i) => ({ name: m.name || `Player ${i + 1}`, role: m.role || (i === 0 ? 'host' : 'player'), avatarIdx: m.avatarIdx != null ? m.avatarIdx : i, empty: false }))
-      : state.players.slice(0, 8).map((p, i) => ({ name: p, role: i === 0 ? 'host' : 'player', avatarIdx: i === 0 ? state.profileAvatarIdx : i, empty: false }));
+    // Build 8 radial seats around the oval roundtable (dedupe self/host by id & name)
+    const seenIds = new Set();
+    const seenNames = new Set();
+    const dedupedLive = [];
+    liveMembers.forEach((m, i) => {
+      if (!m) return;
+      const mid = m.id ? String(m.id) : '';
+      const nm = String(m.name || `Player ${i + 1}`).trim();
+      const nmKey = nm.toLowerCase();
+      if (mid && seenIds.has(mid)) return;
+      if (st.selfId && mid === st.selfId && seenNames.has(nmKey)) return;
+      if (m.role === 'host' && seenNames.has(nmKey)) return;
+      if (mid) seenIds.add(mid);
+      seenNames.add(nmKey);
+      dedupedLive.push({ name: nm, role: m.role || (i === 0 ? 'host' : 'player'), avatarIdx: m.avatarIdx != null ? m.avatarIdx : i, empty: false, connected: m.connected !== false });
+    });
+    const seatSource = dedupedLive.length
+      ? dedupedLive.slice(0, 8)
+      : state.players.slice(0, 8).map((p, i) => ({ name: p, role: i === 0 ? 'host' : 'player', avatarIdx: i === 0 ? state.profileAvatarIdx : i, empty: false, connected: true }));
     const radialSeats = Array.from({ length: 8 }, (_, idx) => seatSource[idx] || { empty: true });
 
     el.innerHTML = `
@@ -1938,9 +2146,11 @@
   function switchTab(tab) {
     ui.activeTab = tab; ui.openDropdown = null; ui.audioPopoverOpen = false; ui.rulesDrawerOpen = false;
     closeAudioPopover(); closeRulesDrawer();
-    document.body.classList.remove('is-in-stage');
+    document.body.classList.remove('is-in-stage', 'is-controller-mode');
     document.body.removeAttribute('data-stage-theme');
     document.body.removeAttribute('data-world');
+    closeTableMenu();
+    hideHostCorner();
     safeBGM.setWorld('hub');
     const atmo = ATMO();
     if (atmo) {
@@ -2145,6 +2355,51 @@
     ui.eyesUpTimer = setTimeout(() => { if (ov.parentNode) ov.remove(); }, 3200);
   }
 
+  function showSoundboardStamp(clip, fromName) {
+    const meta = getSoundboardClips().find(c => c.id === clip) || SOUNDBOARD_FALLBACK.find(c => c.id === clip) || { emoji: '📣', stampEn: String(clip || '').toUpperCase(), stampZh: String(clip || '') };
+    const old = document.querySelector('.cl-sb-stamp');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'cl-sb-stamp';
+    el.setAttribute('data-soundboard-stamp', clip);
+    el.setAttribute('role', 'status');
+    el.innerHTML = `${esc(meta.emoji || '📣')} ${esc(t(meta.stampEn || clip, meta.stampZh || clip))}${fromName ? `<small>${esc(fromName)}</small>` : ''}`;
+    document.body.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 1380);
+  }
+  function playSoundboardClip(clip, fromName) {
+    const meta = getSoundboardClips().find(c => c.id === clip) || SOUNDBOARD_FALLBACK.find(c => c.id === clip);
+    const id = meta ? meta.id : String(clip || 'rimshot');
+    try {
+      if (ART.SFX && typeof ART.SFX.soundboard === 'function') ART.SFX.soundboard(id);
+      else if (ART.SOUNDBOARD && typeof ART.SOUNDBOARD.play === 'function') ART.SOUNDBOARD.play(id);
+      else safeSFX.tap();
+    } catch (_) { /* optional */ }
+    const atmo = ATMO();
+    if (atmo && typeof atmo.triggerSoundboardFx === 'function') {
+      try { atmo.triggerSoundboardFx(id, fromName || ''); } catch (_) { /* optional */ }
+    }
+    showSoundboardStamp(id, fromName || '');
+    if (window.CL_HOST && typeof window.CL_HOST.react === 'function') {
+      const moodMap = { rimshot: 'roast', crickets: 'roast', gavel: 'suspense', gasp: 'shock', airhorn: 'hype', tada: 'celebrate' };
+      window.CL_HOST.react((meta && meta.mood) || moodMap[id] || 'hype');
+    }
+  }
+  function maybeAutoFollowLiveGame() {
+    const live = LIVE();
+    const st = getLiveStatus();
+    if (!st.connected) return;
+    if (live && typeof live.isHost === 'function' && live.isHost()) return;
+    if (st.role === 'host') return;
+    const rawSlug = st.activeGameSlug;
+    if (!rawSlug) return;
+    const slug = resolveSlug(rawSlug);
+    const g = GAMES.find(x => x.slug === slug);
+    if (!g) return;
+    if (ui.currentGame && ui.currentGame.slug === g.slug) return;
+    launchGame(g, false, { fromLive: true, skipCurtain: true });
+  }
+
   function bindLiveEvents() {
     if (ui.liveBound) return;
     const live = LIVE();
@@ -2154,13 +2409,18 @@
       if (!ev || !ev.emoji) return;
       spawnReaction(ev.emoji, ev.senderName || '');
     });
+    live.on('soundboard', ev => {
+      if (!ev || !ev.clip) return;
+      playSoundboardClip(ev.clip, ev.fromName || ev.senderName || '');
+    });
     live.on('game_switch', ev => {
-      const slug = ev && (ev.slug || ev.gameSlug);
+      const slug = resolveSlug(ev && (ev.slug || ev.gameSlug));
       const g = slug && GAMES.find(x => x.slug === slug);
       if (!g) return;
       if (ui.overlay && ui.overlay.type === 'voteNext') closeOverlay();
+      if (ui.currentGame && ui.currentGame.slug === g.slug) return;
       showToast(t(`Switching to ${g.name}…`, `正在切换至 ${gameTitle(g)}…`));
-      launchGame(g, state.playMode === 'bots');
+      launchGame(g, state.playMode === 'bots', { fromLive: true, skipCurtain: true });
     });
     live.on('eyes_up', ev => {
       showEyesUpOverlay(ev && ev.headlineEn, ev && ev.headlineZh);
@@ -2169,10 +2429,24 @@
       ui.liveVoteState = ev || null;
       if (ui.overlay && ui.overlay.type === 'voteNext') renderOverlay();
     });
+    live.on('error', ev => {
+      if (!ev) return;
+      if (ev.code === 'soundboard_cooldown') {
+        showToast(t('Soundboard cooling down…', '音效按钮冷却中…'));
+      } else if (ev.message) {
+        showToast(String(ev.message));
+      }
+    });
     const refreshLiveViews = () => {
       if (ui.activeTab === 'room' && !ui.currentGame) renderRoomView();
-      if (ui.currentGame) renderStageChrome(ui.currentGame);
+      if (ui.currentGame) {
+        document.body.classList.toggle('is-controller-mode', (() => { const m = getLiveMode(); return m === 'controller' || m === 'audience'; })());
+        renderStageChrome(ui.currentGame);
+      }
+      if (ui.tvMode) toggleTvMode(true);
+      maybeAutoFollowLiveGame();
     };
+    live.on('sync', refreshLiveViews);
     live.on('roster', refreshLiveViews);
     live.on('status', refreshLiveViews);
   }
@@ -2218,7 +2492,11 @@
     const jitter = Math.floor(Math.random() * 36) - 18;
     const clamped = Math.max(8, Math.min(window.innerWidth - (senderName ? 130 : 44), Math.round(baseLeft + jitter)));
     b.style.left = `${clamped}px`;
-    document.body.appendChild(b); safeSFX.tap();
+    document.body.appendChild(b);
+    try {
+      if (ART.SFX && typeof ART.SFX.reactPop === 'function') ART.SFX.reactPop(emoji);
+      else safeSFX.tap();
+    } catch (_) { safeSFX.tap(); }
     const atmo = ATMO();
     if (atmo) {
       try {
@@ -2233,21 +2511,73 @@
     }
     setTimeout(() => b.remove(), 1450);
   }
+  function triggerSoundboardPad(clip, containerEl) {
+    if (!clip) return;
+    const live = LIVE();
+    const st = getLiveStatus();
+    const now = Date.now();
+    const isCooling = now < ui.sbCooldownUntil;
+    if (st.connected && live && typeof live.sendSoundboard === 'function') {
+      if (!isCooling) {
+        ui.sbCooldownUntil = now + 1200;
+        if (containerEl) {
+          containerEl.classList.add('is-cooling');
+          setTimeout(() => { if (Date.now() >= ui.sbCooldownUntil) containerEl.classList.remove('is-cooling'); }, 1220);
+        }
+      }
+      live.sendSoundboard(clip);
+      return;
+    }
+    if (isCooling) {
+      showToast(t('Soundboard cooling down…', '音效按钮冷却中…'));
+      return;
+    }
+    ui.sbCooldownUntil = now + 1200;
+    if (containerEl) {
+      containerEl.classList.add('is-cooling');
+      setTimeout(() => { if (Date.now() >= ui.sbCooldownUntil) containerEl.classList.remove('is-cooling'); }, 1220);
+    }
+    playSoundboardClip(clip, '');
+  }
+
   function ensureReactionBar() {
     if (ui.currentGame && ui.currentGame.engine === 'E09') { removeReactionBar(); return; }
     let bar = document.getElementById('clReactBar');
     if (!bar) {
+      const clips = getSoundboardClips();
       bar = document.createElement('div'); bar.id = 'clReactBar'; bar.className = 'cl-react-bar';
       const tray = `<div class="cl-react-tray">${['🔥','😂','🤯','👏','🍅','🎉'].map(em => `<button type="button" class="cl-react-btn" data-react="${em}">${em}</button>`).join('')}</div>`;
+      const sbToggle = `<button type="button" class="cl-sb-toggle" id="btnSoundboardToggle" aria-expanded="false" aria-controls="clSoundboardTray" aria-label="${esc(t('Toggle party soundboard','展开音效台'))}">SFX</button>`;
+      const sbTray = `<div class="cl-soundboard-tray" id="clSoundboardTray" role="group" aria-label="${esc(t('Party soundboard','派对音效台'))}">${clips.map(c => `<button type="button" class="cl-sb-pad" data-soundboard-clip="${esc(c.id)}" aria-label="${esc(t(c.labelEn, c.labelZh))}"><span class="cl-sb-ico" aria-hidden="true">${esc(c.emoji)}</span><span class="cl-sb-lbl">${esc(t(c.labelEn, c.labelZh))}</span></button>`).join('')}</div>`;
       const toggle = `<button type="button" class="cl-react-toggle" aria-expanded="false" aria-label="${esc(t('Toggle live reactions','展开互动表情'))}">🔥</button>`;
-      bar.innerHTML = toggle + tray;
+      bar.innerHTML = toggle + tray + sbToggle + sbTray;
       const tgl = bar.querySelector('.cl-react-toggle');
+      const sbBtn = bar.querySelector('#btnSoundboardToggle');
+      const sbEl = bar.querySelector('#clSoundboardTray');
       tgl.onclick = e => {
         e.stopPropagation();
         const open = bar.classList.toggle('is-open');
         tgl.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open && sbEl) {
+          ui.soundboardOpen = false;
+          sbEl.classList.remove('is-open');
+          if (sbBtn) sbBtn.setAttribute('aria-expanded', 'false');
+        }
         safeSFX.tap();
       };
+      if (sbBtn && sbEl) {
+        sbBtn.onclick = e => {
+          e.stopPropagation();
+          ui.soundboardOpen = !ui.soundboardOpen;
+          sbEl.classList.toggle('is-open', ui.soundboardOpen);
+          sbBtn.setAttribute('aria-expanded', ui.soundboardOpen ? 'true' : 'false');
+          if (ui.soundboardOpen) {
+            bar.classList.remove('is-open');
+            tgl.setAttribute('aria-expanded', 'false');
+          }
+          safeSFX.tap();
+        };
+      }
       bar.querySelectorAll('[data-react]').forEach(btn => {
         btn.onclick = () => {
           const em = btn.dataset.react;
@@ -2263,20 +2593,39 @@
           }
         };
       });
+      bar.querySelectorAll('[data-soundboard-clip]').forEach(btn => {
+        btn.onclick = () => triggerSoundboardPad(btn.dataset.soundboardClip, sbEl);
+      });
       document.body.appendChild(bar);
     }
     const label = t('Live reactions','实时互动表情');
     bar.setAttribute('aria-label', label);
     const tgl = bar.querySelector('.cl-react-toggle');
     if (tgl) tgl.setAttribute('aria-label', t('Toggle live reactions','展开互动表情'));
+    const sbBtn = bar.querySelector('#btnSoundboardToggle');
+    if (sbBtn) sbBtn.setAttribute('aria-label', t('Toggle party soundboard','展开音效台'));
+    const clips = getSoundboardClips();
+    bar.querySelectorAll('[data-soundboard-clip]').forEach(btn => {
+      const c = clips.find(x => x.id === btn.dataset.soundboardClip);
+      if (c) {
+        btn.setAttribute('aria-label', t(c.labelEn, c.labelZh));
+        const lbl = btn.querySelector('.cl-sb-lbl');
+        if (lbl) lbl.textContent = t(c.labelEn, c.labelZh);
+      }
+    });
     bar.style.display = 'inline-flex';
   }
   function removeReactionBar() {
     const bar = document.getElementById('clReactBar');
     if (bar) {
+      ui.soundboardOpen = false;
       bar.classList.remove('is-open');
+      const sbEl = bar.querySelector('#clSoundboardTray');
+      if (sbEl) sbEl.classList.remove('is-open');
       const tgl = bar.querySelector('.cl-react-toggle');
       if (tgl) tgl.setAttribute('aria-expanded', 'false');
+      const sbBtn = bar.querySelector('#btnSoundboardToggle');
+      if (sbBtn) sbBtn.setAttribute('aria-expanded', 'false');
       bar.style.display = 'none';
     }
   }
@@ -2784,6 +3133,86 @@
     if (db) db.onclick = () => { ui.playlist = null; safeSFX.win(); exitToHub(); };
   }
 
+  function closeTableMenu() {
+    ui.tableMenuOpen = false;
+    const pop = document.getElementById('clTableMenuPopover');
+    if (pop) pop.classList.remove('is-open');
+    const btn = document.getElementById('btnTableMenu');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+  function toggleTableMenu(forceOpen) {
+    const next = typeof forceOpen === 'boolean' ? forceOpen : !ui.tableMenuOpen;
+    ui.tableMenuOpen = next;
+    if (next) closeAudioPopover();
+    const pop = document.getElementById('clTableMenuPopover');
+    if (pop) pop.classList.toggle('is-open', next);
+    const btn = document.getElementById('btnTableMenu');
+    if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+  function ensureTableMenuPopover(g) {
+    const head = document.getElementById('stageHead');
+    if (!head) return null;
+    head.style.position = head.style.position || 'relative';
+    let pop = document.getElementById('clTableMenuPopover');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'clTableMenuPopover';
+      pop.className = 'cl-table-menu-popover';
+      pop.setAttribute('role', 'menu');
+      head.appendChild(pop);
+    }
+    pop.classList.toggle('is-open', Boolean(ui.tableMenuOpen));
+    pop.innerHTML = `
+      <button type="button" class="cl-tm-item" id="btnRules" data-action="open-rules" role="menuitem" aria-label="${esc(t('House Rules','自定义规则'))}">
+        <span class="cl-icon-s">${icon('sliders','⚙')}</span>
+        <span class="cl-tm-lbl">${esc(t('House Rules','自定义规则'))}</span>
+        <kbd class="cl-tm-kbd">H</kbd>
+      </button>
+      <button type="button" class="cl-tm-item" id="btnFocusRail" role="menuitem" aria-pressed="${ui.focusMode?'true':'false'}">
+        <span class="cl-icon-s">${icon('layoutFocus','◫')}</span>
+        <span class="cl-tm-lbl">${esc(ui.focusMode?t('Show Side Rail','显示边栏'):t('Focus Mode','专注模式'))}</span>
+        <kbd class="cl-tm-kbd">F</kbd>
+      </button>
+      <button type="button" class="cl-tm-item" id="btnTvMode" role="menuitem" aria-pressed="${ui.tvMode?'true':'false'}">
+        <span class="cl-icon-s">${icon('tv','▣')}</span>
+        <span class="cl-tm-lbl">${esc(ui.tvMode?t('Exit TV Mode','退出电视模式'):v('nav.tvMode','TV Mode','电视模式'))}</span>
+        <kbd class="cl-tm-kbd">T</kbd>
+      </button>
+      <button type="button" class="cl-tm-item" id="stHelpBtn" role="menuitem" aria-label="${esc(t('How to play','玩法说明'))}">
+        <span class="cl-icon-s">${icon('help','?')}</span>
+        <span class="cl-tm-lbl">${esc(t('How to Play','玩法说明'))}</span>
+        <kbd class="cl-tm-kbd">?</kbd>
+      </button>
+      <div class="cl-tm-sep" role="separator"></div>
+      <button type="button" class="cl-tm-item" id="btnHostVoiceToggle" role="menuitemcheckbox" aria-checked="${state.hostVoice?'true':'false'}" aria-pressed="${state.hostVoice?'true':'false'}">
+        <span class="cl-icon-s" aria-hidden="true">🦉</span>
+        <span class="cl-tm-lbl">${esc(v('v12.tableMenu.hostVoice','Barnaby Voice','巴纳比语音'))}</span>
+        <span class="cl-tm-val">${esc(state.hostVoice?t('On','开'):t('Off','关'))}</span>
+      </button>
+    `;
+    const rBtn = pop.querySelector('#btnRules');
+    if (rBtn) rBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openRulesDrawer(); };
+    const fBtn = pop.querySelector('#btnFocusRail');
+    if (fBtn) fBtn.onclick = () => {
+      closeTableMenu();
+      ui.focusMode = !ui.focusMode;
+      const st = document.getElementById('stageView');
+      if (st) st.classList.toggle('is-focus-mode', ui.focusMode);
+      renderStageChrome(g);
+    };
+    const tBtn = pop.querySelector('#btnTvMode');
+    if (tBtn) tBtn.onclick = () => { closeTableMenu(); toggleTvMode(); renderStageChrome(g); };
+    const hBtn = pop.querySelector('#stHelpBtn');
+    if (hBtn) hBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openOverlay({ type: 'tutorial', game: g, step: 0, returnToStage: true }); };
+    const hvBtn = pop.querySelector('#btnHostVoiceToggle');
+    if (hvBtn) hvBtn.onclick = () => {
+      safeSFX.tap();
+      window.CL_HOST.setVoiceEnabled(!state.hostVoice);
+      hvBtn.setAttribute('aria-checked', state.hostVoice ? 'true' : 'false');
+    };
+    return pop;
+  }
+
   function renderStageChrome(g) {
     renderPlaylistBar();
     const back = document.getElementById('btnBack');
@@ -2794,22 +3223,18 @@
     if (actions) {
       actions.innerHTML = `
         ${g.engine !== 'E09' ? `<button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="btnVoteNext" aria-label="${esc(t('Vote Next Game','投票切下款'))}"><span class="cl-icon-s">${icon('sparkles','✦')}</span><span>${esc(t('Vote Next','切下款'))}</span></button>` : ''}
-        <button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="btnRules" data-action="open-rules" aria-label="${esc(t('House Rules','自定义规则'))}"><span class="cl-icon-s">${icon('sliders','⚙')}</span><span>${esc(t('Rules','规则'))}</span></button>
-        <button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="btnFocusRail" aria-pressed="${ui.focusMode?'true':'false'}"><span class="cl-icon-s">${icon('layoutFocus','◫')}</span><span>${esc(ui.focusMode?t('Show Rail','显示边栏'):v('nav.focus','Focus','专注'))}</span></button>
-        <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-tv-desktop-btn" id="btnTvMode" aria-pressed="${ui.tvMode?'true':'false'}"><span class="cl-icon-s">${icon('tv','▣')}</span><span>${esc(v('nav.tvMode','TV Mode','电视模式'))}</span></button>
         <button type="button" class="cl-chrome-btn" id="stMuteBtn" aria-label="${esc(t('Audio Mixer','音效混音台'))}"><span class="cl-icon-s">${state.muted?icon('soundOff'):icon('soundOn')}</span></button>
-        <button type="button" class="cl-chrome-btn" id="stHelpBtn" aria-label="${esc(t('How to play','玩法说明'))}"><span class="cl-icon-s">${icon('help','?')}</span></button>
         <button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="btnNewRound"><span class="cl-icon-s">${icon('refresh')}</span><span>${esc(t('New','重开'))}</span></button>
+        <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-btn-table-menu" id="btnTableMenu" aria-haspopup="menu" aria-expanded="${ui.tableMenuOpen?'true':'false'}" aria-controls="clTableMenuPopover" aria-label="${esc(v('v12.tableMenu.label','Table Menu','桌台菜单'))}"><span class="cl-icon-s">${icon('sliders','⚙')}</span><span>${esc(v('v12.tableMenu.short','Table','桌台'))}</span></button>
       `;
       const vnBtn = document.getElementById('btnVoteNext');
-      if (vnBtn) vnBtn.onclick = () => { safeSFX.tap(); openVoteNextGame(); };
-      document.getElementById('btnRules').onclick = () => { safeSFX.tap(); openRulesDrawer(); };
-      document.getElementById('btnFocusRail').onclick = () => { ui.focusMode = !ui.focusMode; const st = document.getElementById('stageView'); if (st) st.classList.toggle('is-focus-mode', ui.focusMode); renderStageChrome(g); };
-      document.getElementById('btnTvMode').onclick = () => { toggleTvMode(); renderStageChrome(g); };
-      document.getElementById('stMuteBtn').onclick = () => { safeSFX.tap(); toggleAudioPopover(); };
-      document.getElementById('stHelpBtn').onclick = () => { safeSFX.tap(); openOverlay({ type: 'tutorial', game: g, step: 0, returnToStage: true }); };
-      document.getElementById('btnNewRound').onclick = () => { safeSFX.flip(); ui.stageInteracted = false; mountEngine(g); };
+      if (vnBtn) vnBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openVoteNextGame(); };
+      document.getElementById('stMuteBtn').onclick = () => { closeTableMenu(); safeSFX.tap(); toggleAudioPopover(); };
+      document.getElementById('btnNewRound').onclick = () => { closeTableMenu(); safeSFX.flip(); ui.stageInteracted = false; mountEngine(g); };
+      const tmBtn = document.getElementById('btnTableMenu');
+      if (tmBtn) tmBtn.onclick = e => { e.stopPropagation(); safeSFX.tap(); toggleTableMenu(); };
     }
+    ensureTableMenuPopover(g);
   }
 
   function nextGameForCeremony(g) {
@@ -2823,14 +3248,47 @@
     return null;
   }
 
+  function computeGameSuperlatives(g, roster, scoresArr) {
+    const api = V10();
+    const fn = (api && typeof api.computeSuperlatives === 'function')
+      ? api.computeSuperlatives
+      : (api && api.passport && typeof api.passport.computeSuperlatives === 'function')
+        ? api.passport.computeSuperlatives
+        : null;
+    if (fn) {
+      try {
+        const res = fn({ players: roster, scores: scoresArr, game: g, slug: g.slug, engine: g.engine, lang: state.lang });
+        if (Array.isArray(res) && res.length) return res;
+      } catch (_) { /* optional */ }
+    }
+    return undefined;
+  }
+
   function makeCtx(g) {
-    const useBotRoster = ui.botMode && g.engine !== 'E09' && g.engine !== 'E10';
-    const roster = useBotRoster ? [state.profileName, ...BOT_NAMES] : state.players;
+    const live = LIVE();
+    const st = getLiveStatus();
+    const liveMode = getLiveMode();
+    const livePlayers = Array.isArray(st.players) ? st.players : [];
+    const liveAudience = Array.isArray(st.audience) ? st.audience : [];
+    const myId = (live && typeof live.getMyId === 'function') ? live.getMyId() : (st.selfId || '');
+    const useLiveRoster = liveMode !== 'local' && livePlayers.length > 0 && g.engine !== 'E09';
+    const useBotRoster = !useLiveRoster && ui.botMode && g.engine !== 'E09' && g.engine !== 'E10';
+    const roster = useLiveRoster ? livePlayers.map(p => p.name || 'Player') : (useBotRoster ? [state.profileName, ...BOT_NAMES] : state.players);
+    const activeCode = getActiveRoomCode();
     return {
       decks: getMergedDecks(), players: roster, scores: state.scores, botMode: ui.botMode,
       playMode: state.playMode,
+      liveMode, livePlayers, liveAudience, myId,
+      isHost: liveMode === 'host',
+      isController: liveMode === 'controller' || liveMode === 'audience',
+      isTv: liveMode === 'tv',
+      isAudience: liveMode === 'audience',
       houseRules: getHouseRulesForGame(g),
-      v10: V10(), live: LIVE(), atmo: ATMO(),
+      v10: V10(), live, atmo: ATMO(), host: window.CL_HOST,
+      hostQuip: (mood, en, zh, opts) => {
+        if (window.CL_HOST && typeof window.CL_HOST.say === 'function') return window.CL_HOST.say(mood, en, zh, opts);
+        return false;
+      },
       suspenseReveal: (labelEn, labelZh, durationMs, onReveal) => {
         const a = ATMO();
         if (a && typeof a.suspenseReveal === 'function') {
@@ -2856,7 +3314,7 @@
       openVoteNextGame,
       showDuelVerdict,
       openDeckStudio: () => openOverlay({ type: 'deckStudio' }),
-      addScore, getScores, roomCode: state.roomCode, lang: state.lang,
+      addScore, getScores, roomCode: activeCode, lang: state.lang,
       t, esc, pick, shuffle, SFX: safeSFX, confetti: safeConfetti,
       UI_ICONS: ART.UI_ICONS || {}, voice: VOICE,
       avatarHtml: (player, idx, size) => avatarHtml(player, idx === 0 ? state.profileAvatarIdx : idx, size || 30),
@@ -2864,10 +3322,14 @@
       openRulesDrawer,
       openVictoryCeremony: opts => {
         if (ART.openVictoryCeremony && typeof ART.openVictoryCeremony === 'function') {
+          const finalPlayers = (opts && Array.isArray(opts.players)) ? opts.players : roster;
+          const finalScores = (opts && Array.isArray(opts.scores)) ? opts.scores : state.scores.slice();
           return ART.openVictoryCeremony(Object.assign({
             gameName: gameTitle(g),
-            players: roster,
-            scores: state.scores.slice(),
+            players: finalPlayers,
+            scores: finalScores,
+            roomCode: activeCode,
+            superlatives: (opts && opts.superlatives) || computeGameSuperlatives(g, finalPlayers, finalScores),
             lang: state.lang,
             world: worldFor(g),
             streakCount: streakCount(),
@@ -2896,8 +3358,11 @@
     catch (err) { console.error(`Engine mount failed for ${g.slug}:`, err); area.innerHTML = `<div class="cl-panel" style="text-align:center;padding:28px;"><h3>${esc(t('Round could not start','本局启动失败'))}</h3><p>${esc(String(err && err.message || err))}</p></div>`; }
   }
 
-  function launchGame(g, botMode) {
+  function launchGame(gOrSlug, botMode, opts) {
+    const g = typeof gOrSlug === 'string' ? GAMES.find(x => x.slug === resolveSlug(gOrSlug)) : gOrSlug;
     if (!g) return;
+    const fromLive = Boolean(opts && opts.fromLive);
+    const skipCurtain = Boolean(opts && opts.skipCurtain);
     const isSwitchingOrEntering = !ui.currentGame || ui.currentGame.slug !== g.slug;
     const doSwap = () => {
       if (!ui.playlist) {
@@ -2905,19 +3370,28 @@
         saveState();
       }
       ui.currentGame = g; ui.botMode = Boolean(botMode); ui.focusMode = false; ui.stageInteracted = false; ui.openDropdown = null;
-      closeAudioPopover(); closeRulesDrawer();
+      closeAudioPopover(); closeRulesDrawer(); closeTableMenu();
       stopBokeh(); stopSlideAuto();
       recordRecent(g.slug);
       ['lobbyView','dailyView','roomView','savedView'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
       const stage = document.getElementById('stageView'); if (stage) stage.style.display = 'block';
       document.body.classList.add('is-in-stage');
+      const liveMode = getLiveMode();
+      document.body.classList.toggle('is-controller-mode', liveMode === 'controller' || liveMode === 'audience');
       renderCinemaHero(); applyStageTheme(g);
       safeBGM.setWorld(worldFor(g));
       if (ui.bgmArmed && safeBGM.isPlaying()) safeBGM.start();
-      renderStageChrome(g); renderDock(); ensureReactionBar(); mountEngine(g); scrollTopInstant();
+      renderStageChrome(g); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g); scrollTopInstant();
+      if (!fromLive && g.engine !== 'E09') {
+        const live = LIVE();
+        const st = getLiveStatus();
+        if (live && st.connected && ((typeof live.isHost === 'function' && live.isHost()) || st.role === 'host') && typeof live.switchGame === 'function') {
+          try { live.switchGame(g.slug); } catch (_) { /* ignore */ }
+        }
+      }
     };
     const atmo = ATMO();
-    if (isSwitchingOrEntering && atmo && typeof atmo.enterStage === 'function') {
+    if (!skipCurtain && isSwitchingOrEntering && atmo && typeof atmo.enterStage === 'function') {
       safeSFX.curtain();
       try {
         const world = worldFor(g);
@@ -2936,7 +3410,7 @@
 
   function requestLeaveGame() { if (ui.stageInteracted) openOverlay({ type: 'leave' }); else { ui.playlist = null; ui.dailyGauntlet = false; exitToHub(); } }
   function exitToHub() {
-    runCleanup(); closeAudioPopover(); closeRulesDrawer();
+    runCleanup(); closeAudioPopover(); closeRulesDrawer(); closeTableMenu(); hideHostCorner();
     const atmo = ATMO();
     if (atmo) {
       try {
@@ -2945,6 +3419,7 @@
       } catch (_) { /* optional */ }
     }
     ui.currentGame = null; ui.botMode = false; ui.focusMode = false; ui.stageInteracted = false;
+    document.body.classList.remove('is-controller-mode');
     document.body.removeAttribute('data-world');
     safeBGM.setWorld('hub');
     const p = document.getElementById('clPlaylistBar'); if (p) p.remove();
@@ -2977,13 +3452,28 @@
 
   window.addEventListener('scroll', updateTopbarScroll, { passive: true });
   document.addEventListener('click', e => {
+    const phoneSbBtn = e.target && e.target.closest && e.target.closest('.cl-phone-soundboard [data-soundboard-clip]');
+    if (phoneSbBtn) {
+      triggerSoundboardPad(phoneSbBtn.dataset.soundboardClip, phoneSbBtn.closest('.cl-phone-soundboard'));
+      return;
+    }
     if (ui.openDropdown && !e.target.closest('.cl-dropdown')) { ui.openDropdown = null; if (!ui.currentGame && ui.activeTab === 'games') renderLobby(); }
     if (ui.audioPopoverOpen && e.target.isConnected && !e.target.closest('#clAudioPopover') && !e.target.closest('#stMuteBtn')) closeAudioPopover();
+    if (ui.tableMenuOpen && e.target.isConnected && !e.target.closest('#clTableMenuPopover') && !e.target.closest('#btnTableMenu')) closeTableMenu();
     const rb = document.getElementById('clReactBar');
-    if (rb && rb.classList.contains('is-open') && !e.target.closest('#clReactBar')) {
-      rb.classList.remove('is-open');
-      const tgl = rb.querySelector('.cl-react-toggle');
-      if (tgl) tgl.setAttribute('aria-expanded', 'false');
+    if (rb && e.target.isConnected && !e.target.closest('#clReactBar')) {
+      if (rb.classList.contains('is-open')) {
+        rb.classList.remove('is-open');
+        const tgl = rb.querySelector('.cl-react-toggle');
+        if (tgl) tgl.setAttribute('aria-expanded', 'false');
+      }
+      if (ui.soundboardOpen) {
+        ui.soundboardOpen = false;
+        const sb = rb.querySelector('#clSoundboardTray');
+        if (sb) sb.classList.remove('is-open');
+        const sbBtn = rb.querySelector('#btnSoundboardToggle');
+        if (sbBtn) sbBtn.setAttribute('aria-expanded', 'false');
+      }
     }
   });
   document.addEventListener('pointerdown', e => { const a = document.getElementById('playArea'); if (ui.currentGame && a && a.contains(e.target)) ui.stageInteracted = true; });
@@ -2992,6 +3482,7 @@
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
     if (e.key === 'Escape') {
       if (document.querySelector('.cl-story-backdrop')) return;
+      if (ui.tableMenuOpen) { e.preventDefault(); closeTableMenu(); return; }
       if (ui.openDropdown) { ui.openDropdown = null; renderLobby(); return; }
       if (ui.audioPopoverOpen) { closeAudioPopover(); return; }
       if (ui.rulesDrawerOpen) { closeRulesDrawer(); return; }
@@ -3001,7 +3492,13 @@
     }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '/' && !ui.currentGame && ui.activeTab === 'games') { const s = document.getElementById('searchInput'); if (s) { e.preventDefault(); s.focus(); s.select(); } return; }
-    if ((e.key === 'r' || e.key === 'R') && ui.currentGame && !ui.overlay) { e.preventDefault(); safeSFX.flip(); ui.stageInteracted = false; mountEngine(ui.currentGame); showToast(t('New round started','已开始新回合')); }
+    if (ui.currentGame && !ui.overlay) {
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); safeSFX.flip(); ui.stageInteracted = false; mountEngine(ui.currentGame); showToast(t('New round started','已开始新回合')); return; }
+      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); ui.focusMode = !ui.focusMode; const st = document.getElementById('stageView'); if (st) st.classList.toggle('is-focus-mode', ui.focusMode); renderStageChrome(ui.currentGame); return; }
+      if (e.key === 't' || e.key === 'T') { e.preventDefault(); toggleTvMode(); renderStageChrome(ui.currentGame); return; }
+      if (e.key === 'h' || e.key === 'H') { e.preventDefault(); closeTableMenu(); safeSFX.tap(); openRulesDrawer(); return; }
+      if (e.key === '?') { e.preventDefault(); closeTableMenu(); safeSFX.tap(); openOverlay({ type: 'tutorial', game: ui.currentGame, step: 0, returnToStage: true }); return; }
+    }
   });
 
   function armBgmOnce(e) {
@@ -3042,21 +3539,50 @@
     try {
       const params = new URLSearchParams(location.search || '');
       const joinCode = (params.get('join') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
+      const hostCode = (params.get('host') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
       const tvCode = (params.get('tv') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
       const roleParam = params.get('role') === 'audience' ? 'audience' : 'player';
+      const nameParam = (params.get('name') || '').trim().slice(0, 20);
+      const avRaw = params.get('avatar');
+      const avNum = avRaw != null && avRaw !== '' ? Math.max(0, Math.min(AVATAR_KEYS.length - 1, Number(avRaw) | 0)) : null;
+      const gameParam = resolveSlug((params.get('game') || '').trim());
+      if (nameParam) state.profileName = nameParam;
+      if (avNum !== null && Number.isFinite(avNum)) state.profileAvatarIdx = avNum;
       const live = LIVE();
       if (tvCode.length === 4) {
         state.roomCode = tvCode; saveState();
         switchTab('room');
         toggleTvMode(true);
-        if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: tvCode, name: 'TV', avatarIdx: 4, role: 'tv' }); }
+        if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: tvCode, name: nameParam || 'TV', avatarIdx: 4, role: 'tv' }); }
+        if (gameParam) {
+          const g = GAMES.find(x => x.slug === gameParam);
+          if (g) launchGame(g, false, { fromLive: true, skipCurtain: true });
+        }
+        return;
+      }
+      if (hostCode.length === 4) {
+        state.roomCode = hostCode; saveState();
+        switchTab('room');
+        if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: hostCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' }); }
+        if (gameParam) {
+          const g = GAMES.find(x => x.slug === gameParam);
+          if (g) launchGame(g, false, { skipCurtain: true });
+        }
         return;
       }
       if (joinCode.length === 4) {
         state.roomCode = joinCode; saveState();
         switchTab('room');
-        if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: joinCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: roleParam }); }
+        if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: joinCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: roleParam }); }
+        if (gameParam) {
+          const g = GAMES.find(x => x.slug === gameParam);
+          if (g) launchGame(g, false, { fromLive: true, skipCurtain: true });
+        }
         return;
+      }
+      if (gameParam) {
+        const g = GAMES.find(x => x.slug === gameParam);
+        if (g) { launchGame(g, false, { skipCurtain: true }); return; }
       }
     } catch (_) { /* ignore malformed URL */ }
     handleDeepLinkHash(location.hash);

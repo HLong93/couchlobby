@@ -1,11 +1,18 @@
 // Production Cloudflare Durable Objects room relay using the WebSocket Hibernation API.
 // Idle rooms drop out of memory with zero GB-s duration billing; incoming WS messages bill at 20:1.
-// Drop into a Cloudflare Workers project and wire wrangler.toml accordingly.
+// V12 Protocol: reconnect tokens, soft disconnect, controller_input routing,
+// strict per-player scrubbed stage_sync + replay cache, synced soundboard (1.2s cooldown), slug aliases.
 
 import type { GameState, PlayerInfo } from "../src/types.ts";
 import { getEngine } from "../src/engines/index.ts";
 import { getGameBySlug } from "../src/data/games-registry.ts";
-import { generateRoomCode, isValidRoomCode, sanitizeDisplayName, SlidingWindowLimiter } from "../src/utils/safety.ts";
+import {
+  generateRoomCode,
+  isValidRoomCode,
+  sanitizeDisplayName,
+  sanitizeText,
+  SlidingWindowLimiter,
+} from "../src/utils/safety.ts";
 
 export type RoomRole = "host" | "player" | "tv" | "audience";
 
@@ -15,11 +22,13 @@ interface Attachment {
   isHost: boolean;
   role?: RoomRole;
   avatarIdx?: number;
+  replayedSeq?: string;
 }
 
 interface RosterPlayer extends PlayerInfo {
   avatarIdx?: number;
   role?: RoomRole;
+  connected?: boolean;
 }
 
 interface AudienceMember {
@@ -48,6 +57,15 @@ interface AudiencePoll {
   updatedAt: number;
 }
 
+interface CachedStageSync {
+  gameId: string;
+  seq: number;
+  state: Record<string, unknown>;
+  privateByPlayer: Record<string, unknown> | null;
+  fromHost: string;
+  ts: number;
+}
+
 interface RoomSnapshot {
   roomCode: string;
   gameSlug: string;
@@ -57,6 +75,9 @@ interface RoomSnapshot {
   voteState: VoteState | null;
   audiencePoll: AudiencePoll | null;
   state: GameState | null;
+  tokens: Record<string, string>;
+  lastStageSync: CachedStageSync | null;
+  hostDisconnectedAt: number | null;
   updatedAt: number;
 }
 
@@ -82,7 +103,36 @@ interface WebSocketLike {
 const MAX_PLAYERS_FREE = 16;
 const MAX_PLAYERS_HOST_PASS = 50;
 const IDLE_EXPIRE_MS = 1000 * 60 * 60 * 4; // 4 hours
+const HOST_GRACE_MS = 15000;
+const MAX_CONTROLLER_PAYLOAD_BYTES = 4096; // 4 KB
+const MAX_STAGE_SYNC_BYTES = 49152; // 48 KB
+const SOUNDBOARD_COOLDOWN_MS = 1200;
+
 const VALID_ROLES = new Set<RoomRole>(["host", "player", "tv", "audience"]);
+const VALID_SOUNDBOARD_CLIPS = new Set<string>(["rimshot", "crickets", "gavel", "gasp", "airhorn", "tada"]);
+const AUDIENCE_ACTIONS = new Set<string>(["vote_entry", "audience_vote", "nominate", "buzz_cheer"]);
+const SLUG_ALIASES: Record<string, string> = {
+  "quiz-showdown": "relay-trivia",
+};
+
+function resolveSlugAlias(slug: string): string {
+  const s = String(slug ?? "").trim().toLowerCase();
+  return SLUG_ALIASES[s] ?? s;
+}
+
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+function makeHexToken(byteCount = 16): string {
+  const bytes = new Uint8Array(byteCount);
+  globalThis.crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
 
 function normalizeRole(raw: unknown, fallback: RoomRole = "player"): RoomRole {
   const s = String(raw ?? "").toLowerCase() as RoomRole;
@@ -103,10 +153,43 @@ function cleanShortText(raw: unknown, maxLen: number): string {
     .slice(0, maxLen);
 }
 
+function cleanActionName(raw: unknown): string {
+  const s = String(raw ?? "").trim();
+  return /^[a-zA-Z0-9_-]{1,32}$/.test(s) ? s : "";
+}
+
 function cleanSoundKey(raw: unknown): string {
   return String(raw ?? "")
     .replace(/[^a-zA-Z0-9_-]/g, "")
     .slice(0, 32);
+}
+
+function sanitizePayloadValue(val: unknown, depth = 0): unknown {
+  if (depth > 4) return null;
+  if (typeof val === "string") {
+    return sanitizeText(val).replace(/[\x00-\x1F\x7F]/g, "").slice(0, 160);
+  }
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? val : 0;
+  }
+  if (typeof val === "boolean" || val === null || val === undefined) {
+    return val ?? null;
+  }
+  if (Array.isArray(val)) {
+    return val.slice(0, 32).map((item) => sanitizePayloadValue(item, depth + 1));
+  }
+  if (isPlainObject(val)) {
+    const out: Record<string, unknown> = {};
+    let count = 0;
+    for (const key of Object.keys(val)) {
+      if (count >= 32) break;
+      if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+      out[key] = sanitizePayloadValue(val[key], depth + 1);
+      count += 1;
+    }
+    return out;
+  }
+  return null;
 }
 
 function computeVoteTally(voteState: VoteState): Record<string, number> {
@@ -143,6 +226,7 @@ export class PartyRoomDO {
   private readonly ctx: DurableObjectStateLike;
   private readonly limiter: SlidingWindowLimiter;
   private readonly reactLimiter: SlidingWindowLimiter;
+  private readonly lastSoundboardAt: Map<string, number>;
   private readonly decks: Record<string, unknown>;
 
   constructor(ctx: DurableObjectStateLike, decks: Record<string, unknown> = {}) {
@@ -150,6 +234,7 @@ export class PartyRoomDO {
     this.decks = decks;
     this.limiter = new SlidingWindowLimiter(25, 5000); // 25 msgs / 5s per player
     this.reactLimiter = new SlidingWindowLimiter(10, 5000); // 10 reactions / 5s per sender
+    this.lastSoundboardAt = new Map<string, number>();
   }
 
   private async loadRoom(): Promise<RoomSnapshot> {
@@ -164,6 +249,9 @@ export class PartyRoomDO {
         voteState: existing.voteState ?? null,
         audiencePoll: existing.audiencePoll ?? null,
         state: existing.state ?? null,
+        tokens: isPlainObject(existing.tokens) ? (existing.tokens as Record<string, string>) : {},
+        lastStageSync: existing.lastStageSync ?? null,
+        hostDisconnectedAt: typeof existing.hostDisconnectedAt === "number" ? existing.hostDisconnectedAt : null,
         updatedAt: existing.updatedAt ?? Date.now(),
       };
     }
@@ -176,6 +264,9 @@ export class PartyRoomDO {
       voteState: null,
       audiencePoll: null,
       state: null,
+      tokens: {},
+      lastStageSync: null,
+      hostDisconnectedAt: null,
       updatedAt: Date.now(),
     };
   }
@@ -193,6 +284,73 @@ export class PartyRoomDO {
       if (att && inferRole(att) === "tv") count += 1;
     }
     return count;
+  }
+
+  private hasLiveSocketFor(playerId: string, excludeWs?: WebSocketLike): boolean {
+    for (const ws of this.ctx.getWebSockets()) {
+      if (excludeWs && ws === excludeWs) continue;
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (att && att.playerId === playerId) return true;
+    }
+    return false;
+  }
+
+  private ensureToken(room: RoomSnapshot, playerId: string): string {
+    if (!room.tokens[playerId]) {
+      room.tokens[playerId] = makeHexToken(16);
+    }
+    return room.tokens[playerId];
+  }
+
+  private sendScrubbedStageSync(ws: WebSocketLike, att: Attachment, cached: CachedStageSync): void {
+    const role = inferRole(att);
+    // CRITICAL: NEVER include `privateByPlayer` in any outbound frame!
+    // TV & audience sockets ALWAYS receive `privateState: null`.
+    let privateState: unknown = null;
+    if (
+      role !== "tv" &&
+      role !== "audience" &&
+      cached.privateByPlayer &&
+      Object.prototype.hasOwnProperty.call(cached.privateByPlayer, att.playerId)
+    ) {
+      privateState = cached.privateByPlayer[att.playerId];
+    }
+    safeSend(ws, {
+      type: "stage_sync",
+      gameId: cached.gameId,
+      seq: cached.seq,
+      state: cached.state,
+      privateState,
+      fromHost: cached.fromHost,
+      ts: cached.ts,
+    });
+    att.replayedSeq = `${cached.gameId}:${cached.seq}`;
+    ws.serializeAttachment(att);
+  }
+
+  private promoteNextHost(room: RoomSnapshot, preferPlayerId?: string): boolean {
+    const candidate =
+      (preferPlayerId
+        ? room.players.find((p) => p.id === preferPlayerId && p.connected !== false)
+        : undefined) ?? room.players.find((p) => p.connected !== false);
+    if (!candidate) return false;
+
+    for (const p of room.players) {
+      const nextIsHost = p.id === candidate.id;
+      p.isHost = nextIsHost;
+      p.role = nextIsHost ? "host" : "player";
+    }
+    for (const s of this.ctx.getWebSockets()) {
+      const sAtt = s.deserializeAttachment() as Attachment | null;
+      if (!sAtt) continue;
+      if (inferRole(sAtt) === "tv" || inferRole(sAtt) === "audience") continue;
+      const nextIsHost = sAtt.playerId === candidate.id;
+      sAtt.isHost = nextIsHost;
+      sAtt.role = nextIsHost ? "host" : "player";
+      s.serializeAttachment(sAtt);
+    }
+    room.hostDisconnectedAt = null;
+    return true;
   }
 
   private broadcastAll(payload: Record<string, unknown>): void {
@@ -214,6 +372,16 @@ export class PartyRoomDO {
     const liveTv = this.countLiveTv();
     room.tvCount = liveTv;
 
+    // Never expose room.tokens in sync payloads.
+    const safePlayers = room.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      isHost: Boolean(p.isHost),
+      role: p.role ?? (p.isHost ? "host" : "player"),
+      avatarIdx: p.avatarIdx ?? 0,
+      connected: p.connected !== false,
+    }));
+
     for (const ws of sockets) {
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att) continue;
@@ -228,7 +396,7 @@ export class PartyRoomDO {
         type: "sync",
         roomCode: room.roomCode,
         gameSlug: room.gameSlug,
-        players: room.players,
+        players: safePlayers,
         audience: room.audience,
         tvCount: liveTv,
         voteState: room.voteState,
@@ -254,7 +422,6 @@ export class PartyRoomDO {
     let autoSeatedAudience = false;
 
     if (role === "tv") {
-      // Remove from players/audience if switching role
       room.players = room.players.filter((p) => p.id !== att.playerId);
       room.audience = room.audience.filter((a) => a.id !== att.playerId);
       att.isHost = false;
@@ -284,7 +451,6 @@ export class PartyRoomDO {
       return { ok: true, role: "audience", autoSeatedAudience: false };
     }
 
-    // Player or host seat
     const existingPlayer = room.players.find((p) => p.id === att.playerId);
     if (!existingPlayer && room.players.length >= maxPlayers) {
       if (!allowAudience) {
@@ -312,8 +478,12 @@ export class PartyRoomDO {
     if (existingPlayer) {
       existingPlayer.name = cleanName;
       existingPlayer.avatarIdx = avatarIdx;
-      if (role === "host" && !room.players.some((p) => p.isHost && p.id !== att.playerId)) {
+      existingPlayer.connected = true;
+      if (existingPlayer.isHost) {
+        room.hostDisconnectedAt = null;
+      } else if (role === "host" && !room.players.some((p) => p.isHost && p.id !== att.playerId)) {
         existingPlayer.isHost = true;
+        room.hostDisconnectedAt = null;
       }
       att.isHost = Boolean(existingPlayer.isHost);
       att.role = existingPlayer.isHost ? "host" : "player";
@@ -322,12 +492,14 @@ export class PartyRoomDO {
       const shouldBeHost = room.players.length === 0 || (role === "host" && !room.players.some((p) => p.isHost));
       att.isHost = shouldBeHost;
       att.role = shouldBeHost ? "host" : "player";
+      if (shouldBeHost) room.hostDisconnectedAt = null;
       room.players.push({
         id: att.playerId,
         name: cleanName,
         isHost: shouldBeHost,
         role: att.role,
         avatarIdx,
+        connected: true,
       });
     }
 
@@ -390,11 +562,42 @@ export class PartyRoomDO {
     const client = pair[0];
     const server = pair[1];
 
-    const rawRole = normalizeRole(url.searchParams.get("role"), "player");
+    let rawRole = normalizeRole(url.searchParams.get("role"), "player");
     const cleanName = sanitizeDisplayName(url.searchParams.get("name") ?? "Guest", rawRole === "tv" ? "TV Screen" : "Guest");
     const avatarIdx = normalizeAvatarIdx(url.searchParams.get("avatar") ?? url.searchParams.get("avatarIdx") ?? 0);
     const rawId = cleanShortText(url.searchParams.get("id") ?? "", 32);
-    const playerId = rawId || `${rawRole}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const rawToken = cleanShortText(url.searchParams.get("token") ?? "", 64);
+
+    let playerId = "";
+    let reconnectToken = "";
+
+    const knownSeat =
+      Boolean(rawId) &&
+      (Object.prototype.hasOwnProperty.call(room.tokens, rawId) ||
+        room.players.some((p) => p.id === rawId) ||
+        room.audience.some((a) => a.id === rawId));
+
+    if (knownSeat) {
+      const expected = room.tokens[rawId];
+      if (expected && rawToken && rawToken === expected) {
+        // Verified reconnect! Preserve original identity and role if seated as host.
+        playerId = rawId;
+        reconnectToken = expected;
+        const seatedPlayer = room.players.find((p) => p.id === playerId);
+        if (seatedPlayer && seatedPlayer.isHost) {
+          rawRole = "host";
+        }
+      } else {
+        // Anti-spoofing: reject unverified ?id= claim and assign fresh non-host playerId.
+        const freshRole = rawRole === "host" && room.players.some((p) => p.isHost) ? "player" : rawRole;
+        rawRole = freshRole;
+        playerId = `${freshRole}_${Date.now().toString(36)}_${makeHexToken(4)}`;
+        reconnectToken = this.ensureToken(room, playerId);
+      }
+    } else {
+      playerId = rawId || `${rawRole}_${Date.now().toString(36)}_${makeHexToken(4)}`;
+      reconnectToken = this.ensureToken(room, playerId);
+    }
 
     const att: Attachment = {
       playerId,
@@ -422,10 +625,16 @@ export class PartyRoomDO {
       type: "welcome",
       selfId: att.playerId,
       role: seated.role,
+      reconnectToken,
       autoSeatedAudience: seated.autoSeatedAudience,
       roomCode: room.roomCode,
     });
     this.broadcast(room);
+
+    // Late-join & reconnect replay of latest scrubbed stage_sync
+    if (room.lastStageSync && room.lastStageSync.gameId === room.gameSlug) {
+      this.sendScrubbedStageSync(server, att, room.lastStageSync);
+    }
 
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
@@ -438,9 +647,9 @@ export class PartyRoomDO {
       return;
     }
 
+    const text = typeof rawMessage === "string" ? rawMessage : new TextDecoder().decode(rawMessage);
     let msg: Record<string, unknown>;
     try {
-      const text = typeof rawMessage === "string" ? rawMessage : new TextDecoder().decode(rawMessage);
       msg = JSON.parse(text) as Record<string, unknown>;
     } catch {
       safeSend(ws, { type: "error", message: "Invalid JSON payload." });
@@ -451,6 +660,10 @@ export class PartyRoomDO {
     const msgType = String(msg.type ?? "");
 
     if (msgType === "join") {
+      // Initial binding compatibility for mock WS tests (verify-all.mjs) that bypass fetch().
+      if (!room.tokens[att.playerId]) {
+        room.tokens[att.playerId] = makeHexToken(16);
+      }
       const requestedRole = normalizeRole(msg.role, inferRole(att));
       const cleanName = sanitizeDisplayName(String(msg.name ?? att.name), requestedRole === "tv" ? "TV Screen" : "Guest");
       const avatarIdx = msg.avatarIdx !== undefined ? normalizeAvatarIdx(msg.avatarIdx) : (att.avatarIdx ?? 0);
@@ -471,6 +684,46 @@ export class PartyRoomDO {
         safeSend(ws, { type: "seated", role: "audience", reason: "room_full" });
       }
       this.broadcast(room);
+
+      if (
+        room.lastStageSync &&
+        room.lastStageSync.gameId === room.gameSlug &&
+        att.replayedSeq !== `${room.lastStageSync.gameId}:${room.lastStageSync.seq}`
+      ) {
+        this.sendScrubbedStageSync(ws, att, room.lastStageSync);
+      }
+      return;
+    }
+
+    if (msgType === "leave") {
+      const wasHost = att.isHost;
+      room.players = room.players.filter((p) => p.id !== att.playerId);
+      room.audience = room.audience.filter((a) => a.id !== att.playerId);
+      delete room.tokens[att.playerId];
+      if (wasHost) this.promoteNextHost(room);
+      room.tvCount = this.countLiveTv();
+      await this.saveRoom(room);
+      this.broadcast(room);
+      return;
+    }
+
+    if (msgType === "claim_host") {
+      const role = inferRole(att);
+      if (role === "tv" || role === "audience") {
+        safeSend(ws, { type: "error", message: "Only seated players can claim host." });
+        return;
+      }
+      const hostOfflineLongEnough =
+        room.hostDisconnectedAt !== null && Date.now() - room.hostDisconnectedAt >= HOST_GRACE_MS;
+      const noHostExists = !room.players.some((p) => p.isHost);
+      if (!noHostExists && !hostOfflineLongEnough) {
+        safeSend(ws, { type: "error", message: "Host is still active." });
+        return;
+      }
+      if (this.promoteNextHost(room, att.playerId)) {
+        await this.saveRoom(room);
+        this.broadcast(room);
+      }
       return;
     }
 
@@ -492,6 +745,88 @@ export class PartyRoomDO {
       return;
     }
 
+    if (msgType === "soundboard") {
+      const role = inferRole(att);
+      if (role === "tv") {
+        safeSend(ws, { type: "error", code: "forbidden_role", message: "TV screens cannot trigger soundboard clips." });
+        return;
+      }
+      const clip = cleanShortText(msg.clip, 24).toLowerCase();
+      if (!VALID_SOUNDBOARD_CLIPS.has(clip)) {
+        safeSend(ws, { type: "error", code: "invalid_clip", message: "Unknown soundboard clip." });
+        return;
+      }
+      const now = Date.now();
+      const last = this.lastSoundboardAt.get(att.playerId) ?? 0;
+      const elapsed = now - last;
+      if (last > 0 && elapsed < SOUNDBOARD_COOLDOWN_MS) {
+        safeSend(ws, {
+          type: "error",
+          code: "soundboard_cooldown",
+          retryAfterMs: SOUNDBOARD_COOLDOWN_MS - elapsed,
+          message: "Soundboard cooling down.",
+        });
+        return;
+      }
+      this.lastSoundboardAt.set(att.playerId, now);
+      this.broadcastAll({
+        type: "soundboard",
+        clip,
+        fromId: att.playerId,
+        fromName: att.name,
+        fromRole: role,
+        ts: now,
+      });
+      return;
+    }
+
+    if (msgType === "controller_input") {
+      const role = inferRole(att);
+      if (role === "tv") {
+        safeSend(ws, { type: "error", code: "forbidden_role", message: "TV screens cannot send controller inputs." });
+        return;
+      }
+      const action = cleanActionName(msg.action);
+      if (!action) {
+        safeSend(ws, { type: "error", code: "invalid_action", message: "Invalid controller action." });
+        return;
+      }
+      if (role === "audience" && !AUDIENCE_ACTIONS.has(action)) {
+        safeSend(ws, { type: "error", code: "forbidden_action", message: "Audience cannot perform this action." });
+        return;
+      }
+      const gameId = resolveSlugAlias(cleanShortText(msg.gameId ?? room.gameSlug, 48));
+      const rawPayload = isPlainObject(msg.payload) ? msg.payload : {};
+      const payloadStr = JSON.stringify(rawPayload);
+      if (payloadStr.length > MAX_CONTROLLER_PAYLOAD_BYTES) {
+        safeSend(ws, { type: "error", code: "payload_too_large", message: "Controller payload exceeds 4 KB limit." });
+        return;
+      }
+      const cleanPayload = sanitizePayloadValue(rawPayload) as Record<string, unknown>;
+      const packet = {
+        type: "controller_input",
+        gameId,
+        action,
+        payload: cleanPayload,
+        fromId: att.playerId,
+        fromName: att.name,
+        fromRole: role,
+        ts: Date.now(),
+      };
+      let delivered = 0;
+      for (const s of this.ctx.getWebSockets()) {
+        const sAtt = s.deserializeAttachment() as Attachment | null;
+        if (sAtt && sAtt.isHost && inferRole(sAtt) === "host") {
+          safeSend(s, packet);
+          delivered += 1;
+        }
+      }
+      if (delivered === 0) {
+        safeSend(ws, { type: "error", code: "no_host", message: "Waiting for host…" });
+      }
+      return;
+    }
+
     if (msgType === "propose_game") {
       const rawList = Array.isArray(msg.candidates) ? msg.candidates : [];
       const seen = new Set<string>();
@@ -499,7 +834,7 @@ export class PartyRoomDO {
       for (const item of rawList) {
         if (candidates.length >= 3) break;
         const obj = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
-        const slug = cleanShortText(typeof item === "string" ? item : obj.slug, 48);
+        const slug = resolveSlugAlias(cleanShortText(typeof item === "string" ? item : obj.slug, 48));
         if (!slug || seen.has(slug)) continue;
         const def = getGameBySlug(slug);
         if (!def && !obj.name) continue;
@@ -540,7 +875,7 @@ export class PartyRoomDO {
         safeSend(ws, { type: "error", message: "No active game vote." });
         return;
       }
-      const slug = cleanShortText(msg.slug ?? msg.gameSlug, 48);
+      const slug = resolveSlugAlias(cleanShortText(msg.slug ?? msg.gameSlug, 48));
       if (!room.voteState.candidates.some((c) => c.slug === slug)) {
         safeSend(ws, { type: "error", message: "Unknown vote candidate." });
         return;
@@ -556,6 +891,7 @@ export class PartyRoomDO {
         room.gameSlug = chosen;
         room.voteState = null;
         room.state = null;
+        room.lastStageSync = null;
         await this.saveRoom(room);
         this.broadcastAll({
           type: "vote_update",
@@ -584,7 +920,7 @@ export class PartyRoomDO {
         safeSend(ws, { type: "error", message: "Only the host can switch games." });
         return;
       }
-      const slug = cleanShortText(msg.slug ?? msg.gameSlug, 48);
+      const slug = resolveSlugAlias(cleanShortText(msg.slug ?? msg.gameSlug, 48));
       const gameDef = getGameBySlug(slug);
       if (!gameDef) {
         safeSend(ws, { type: "error", message: `Unknown game slug: ${slug}` });
@@ -593,6 +929,7 @@ export class PartyRoomDO {
       room.gameSlug = slug;
       room.voteState = null;
       room.state = null;
+      room.lastStageSync = null;
       await this.saveRoom(room);
       this.emitGameSwitch(room, slug, att.playerId, "host");
       this.broadcast(room);
@@ -601,45 +938,47 @@ export class PartyRoomDO {
 
     if (msgType === "stage_sync") {
       if (!att.isHost) {
-        safeSend(ws, { type: "error", message: "Only the host can broadcast stage state." });
+        safeSend(ws, { type: "error", code: "host_only", message: "Only the host can broadcast stage state." });
         return;
       }
-      const slug = cleanShortText(msg.slug ?? room.gameSlug, 48);
-      const publicPatch =
-        msg.publicPatch && typeof msg.publicPatch === "object" ? msg.publicPatch : {};
-      const privateByPlayer =
-        msg.privateByPlayer && typeof msg.privateByPlayer === "object"
-          ? (msg.privateByPlayer as Record<string, unknown>)
-          : null;
-      const ts = Date.now();
+      if (text.length > MAX_STAGE_SYNC_BYTES) {
+        safeSend(ws, { type: "error", code: "payload_too_large", message: "Stage sync exceeds 48 KB limit." });
+        return;
+      }
+      const gameId = resolveSlugAlias(cleanShortText(msg.gameId ?? msg.slug ?? room.gameSlug, 48));
+      const stateObj = isPlainObject(msg.state)
+        ? msg.state
+        : isPlainObject(msg.publicPatch)
+          ? msg.publicPatch
+          : {};
+      const privateByPlayer = isPlainObject(msg.privateByPlayer)
+        ? (msg.privateByPlayer as Record<string, unknown>)
+        : null;
+
+      const prevSeq = room.lastStageSync && room.lastStageSync.gameId === gameId ? room.lastStageSync.seq : 0;
+      const incomingSeq = typeof msg.seq === "number" && Number.isInteger(msg.seq) && msg.seq > 0 ? msg.seq : prevSeq + 1;
+      if (room.lastStageSync && room.lastStageSync.gameId === gameId && incomingSeq < room.lastStageSync.seq) {
+        // Drop stale out-of-order frame
+        return;
+      }
+
+      const cached: CachedStageSync = {
+        gameId,
+        seq: incomingSeq,
+        state: stateObj,
+        privateByPlayer,
+        fromHost: att.playerId,
+        ts: Date.now(),
+      };
+      room.lastStageSync = cached;
+      await this.saveRoom(room);
 
       for (const s of this.ctx.getWebSockets()) {
         const sAtt = s.deserializeAttachment() as Attachment | null;
         if (!sAtt) continue;
-        const sRole = inferRole(sAtt);
-        // STRICT privacy isolation: tv & audience NEVER receive privateByPlayer data!
-        if (sRole === "tv" || sRole === "audience") {
-          safeSend(s, {
-            type: "stage_sync",
-            slug,
-            publicPatch,
-            fromHost: att.playerId,
-            ts,
-          });
-        } else {
-          const privatePatch =
-            privateByPlayer && Object.prototype.hasOwnProperty.call(privateByPlayer, sAtt.playerId)
-              ? privateByPlayer[sAtt.playerId]
-              : null;
-          safeSend(s, {
-            type: "stage_sync",
-            slug,
-            publicPatch,
-            privatePatch,
-            fromHost: att.playerId,
-            ts,
-          });
-        }
+        // Skip originating Host socket on live broadcast (prevents self-echo render loops)
+        if (s === ws || sAtt.playerId === att.playerId) continue;
+        this.sendScrubbedStageSync(s, sAtt, cached);
       }
       return;
     }
@@ -722,7 +1061,7 @@ export class PartyRoomDO {
         safeSend(ws, { type: "error", message: "Only the host can start or switch games." });
         return;
       }
-      const slug = String(msg.gameSlug ?? room.gameSlug);
+      const slug = resolveSlugAlias(String(msg.gameSlug ?? room.gameSlug));
       const gameDef = getGameBySlug(slug);
       if (!gameDef) {
         safeSend(ws, { type: "error", message: `Unknown game slug: ${slug}` });
@@ -730,6 +1069,7 @@ export class PartyRoomDO {
       }
       room.gameSlug = slug;
       room.voteState = null;
+      room.lastStageSync = null;
       if (msgType === "start_game") {
         const eng = getEngine(gameDef.engine);
         room.state = eng.createState(gameDef, room.players, Date.now(), this.decks);
@@ -746,6 +1086,7 @@ export class PartyRoomDO {
       const targetId = String(msg.targetId ?? "");
       room.players = room.players.filter((p) => p.id !== targetId);
       room.audience = room.audience.filter((a) => a.id !== targetId);
+      delete room.tokens[targetId];
       for (const s of this.ctx.getWebSockets()) {
         const sAtt = s.deserializeAttachment() as Attachment | null;
         if (sAtt?.playerId === targetId) s.close(4001, "Removed by host");
@@ -778,16 +1119,26 @@ export class PartyRoomDO {
     if (!att) return;
     this.limiter.prune(att.playerId);
     this.reactLimiter.prune(att.playerId);
+
     const role = inferRole(att);
-    if (role === "audience" || role === "tv") {
-      const room = await this.loadRoom();
-      if (role === "audience") {
-        room.audience = room.audience.filter((a) => a.id !== att.playerId);
+    if (this.hasLiveSocketFor(att.playerId, ws)) return;
+
+    const room = await this.loadRoom();
+    if (role === "audience") {
+      room.audience = room.audience.filter((a) => a.id !== att.playerId);
+    } else if (role === "player" || role === "host") {
+      // Soft disconnect: retain seat, score, and cached privateByPlayer for reconnect.
+      const player = room.players.find((p) => p.id === att.playerId);
+      if (player) {
+        player.connected = false;
+        if (player.isHost) {
+          room.hostDisconnectedAt = Date.now();
+        }
       }
-      room.tvCount = this.countLiveTv();
-      await this.saveRoom(room);
-      this.broadcast(room);
     }
+    room.tvCount = this.countLiveTv();
+    await this.saveRoom(room);
+    this.broadcast(room);
   }
 
   async webSocketError(ws: WebSocketLike): Promise<void> {

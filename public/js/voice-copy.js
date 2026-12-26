@@ -451,6 +451,137 @@
         particles: "Live Lighting & Particles",
       },
     },
+
+    v12: {
+      quips: {
+        idle: [
+          "Lamps are warm, spectacles are polished. Whenever your table is ready.",
+          "I have watched a thousand bluffs from this perch. Surprise me.",
+          "Tea is optional. Dramatic eye contact is warmly encouraged.",
+          "Quiet room? Give it sixty seconds and one bad clue.",
+        ],
+        hype: [
+          "Now THAT is how you command a living room!",
+          "My brass feathers are tingling — somebody is on a heater!",
+          "Encore energy right there. Keep the momentum rolling!",
+        ],
+        suspense: [
+          "Hold your breath. Even the chandelier just leaned closer.",
+          "Careful now — one twitch of an eyebrow gives it all away.",
+          "Drumroll in my feathers. Let us see who blinked first.",
+        ],
+        roast: [
+          "Bold strategy. Terrible, perhaps — yet undeniably bold.",
+          "I would offer a hint, but the comedy is far better without one.",
+          "Well, somebody certainly committed to the wrong side of the table.",
+        ],
+        shock: [
+          "Great heavens, my monocle nearly fell into the punch bowl!",
+          "Did anyone else just hear the plot twist shatter the glass?",
+          "Stop the presses! Rewrite the front page immediately!",
+        ],
+        celebrate: [
+          "Splendid triumph! Ring the parlor bell and pour the confetti!",
+          "First-class parlor mastery. Take a proper theatrical bow!",
+          "History has been made on this felt tonight.",
+        ],
+        wordMole: {
+          start: "Eyes down. One player is already sweating behind a polite smile.",
+          clue: "Mmm, deliciously vague. Almost too vague to trust.",
+          caught: "Case closed! The flock spotted the decoy in clean daylight.",
+          escaped: "Bravo, rogue! The mole slipped straight past my spectacles.",
+        },
+        witDuel: {
+          houseRescue: "Rescued by the parlor house line. No shame — pure survival.",
+          cleanSweep: "A unanimous landslide! Frame that card in mahogany.",
+          crowdSplit: "Neck and neck! This sofa has serious creative friction.",
+        },
+        bluffopedia: {
+          fooledTwo: "{author} just sold the entire table a tall tale!",
+          realAnswer: "And the truth steps out from behind the velvet curtain.",
+        },
+        mindDial: {
+          bullseye: "Dead Center! I swear you two share one splendid brain.",
+          nearMiss: "Hairline away! My monocle is practically steaming.",
+          miss: "Signal lost. Please file a polite complaint with the Psychic.",
+        },
+        quizShowdown: {
+          streak: "Unstoppable streak! Someone check if they swallowed an atlas.",
+          speed: "Blink and you missed it — blazing parlor reflexes!",
+        },
+        flashBuzzer: {
+          falseStart: "Jumped the gun! Patience pays better than panic.",
+          fastBuzz: "Lightning wing-tap! Under three hundred fifty milliseconds!",
+        },
+        agentGrid: {
+          streak: "Smooth team harmony — two clean hits without blinking.",
+          enemyFlip: "Special delivery straight to the rival table! Oops.",
+          trapHit: "Black card! Every owl in the rafters just gasped.",
+        },
+        daily: {
+          fastSolve: "Before the morning kettle even whistled. Bravo!",
+          conflict: "Two stars rubbing shoulders — gentle correction required.",
+        },
+        choiceWheel: {
+          spinning: "Round and round the marquee goes — steady now!",
+          landed: "The brass flapper has spoken. No appeals to the owl!",
+        },
+      },
+      soundboard: {
+        toggle: "SFX",
+        title: "Party Soundboard",
+        cooldown: "Cooling down…",
+        clips: {
+          rimshot: { label: "Rimshot", stamp: "BA-DUM-TSS!" },
+          crickets: { label: "Crickets", stamp: "CRICKETS…" },
+          gavel: { label: "Gavel", stamp: "ORDER!" },
+          gasp: { label: "Gasp", stamp: "GASP!" },
+          airhorn: { label: "Horn", stamp: "BOOM!" },
+          tada: { label: "Ta-Da", stamp: "TA-DA!" },
+        },
+      },
+      tableMenu: {
+        label: "Table",
+        title: "Table Controls",
+        rules: "House Rules",
+        focus: "Focus Rail",
+        tv: "TV Mode",
+        tour: "How to Play",
+        hostVoice: "Barnaby Voice",
+        shortcutHint: "Shortcuts: H Rules · F Focus · T TV · R New · ? Tour",
+      },
+      controller: {
+        title: "Player Controller",
+        eyesUp: "Eyes Up on the Main Screen!",
+        lockedIn: "Locked In",
+        hostPaused: "Host paused — reconnecting…",
+        holdToPeek: "Hold to Peek",
+        tapToReveal: "Tap to Reveal",
+        spinWheel: "Spin the Wheel!",
+        nominate: "Nominate",
+        audienceSeat: "Audience Gallery",
+        buzzNow: "BUZZ!",
+        waitingHost: "Waiting for the host to deal…",
+        secretCard: "Strictly Private",
+      },
+      chronicle: {
+        title: "THE COUCHLOBBY MORNING CHRONICLE",
+        volume: "VOL. XII",
+        edition: "EDITION #{num}",
+        solvedStamp: "SOLVED",
+        firstEdition: "FIRST EDITION",
+      },
+      gazette: {
+        title: "THE COUCHLOBBY GAZETTE",
+        est: "EST. 2026",
+        issue: "ISSUE № {date}",
+        superlativesTitle: "TONIGHT'S SUPERLATIVES",
+        ledgerTitle: "OFFICIAL TABLE LEDGER",
+        editionSpecial: "MIDNIGHT VELVET SPECIAL EDITION",
+        editionPrint: "COTTON NEWSPRINT EDITION",
+        roomLabel: "TABLE {code}",
+      },
+    },
   };
 
   const zh = {
@@ -892,6 +1023,137 @@
       booth: {
         ambience: "环境底噪（黑胶与壁炉）",
         particles: "动态光影与粒子",
+      },
+    },
+
+    v12: {
+      quips: {
+        idle: [
+          "灯已暖透，单片眼镜擦得锃亮。你们随时开局。",
+          "这只黄铜猫头鹰见过上千场演技对决，来点惊喜吧。",
+          "热茶随意，戏剧性的眼神交流必须安排上。",
+          "觉得安静？给我六十秒和一条糟糕线索试试。",
+        ],
+        hype: [
+          "这才叫镇住整间客厅！",
+          "我的黄铜羽毛都在发麻——有人手热得发烫！",
+          "这波安可级操作，千万别停！",
+        ],
+        suspense: [
+          "屏住呼吸，连吊灯都忍不住凑近了。",
+          "小心呀——眉毛轻轻一抖就全露馅了。",
+          "羽毛里已敲起小鼓点，看看谁先眨眼。",
+        ],
+        roast: [
+          "策略很大胆。虽然可能很离谱，但确实胆大。",
+          "我本想给个提示，不过现在这样喜剧效果更好。",
+          "好吧，看来有人坚定地站错边了。",
+        ],
+        shock: [
+          "我的天爷，单片眼镜差点掉进果盘里！",
+          "刚才那记神反转，连玻璃杯都在晃！",
+          "快停印！连夜重写明天头版头条！",
+        ],
+        celebrate: [
+          "精彩绝伦！敲响沙龙铜铃，漫天彩带伺候！",
+          "教科书级的客厅封神之战，快谢幕鞠躬！",
+          "今晚这块绒布牌桌上诞生了传奇！",
+        ],
+        wordMole: {
+          start: "全体闭眼。已经有位朋友在礼貌微笑下冒冷汗了。",
+          clue: "嗯，含蓄得刚刚好——好到让人不敢信。",
+          caught: "结案！大伙儿在光天化日下精准揪出卧底。",
+          escaped: "佩服佩服！卧底就这么从我镜片底下溜走了。",
+        },
+        witDuel: {
+          houseRescue: "沙龙锦囊紧急救场，不丢人，重在存活。",
+          cleanSweep: "全票横扫！这张题卡值得装裱在胡桃木框里。",
+          crowdSplit: "势均力敌！这张沙发上的创意火药味十足。",
+        },
+        bluffopedia: {
+          fooledTwo: "{author} 刚才把整张桌子都忽悠进去了！",
+          realAnswer: "真相此刻正从丝绒帷幕后从容走出。",
+        },
+        mindDial: {
+          bullseye: "正中靶心！我敢发誓你们俩共用一颗神脑。",
+          nearMiss: "差之毫厘！我的镜片都快激动起雾了。",
+          miss: "信号彻底失联，请礼貌向出题人递交投诉。",
+        },
+        quizShowdown: {
+          streak: "连胜根本停不下来！谁来查查是不是背了图鉴。",
+          speed: "眨眼就错过——闪电般的沙发手速！",
+        },
+        flashBuzzer: {
+          falseStart: "抢跑啦！稳住呼吸可比慌忙拍灯划算。",
+          fastBuzz: "闪电振翅！不到 350 毫秒拍响全场！",
+        },
+        agentGrid: {
+          streak: "默契波段完全同频——连中两枚毫发无伤。",
+          enemyFlip: "特快专递直接送到对方阵营！哎哟。",
+          trapHit: "黑牌！房梁上所有猫头鹰都倒吸了一口凉气。",
+        },
+        daily: {
+          fastSolve: "清晨烧水壶还没吹哨就解完了，漂亮！",
+          conflict: "两颗星星贴太近了——需要一点温柔修正。",
+        },
+        choiceWheel: {
+          spinning: "彩灯转盘越转越稳——准备屏息！",
+          landed: "黄铜拨片已然拍板，不接受对猫头鹰上诉！",
+        },
+      },
+      soundboard: {
+        toggle: "音效",
+        title: "派对音效台",
+        cooldown: "冷却中…",
+        clips: {
+          rimshot: { label: "冷场鼓", stamp: "咚咚锵！" },
+          crickets: { label: "乌鸦飞", stamp: "冷场…" },
+          gavel: { label: "法槌", stamp: "肃静！" },
+          gasp: { label: "惊呼", stamp: "天哪！" },
+          airhorn: { label: "汽笛", stamp: "炸场！" },
+          tada: { label: "揭晓", stamp: "哇塞！" },
+        },
+      },
+      tableMenu: {
+        label: "牌桌",
+        title: "牌桌控制",
+        rules: "桌面规则",
+        focus: "专注边栏",
+        tv: "大屏模式",
+        tour: "玩法说明",
+        hostVoice: "猫头鹰音效",
+        shortcutHint: "快捷键：H 规则 · F 专注 · T 大屏 · R 新局 · ? 说明",
+      },
+      controller: {
+        title: "手机手柄",
+        eyesUp: "请抬头看主屏幕！",
+        lockedIn: "已锁定",
+        hostPaused: "房主暂时掉线 — 正在重连…",
+        holdToPeek: "按住偷看",
+        tapToReveal: "点击查看",
+        spinWheel: "转动转盘！",
+        nominate: "提名",
+        audienceSeat: "二楼观战席",
+        buzzNow: "抢答！",
+        waitingHost: "等待房主发牌…",
+        secretCard: "绝对私密",
+      },
+      chronicle: {
+        title: "客厅沙龙晨报",
+        volume: "第十二卷",
+        edition: "第 {num} 期",
+        solvedStamp: "已通关",
+        firstEdition: "首版达成",
+      },
+      gazette: {
+        title: "客厅沙龙号外",
+        est: "创刊 2026",
+        issue: "刊号 {date}",
+        superlativesTitle: "今晚特别表彰",
+        ledgerTitle: "官方牌桌账本",
+        editionSpecial: "午夜丝绒典藏号外",
+        editionPrint: "棉浆新闻纸典藏版",
+        roomLabel: "第 {code} 桌",
       },
     },
   };
