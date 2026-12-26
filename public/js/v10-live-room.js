@@ -473,6 +473,8 @@
      3. Live Room Client (WebSocket + Zero-Leak BroadcastChannel fallback)
      ------------------------------------------------------------------------ */
   var MAX_RETRIES = 5;
+  var MAX_CONTROLLER_PAYLOAD_BYTES = 16384;
+  var MAX_STAGE_SYNC_BYTES = 98304;
   var SOUNDBOARD_COOLDOWN_MS = 1200;
   var SOUNDBOARD_CLIPS = ['rimshot', 'crickets', 'gavel', 'gasp', 'airhorn', 'tada'];
   var SOUNDBOARD_META = [
@@ -485,11 +487,14 @@
   ];
   var SLUG_ALIASES = { 'quiz-showdown': 'relay-trivia' };
   var LIVE_SYNC_SLUGS = [
-    'word-mole', 'place-sleuth', 'night-village', 'odd-question-out',
+    'word-mole', 'place-sleuth', 'night-village', 'odd-question-out', 'clockwork-spy',
     'wit-duel', 'bluffopedia', 'most-likely-deck', 'split-dilemma', 'hot-take-court',
+    'quick-sketch', 'fake-stroke', 'sketch-relay', 'blind-canvas', 'five-sec-doodle', 'pixel-sketch', 'emoji-act',
     'mind-dial', 'majority-mind', 'closer-year', 'blind-top-ten',
     'relay-trivia', 'flash-buzzer',
     'agent-grid', 'single-clue-coop', 'forbidden-words', 'forehead-act',
+    'last-card', 'liar-dice-table', 'bluff-deck', 'climb-rank',
+    'four-drop', 'fleet-radar', 'five-row', 'flip-grid',
     'daily-five', 'daily-groups', 'daily-stars', 'daily-path',
     'daily-target', 'daily-hive', 'daily-rarity', 'daily-mini',
     'choice-wheel'
@@ -1327,6 +1332,10 @@
 
     // Zero-leak BroadcastChannel: NEVER post full `privateByPlayer` on shared channel!
     if (state.transport === 'broadcast' && bc) {
+      try {
+        var pubBytes = JSON.stringify(pubObj).length;
+        if (pubBytes > MAX_STAGE_SYNC_BYTES) return;
+      } catch (_sz) { return; }
       bcLastStage = {
         gameId: resolved,
         seq: nextSeq,
@@ -1379,6 +1388,9 @@
       });
     }
     if (state.transport === 'broadcast' && bc) {
+      try {
+        if (JSON.stringify(obj).length > MAX_CONTROLLER_PAYLOAD_BYTES) return false;
+      } catch (_szc) { return false; }
       var bcMsg = {
         type: 'controller_input_bc',
         targetRole: 'host',

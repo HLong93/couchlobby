@@ -55,11 +55,29 @@
     return null;
   }
 
+  function hydrateDict() {
+    if (typeof root.__CL_INIT_DICT__ === "function" && root.__CL_DICT_DATA__) {
+      root.__CL_INIT_DICT__(root.__CL_DICT_DATA__);
+    } else if (typeof root.__CL_INIT_DICT__ === "function" && root.CL_DICT_DATA) {
+      root.__CL_INIT_DICT__(root.CL_DICT_DATA);
+    }
+  }
+
   function ensureDecks() {
     const m = getManifest();
-    if (!m) return Promise.resolve(true);
-    const urls = Array.isArray(m.decks) ? m.decks : typeof m.decks === "string" ? [m.decks] : [];
-    if (!urls.length) return Promise.resolve(true);
+    if (!m) {
+      hydrateDict();
+      return Promise.resolve(true);
+    }
+    const urls = [];
+    if (Array.isArray(m.decks)) urls.push.apply(urls, m.decks);
+    else if (typeof m.decks === "string") urls.push(m.decks);
+    if (Array.isArray(m.dict)) urls.push.apply(urls, m.dict);
+    else if (typeof m.dict === "string") urls.push(m.dict);
+    if (!urls.length) {
+      hydrateDict();
+      return Promise.resolve(true);
+    }
     if (decksPromise) return decksPromise;
 
     decksPromise = Promise.all(urls.map(loadScript))
@@ -67,6 +85,7 @@
         if (typeof root.__CL_MERGE_DECKS__ === "function") {
           root.__CL_MERGE_DECKS__();
         }
+        hydrateDict();
         return true;
       })
       .catch(function (err) {

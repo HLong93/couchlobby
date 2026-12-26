@@ -1262,8 +1262,20 @@
     // -----------------------------------------------------------------------
     if (v === 'daily_five') {
       const targets = (ctx.decks.dailyFive && ctx.decks.dailyFive.length) ? ctx.decks.dailyFive : DEFAULT_FIVE_WORDS;
-      const validSet = new Set([...(ctx.decks.dailyFiveValid || []), ...targets, ...DEFAULT_FIVE_WORDS].map((w) => w.toUpperCase()));
+      const validSet = new Set([...(ctx.decks.dailyFiveValid || []), ...targets, ...DEFAULT_FIVE_WORDS].map((w) => String(w || '').toUpperCase()));
+      const fiveFallbackSet = new Set(WGRID_COMMON_WORDS.filter((w) => w.length === 5));
       let dayIdx = 0, target = '', rows = [], curr = '', status = 'play', msg = '', keyState = {}, lastFlipRow = -1, hardMode = false;
+
+      function isValidFiveWord(w) {
+        const up = String(w || '').toUpperCase();
+        if (!/^[A-Z]{5}$/.test(up)) return false;
+        if (validSet.has(up)) return true;
+        const dict = typeof window !== 'undefined' && window.CL_DICT;
+        if (dict && dict.ready && typeof dict.hasFive === 'function') {
+          return Boolean(dict.hasFive(up));
+        }
+        return fiveFallbackSet.has(up);
+      }
 
       function fiveEmojiRows() {
         const em = { correct: '🟩', present: '🟨', absent: '⬛' };
@@ -1279,7 +1291,7 @@
         else { raceDayIdx = dayIdx; currentDayNum = dayIdx + 1; }
         target = targets[dayIdx].toUpperCase();
         rows = []; curr = ''; status = 'play'; msg = ''; keyState = {}; lastFlipRow = -1;
-        setPrintPayload(dayIdx, { variant: 'daily_five', rows: 6, cols: 5, hintFirst: target[0] });
+        setPrintPayload(dayIdx, { variant: 'daily_five', size: 5, rows: 6, cols: 5, hintFirst: target[0] });
         render();
         reportRaceProgress({ pct: 0, stepLabel: '0/6', solved: false, mistakes: 0 }, true);
       }
@@ -1332,10 +1344,10 @@
           if (curRowEl && curRowEl.classList) curRowEl.classList.add('cl-shake-anim');
           return;
         }
-        const looksGibberish = !validSet.has(curr) && !WGRID_COMMON_WORDS.includes(curr) && (/(.)\1\1/.test(curr) || !/[AEIOUY]/.test(curr));
-        if (looksGibberish) {
-          msg = t(`"${curr}" doesn't look like a real 5-letter word!`, `「${curr}」看起来不是有效的 5 字母英文词！`);
+        if (!isValidFiveWord(curr)) {
+          msg = t('Not in word list', '不在词表中');
           sfx(ctx, 'wrong', 'error');
+          atmoShake(ctx, 3, 140);
           curr = '';
           render();
           const curRowEl = areaEl.querySelector(`.cl-wordle-grid > div:nth-child(${rows.length + 1})`);
@@ -1382,7 +1394,7 @@
           reportRaceProgress({ pct: 95, stepLabel: '6/6', solved: false, mistakes: 6 }, true);
           msg = t(`Out of tries — the word was ${target}.`, `次数用完，答案是 ${target}。`);
         } else {
-          msg = validSet.has(curr) ? '' : t('Accepted in practice mode.', '自由练习模式已接收该词。');
+          msg = '';
           const pct = Math.min(88, Math.round((rows.length / 6) * 85));
           reportRaceProgress({ pct, stepLabel: `${rows.length}/6`, solved: false, mistakes: rows.length }, false);
         }
@@ -1531,14 +1543,14 @@
         oneAwayToast = false;
         guessHistory = [];
         msg = t('Find 4 groups of 4 related words!', '找出 4 组每组 4 个有关联的词！');
-        setPrintPayload(dayIdx, { variant: 'daily_groups', words: pool.map((x) => x.w), cols: 4, rows: 4 });
+        setPrintPayload(dayIdx, { variant: 'daily_groups', size: 4, words: pool.map((x) => x.w), cols: 4, rows: 4 });
         render();
         reportRaceProgress({ pct: 0, stepLabel: '0/4', solved: false, mistakes: 0 }, true);
       }
       onRemoteDayChange = (di) => loadDay(di, true);
 
       function submit() {
-        if (selected.size !== 4) return;
+        if (solved.length === 4 || selected.size !== 4) return;
         armClock();
         const p = days[dayIdx];
         const chosen = Array.from(selected).map((w) => pool.find((x) => x.w === w)).filter(Boolean);
@@ -2220,6 +2232,7 @@
         areaEl.querySelector('#dtClr').onclick = () => { used = p.numbers.map(() => false); expr = ''; showSol = false; render(); };
         areaEl.querySelector('#dtSol').onclick = () => { showSol = true; render(); };
         areaEl.querySelector('#dtChk').onclick = () => {
+          if (won) return;
           const ev = safeEvalExpr(expr);
           if (ev.ok && Math.abs(ev.value - p.target) < 1e-6) {
             won = true;
@@ -2252,7 +2265,7 @@
       const days = (ctx.decks.dailyHive && ctx.decks.dailyHive.length) ? ctx.decks.dailyHive : [
         { day: 1, center: 'A', letters: ['A', 'P', 'L', 'E', 'T', 'R', 'S'], pangram: 'PLASTER', validWords: ['PALE', 'PART', 'PAST', 'PEAR', 'PEAT', 'PLASTER', 'RATE', 'SALT', 'SLATE', 'STAR', 'STARE'] },
       ];
-      let dayIdx = 0, outer = [], word = '', found = [], msg = '', showAll = false, misses = 0;
+      let dayIdx = 0, outer = [], word = '', found = [], bonusSet = new Set(), panFound = false, msg = '', showAll = false, misses = 0;
 
       function hiveEmojiRows(p) {
         const total = (p.validWords || []).length || 1;
@@ -2266,9 +2279,9 @@
         else { raceDayIdx = dayIdx; currentDayNum = dayIdx + 1; }
         const p = days[dayIdx];
         outer = p.letters.filter((ch) => ch !== p.center);
-        word = ''; found = []; showAll = false; misses = 0;
+        word = ''; found = []; bonusSet = new Set(); panFound = false; showAll = false; misses = 0;
         msg = t(`Build 4+ letter words using center "${p.center}"!`, `用中心字母「${p.center}」拼出 4 字母以上单词！`);
-        setPrintPayload(dayIdx, { variant: 'daily_hive', center: p.center, letters: (p.letters || []).slice() });
+        setPrintPayload(dayIdx, { variant: 'daily_hive', size: 5, center: p.center, letters: (p.letters || []).slice() });
         render();
         reportRaceProgress({ pct: 0, stepLabel: `0/${(p.validWords || []).length || 1}`, solved: false, mistakes: 0 }, true);
       }
@@ -2280,27 +2293,37 @@
         const w = word.trim().toUpperCase();
         word = '';
         if (w.length < 4) { msg = t('Words need at least 4 letters.', '单词至少需要 4 个字母。'); sfx(ctx, 'error'); render(); return; }
-        if (!w.includes(p.center)) { msg = t(`Must include center letter "${p.center}".`, `必须包含中心字母「${p.center}」。`); sfx(ctx, 'error'); render(); return; }
+        const centerUp = String(p.center || '').toUpperCase();
+        if (!w.includes(centerUp)) { msg = t(`Must include center letter "${centerUp}".`, `必须包含中心字母「${centerUp}」。`); sfx(ctx, 'error'); render(); return; }
         if (found.includes(w)) { msg = t('Already found!', '已经找到过啦！'); render(); return; }
-        const letterSet = new Set((p.letters || []).map((x) => x.toUpperCase()));
+        const letterSet = new Set((p.letters || []).map((x) => String(x || '').toUpperCase()));
         const onlyHex = [...w].every((ch) => letterSet.has(ch));
+        if (!onlyHex) { msg = t('Use only today’s 7 hive letters.', '只能使用今日 7 个蜂巢字母。'); sfx(ctx, 'error'); render(); return; }
         const valids = new Set([
           ...(p.validWords || []),
           ...(p.words || []),
           p.pangram || '',
         ].map((x) => String(x || '').toUpperCase()));
-        const extraDict = new Set([
+        const dict = typeof window !== 'undefined' && window.CL_DICT;
+        const inCurated = valids.has(w);
+        const inDict = Boolean(dict && dict.ready && typeof dict.has === 'function' && dict.has(w));
+        const extraDict = (!dict || !dict.ready) ? new Set([
           ...WGRID_COMMON_WORDS,
           ...DEFAULT_FIVE_WORDS,
           ...((ctx.decks && Array.isArray(ctx.decks.agentWords) && ctx.decks.agentWords.length) ? ctx.decks.agentWords : FALLBACK_WORDS).map((x) => String(x || '').toUpperCase()),
-        ]);
-        if (onlyHex && (valids.has(w) || extraDict.has(w))) {
+        ]) : null;
+        const inFallback = Boolean(extraDict && extraDict.has(w));
+        if (inCurated || inDict || inFallback) {
+          armClock();
           found.push(w);
-          const isPan = w === p.pangram.toUpperCase();
+          const isBonus = !inCurated;
+          if (isBonus) bonusSet.add(w);
+          const isPan = w === String(p.pangram || '').toUpperCase() || [...letterSet].every((ch) => w.includes(ch));
           award(ctx, 0, isPan ? 5 : 2);
           sfx(ctx, 'win');
           const pct = Math.min(100, Math.round((found.length / total) * 100));
           if (isPan) {
+            panFound = true;
             burst(ctx, areaEl);
             const gridRows = hiveEmojiRows(p);
             const sh = `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${total} words · ${fmtClock(elapsedSec)}`;
@@ -2318,11 +2341,15 @@
           } else {
             reportRaceProgress({ pct, stepLabel: `${found.length}/${total}`, solved: false, mistakes: misses }, false);
           }
-          msg = isPan ? t(`PANGRAM! "${w}"! +5 pts!`, `全字母词「${w}」！+5 分！`) : t(`Found "${w}"! +2 pts`, `找到「${w}」！+2 分`);
+          msg = isPan
+            ? t(`PANGRAM! "${w}"! +5 pts!`, `全字母词「${w}」！+5 分！`)
+            : isBonus
+              ? t(`Bonus discovery "${w}"! +2 pts`, `额外词库发现「${w}」！+2 分`)
+              : t(`Found "${w}"! +2 pts`, `找到「${w}」！+2 分`);
         } else {
           misses++;
           sfx(ctx, 'error');
-          msg = t(`"${w}" is not in today's curated word list.`, `「${w}」不在今日精选词表内。`);
+          msg = t(`"${w}" is not in the word list.`, `「${w}」不在有效词表内。`);
         }
         render();
       }
@@ -2367,7 +2394,7 @@
             </div>
             <div class="cl-status-banner" style="margin-bottom:8px;">${esc(msg)}</div>
             ${showAll ? `<div class="cl-panel" style="margin-top:10px;font-size:12.5px;background:#FFFFFF;border:1px solid rgba(27,21,37,.14);"><strong>${t('Word Bank', '词库')}:</strong> ${(p.validWords || []).map(esc).join(' · ')}</div>` : ''}
-            ${found.length >= 1 && found.includes(p.pangram.toUpperCase()) ? `<div style="margin-top:12px;">${victoryCardHtml(t('Pangram Found!', '全字母词达成！'), `${found.length}/${total} · ${fmtClock(elapsedSec)}`, `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${total} words · ${fmtClock(elapsedSec)}`, 'hvCopy')}</div>` : ''}
+            ${panFound ? `<div style="margin-top:12px;">${victoryCardHtml(t('Pangram Found!', '全字母词达成！'), `${found.length}/${total} · ${fmtClock(elapsedSec)}`, `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${total} words · ${fmtClock(elapsedSec)}`, 'hvCopy')}</div>` : ''}
           </div>
         `;
         const railHtml = `
@@ -2383,16 +2410,16 @@
             </div>
           </div>
           <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Found Words', '已找到单词')}</div>
+            <div class="cl-rail-title">${t('Found Words', '已找到单词')}${bonusSet.size ? ` · +${bonusSet.size} ✦` : ''}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${found.length ? found.map((w) => `<span class="cl-pill" style="${w === p.pangram.toUpperCase() ? 'background:#FEF3C7;border-color:#D97706;font-weight:900;color:#78350F;' : 'background:#DCFCE7;border-color:#15803D;color:#14532D;'}">${esc(w)}</span>`).join('') : `<span style="font-size:12.5px;opacity:.6;">${t('Build 4+ letter words using the amber center letter.', '使用中心琥珀字母拼出 4 字母及以上单词。')}</span>`}
+              ${found.length ? found.map((w) => `<span class="cl-pill" style="${w === p.pangram.toUpperCase() ? 'background:#FEF3C7;border-color:#D97706;font-weight:900;color:#78350F;' : bonusSet.has(w) ? 'background:#DBEAFE;border-color:#2563EB;color:#1E3A8A;' : 'background:#DCFCE7;border-color:#15803D;color:#14532D;'}">${esc(w)}${bonusSet.has(w) ? ' ✦' : ''}</span>`).join('') : `<span style="font-size:12.5px;opacity:.6;">${t('Build 4+ letter words using the amber center letter.', '使用中心琥珀字母拼出 4 字母及以上单词。')}</span>`}
             </div>
           </div>
         `;
         areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
         bindCurtainBtn();
         areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        if (found.includes(p.pangram.toUpperCase())) bindCopyBtn('hvCopy', `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${(p.validWords || []).length} words · ${fmtClock(elapsedSec)}`);
+        if (panFound) bindCopyBtn('hvCopy', `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${(p.validWords || []).length} words · ${fmtClock(elapsedSec)}`);
         areaEl.querySelectorAll('.hv-hex').forEach((g) => { g.onclick = () => { armClock(); word += g.dataset.hl; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }; });
         areaEl.querySelector('#hvDel').onclick = () => { word = word.slice(0, -1); render(); };
         areaEl.querySelector('#hvShuf').onclick = () => { outer = ctx.shuffle(outer); render(); };
@@ -2427,6 +2454,7 @@
       onRemoteDayChange = (di) => loadDay(di, true);
 
       function checkGrid() {
+        if (won) return;
         const p = days[dayIdx], sz = p.size || 5;
         checked = true;
         let correct = 0;

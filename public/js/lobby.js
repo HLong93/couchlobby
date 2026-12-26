@@ -1,4 +1,4 @@
-/* CouchLobby 14.0 — Full-Stack Edge SEO, Lazy Hydration, Barnaby Analyst, Printable Kits, Host Pass & Accessibility */
+/* CouchLobby 15.0 — 100-Game Playthrough Overhaul, 44 Live-Sync Games, Real Dictionary Validation & Live Drawing/Cards/Boards */
 (function () {
   'use strict';
 
@@ -81,14 +81,22 @@
   const HEADLINER_SLUGS = ['word-mole', 'wit-duel', 'mind-dial', 'agent-grid', 'daily-stars'];
   const PILLAR_ENGINES = new Set(['E01', 'E02', 'E04', 'E06', 'E09']);
   const LIVE_SYNC_FALLBACK = new Set([
-    'word-mole', 'place-sleuth', 'night-village', 'odd-question-out',
+    'word-mole', 'place-sleuth', 'night-village', 'odd-question-out', 'clockwork-spy',
     'wit-duel', 'bluffopedia', 'most-likely-deck', 'split-dilemma', 'hot-take-court',
+    'quick-sketch', 'fake-stroke', 'sketch-relay', 'blind-canvas', 'five-sec-doodle', 'pixel-sketch', 'emoji-act',
     'mind-dial', 'majority-mind', 'closer-year', 'blind-top-ten',
     'relay-trivia', 'flash-buzzer',
     'agent-grid', 'single-clue-coop', 'forbidden-words', 'forehead-act',
+    'last-card', 'liar-dice-table', 'bluff-deck', 'climb-rank',
+    'four-drop', 'fleet-radar', 'five-row', 'flip-grid',
     'daily-five', 'daily-groups', 'daily-stars', 'daily-path', 'daily-target', 'daily-hive', 'daily-rarity', 'daily-mini',
     'choice-wheel'
   ]);
+  const getLiveSyncCount = () => {
+    const live = LIVE();
+    if (live && Array.isArray(live.LIVE_SYNC_SLUGS) && live.LIVE_SYNC_SLUGS.length) return live.LIVE_SYNC_SLUGS.length;
+    return LIVE_SYNC_FALLBACK.size;
+  };
   const isLiveSyncedSlug = slug => {
     if (!slug) return false;
     const live = LIVE();
@@ -3787,12 +3795,20 @@
       }
       doSwap();
     };
-    if ((!ENGINES[g.engine] || !Object.keys(DECKS).length) && window.CL_LOADER && typeof window.CL_LOADER.ensureForGame === 'function') {
-      showToast(t(`Loading ${g.name}…`, `正在加载 ${gameTitle(g)}…`));
-      Promise.resolve(window.CL_LOADER.ensureForGame(g)).then(() => {
+    const loader = window.CL_LOADER;
+    const isLazy = Boolean(loader && typeof loader.isLazyMode === 'function' && loader.isLazyMode());
+    const needsDict = isLazy && !(window.CL_DICT && window.CL_DICT.ready);
+    if ((!ENGINES[g.engine] || !Object.keys(DECKS).length || needsDict) && loader && typeof loader.ensureForGame === 'function') {
+      let loadToastTimer = setTimeout(() => {
+        showToast(t(`Loading ${g.name}…`, `正在加载 ${gameTitle(g)}…`));
+      }, 100);
+      const finishLoad = () => {
+        clearTimeout(loadToastTimer);
+        loadToastTimer = null;
         if (typeof window.__CL_MERGE_DECKS__ === 'function') window.__CL_MERGE_DECKS__();
         proceedLaunch();
-      }, proceedLaunch);
+      };
+      Promise.resolve(loader.ensureForGame(g)).then(finishLoad, finishLoad);
       return;
     }
     proceedLaunch();

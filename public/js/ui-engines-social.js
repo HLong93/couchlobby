@@ -67,7 +67,39 @@
     { name: 'French Press Coffee Maker', nameZh: '法压壶咖啡器具', price: 31, hint: 'Borosilicate glass' },
     { name: 'Pair of Wool Hiking Socks', nameZh: '美利奴羊毛徒步袜', price: 21, hint: 'Mid-cushion' },
     { name: 'Ceramic Planter with Saucer', nameZh: '陶瓷花盆带托盘', price: 27, hint: '6-inch pot' },
-    { name: 'Softcover Travel Journal', nameZh: '软皮旅行笔记本', price: 16, hint: 'Dot-grid pages' }
+    { name: 'Softcover Travel Journal', nameZh: '软皮旅行笔记本', price: 16, hint: 'Dot-grid pages' },
+    { name: 'Stainless Steel Electric Kettle', nameZh: '不锈钢电热水壶', price: 49, hint: '1.7 L boil-dry' },
+    { name: 'Bamboo Cutting Board', nameZh: '竹制切菜板', price: 23, hint: '15×10 inches' },
+    { name: 'Noise-Reducing Sleep Mask', nameZh: '遮光睡眠眼罩', price: 19, hint: 'Memory foam' },
+    { name: 'USB-C Braided Charging Cable', nameZh: '编织快充数据线', price: 15, hint: '6-foot cord' },
+    { name: 'Foldable Step Stool', nameZh: '折叠便携踏脚凳', price: 28, hint: '9-inch height' },
+    { name: 'Glass Food Storage Set (5-Pack)', nameZh: '玻璃保鲜盒五件套', price: 37, hint: 'Oven-safe' },
+    { name: 'Rechargeable Book Light', nameZh: '充电夹式阅读灯', price: 20, hint: '3 warm modes' },
+    { name: 'Heavyweight Bath Towel', nameZh: '加厚纯棉浴巾', price: 30, hint: '30×56 inches' },
+    { name: 'Manual Pepper Grinder', nameZh: '手动陶瓷胡椒研磨器', price: 25, hint: 'Adjustable coarseness' },
+    { name: 'Woven Laundry Hamper', nameZh: '编织脏衣收纳篮', price: 35, hint: 'Rope handles' },
+    { name: 'Silicone Baking Mat (2-Pack)', nameZh: '硅胶烘焙垫两片装', price: 17, hint: 'Non-stick half-sheet' },
+    { name: 'Ceramic Butter Dish', nameZh: '陶瓷带盖黄油盒', price: 22, hint: 'East/West sticks' },
+    { name: 'Microfiber Cleaning Cloths (12-Pack)', nameZh: '超细纤维抹布12条装', price: 13, hint: 'Lint-free' },
+    { name: 'Digital Meat Thermometer', nameZh: '数字瞬读食物温度计', price: 18, hint: 'Folding probe' },
+    { name: 'Wooden Coat Hangers (10-Pack)', nameZh: '实木衣架10支装', price: 29, hint: 'Notched shoulders' },
+    { name: 'Compact Hair Dryer', nameZh: '便携折迭吹风机', price: 41, hint: '1875 W ionic' },
+    { name: 'Desktop Monitor Riser', nameZh: '木质显示器增高架', price: 39, hint: 'With drawer' },
+    { name: 'Insulated Lunch Tote', nameZh: '保温手提午餐包', price: 24, hint: 'Leak-proof liner' },
+    { name: 'Stainless Colander Strainer', nameZh: '不锈钢沥水篮', price: 21, hint: '5-quart bowl' },
+    { name: 'Aromatic Essential Oil Diffuser', nameZh: '超声波香薰加湿器', price: 33, hint: '300 ml tank' },
+    { name: 'Magnetic Fridge Dry-Erase Board', nameZh: '冰箱磁吸白板', price: 19, hint: 'Includes 4 markers' },
+    { name: 'Non-Slip Yoga Mat', nameZh: '防滑加厚瑜伽垫', price: 34, hint: '6 mm TPE' },
+    { name: 'Portable Luggage Scale', nameZh: '便携行李电子秤', price: 15, hint: '110 lb capacity' },
+    { name: 'Ceramic Tea Pot with Infuser', nameZh: '陶瓷过滤茶壶', price: 36, hint: '34 oz spout' },
+    { name: 'Plush Memory-Foam Slippers', nameZh: '记忆棉家居拖鞋', price: 27, hint: 'Rubber sole' },
+    { name: 'LED Headlamp Flashlight', nameZh: '户外LED头灯', price: 23, hint: 'USB rechargeable' },
+    { name: 'Adjustable Phone Desk Stand', nameZh: '铝合金桌面手机支架', price: 17, hint: 'Foldable angle' },
+    { name: 'Glass Honey Dispenser Jar', nameZh: '玻璃蜂蜜按压罐', price: 20, hint: 'Drip-free spout' },
+    { name: 'Thermal Insulated Carafe', nameZh: '真空不锈钢保温壶', price: 44, hint: '1.5 L lever' },
+    { name: 'Stainless Herb Scissors', nameZh: '五刃不锈钢香草剪', price: 16, hint: 'With comb cover' },
+    { name: 'Linen Throw Pillow Cover (2-Pack)', nameZh: '亚麻抱枕套两件装', price: 26, hint: '18×18 inches' },
+    { name: 'Wall-Mounted Key Organizer', nameZh: '玄关壁挂钥匙收纳架', price: 28, hint: '6 hooks + mail slot' }
   ];
 
   const ODD_SETS = [
@@ -211,14 +243,42 @@
     { en: 'The neighborhood lighthouse started blinking Morse code for “BRING WAFFLES.”', zh: '社区灯塔突然用摩斯电码闪烁：“请送华夫饼。”' },
     { en: 'Inside the library return bin sat a parcel stamped FROM 2099.', zh: '图书馆还书箱里放着一个写着“来自2099年”的包裹。' },
     { en: 'Every pigeon on Main Street stopped at 8:00 AM and bowed toward the bakery.', zh: '早晨八点，主街上的每只鸽子都停下来向面包店鞠躬。' },
-    { en: 'Our toaster started printing a tiny weather forecast on every slice of bread.', zh: '家里新买的烤面包机，会在每片吐司上印出天气预报。' }
+    { en: 'Our toaster started printing a tiny weather forecast on every slice of bread.', zh: '家里新买的烤面包机，会在每片吐司上印出天气预报。' },
+    { en: 'A polite raccoon applied for the night-shift librarian job with a tiny tie.', zh: '一只礼貌的浣熊打着小领带，来应聘夜班图书管理员。' },
+    { en: 'The elevator accidentally gained a floor called “3½: Snack Lounge.”', zh: '电梯按钮面板上突然多出一层：“3½楼：零食休息室”。' },
+    { en: 'All the garden gnomes migrated to the front porch overnight holding umbrellas.', zh: '一夜之间，所有花园小矮人都撑着伞搬到了前廊。' },
+    { en: 'My GPS rerouted us through a drive-thru because it insisted we looked hungry.', zh: '导航突然把我们导进得来速餐厅，还说我们看起来饿了。' },
+    { en: 'A brass key washed up at the beach with a note saying “Do not open before Tuesday.”', zh: '海边冲上来一把黄铜钥匙，纸条写着“周二之前别打开”。' },
+    { en: 'The town clock struck thirteen and every umbrella popped open at once.', zh: '镇上的大钟敲了十三下，全城的雨伞瞬间同时弹开。' },
+    { en: 'Our Wi-Fi network renamed itself “I KNOW ABOUT THE COOKIES.”', zh: '家里的无线网名称自己改成了“我知道是谁偷吃了饼干”。' },
+    { en: 'A miniature hot-air balloon landed right in the middle of the soccer field.', zh: '一只迷你热气球不偏不倚降落在了足球场正中央。' },
+    { en: 'The vending machine started dispensing handwritten compliments instead of chips.', zh: '自动售货机不掉薯片了，开始掉手写夸夸纸条。' },
+    { en: 'Someone planted a single glowing sunflower beside the bus stop.', zh: '有人在公交站旁种下了一株会在夜里发光的向日葵。' },
+    { en: 'The neighbor’s parrot learned to mimic the exact chime of the ice cream truck.', zh: '邻居家的鹦鹉学会了模仿冰淇淋车一模一样的铃声。' },
+    { en: 'At the flea market, a dusty teapot whispered its favorite karaoke song.', zh: '跳蚤市场上，一把蒙尘的茶壶小声哼起了它的拿手金曲。' },
+    { en: 'The local duck pond froze into the shape of a giant winking emoji.', zh: '公园里的鸭子池塘结成了巨大的眨眼表情图案。' },
+    { en: 'Every mailbox on Maple Lane received an invitation to a midnight pancake contest.', zh: '枫树街的每个信箱都收到了一张午夜松饼大赛邀请函。' },
+    { en: 'Our vacuum robot taped a cardboard crown to itself and stopped taking orders.', zh: '扫地机器人给自己粘了顶纸王冠，宣布不再听指挥。' },
+    { en: 'A stray golden map slipped out from behind the diner’s pancake menu.', zh: '一张金色藏宝图从小餐馆的松饼菜单后面滑了出来。' },
+    { en: 'The subway announcer suddenly switched to rhyming couplets for rush hour.', zh: '早高峰的地铁播报员突然开始全程用押韵打油诗报站。' },
+    { en: 'A suitcase rolled onto the carousel wearing sunglasses and a souvenir scarf.', zh: '一只戴着墨镜和纪念围巾的行李箱自己滑上了转盘。' },
+    { en: 'Half the fireflies in the park blinked out the phone number of the pizza shop.', zh: '公园里的萤火虫竟然闪烁出了披萨店的订餐电话。' },
+    { en: 'Our kitchen timer rang early and revealed a hidden compartment full of marbles.', zh: '厨房定时器提前响铃，竟弹出了一个装满玻璃珠的暗格。' }
   ];
 
   const STORY_TWISTS = [
     { en: 'Then the mayor arrived holding a tiny umbrella and a brass bell.', zh: '这时市长拿着一把小伞和铜铃赶到了。' },
     { en: 'Suddenly, a sleepy orange cat stepped forward as chief detective.', zh: '突然，一只困倦的橘猫走上前自称首席侦探。' },
     { en: 'The clue only appeared when someone hummed the birthday song.', zh: '线索只有在有人哼唱生日歌时才会浮现。' },
-    { en: 'Everyone realized they had accidentally worn the exact same hat.', zh: '大家突然发现每个人竟然都戴了一模一样的帽子。' }
+    { en: 'Everyone realized they had accidentally worn the exact same hat.', zh: '大家突然发现每个人竟然都戴了一模一样的帽子。' },
+    { en: 'Out of nowhere, a confetti cannon misfired from the coat closet.', zh: '衣帽间里毫无征兆地炸出了一场礼花雨。' },
+    { en: 'The security camera showed a squirrel carefully taking notes.', zh: '监控画面显示一只松鼠正在认真做笔记。' },
+    { en: 'The secret password turned out to be the chef’s middle name.', zh: '通关密语竟然是大厨的中间名。' },
+    { en: 'Just as panic began, a marching band rounded the corner.', zh: '就在大家不知所措时，一支铜管乐队拐过街角。' },
+    { en: 'Every spoon in the drawer mysteriously pointed straight north.', zh: '抽屉里的所有勺子竟然都齐刷刷指向了正北。' },
+    { en: 'A polite delivery driver handed over a box labeled “Plan B.”', zh: '一位礼貌的快递员递来一个写着“B计划”的箱子。' },
+    { en: 'The lights flickered twice and everyone traded chairs.', zh: '灯光闪烁了两下，所有人莫名其妙互换了座位。' },
+    { en: 'A tiny brass trophy dropped from the ceiling fan with a bow.', zh: '吊扇上竟飘下一座系着蝴蝶结的迷你铜奖杯。' }
   ];
 
   /* 6 rich whimsical inline SVG comic panels for Caption Clash */
@@ -328,7 +388,26 @@
         <rect x="234" y="106" width="52" height="32" rx="6" fill="#92400E"/>
         <rect x="114" y="114" width="38" height="18" rx="4" fill="#FDE68A" stroke="#B45309" stroke-width="2"/>
       </svg>`
-    }
+    },
+    ...[
+      ['owl-dj','Owl spinning vinyl at a rooftop party','猫头鹰在屋顶派对当DJ','#312E81','#0F172A','🦉','🎧','🎶'],
+      ['llama-taxi','Llama reading a map in a yellow cab','羊驼在黄色出租车里看地图','#FEF08A','#F59E0B','🦙','🗺️','🚕'],
+      ['frog-ceo','Frog holding a tiny boardroom espresso','青蛙在会议室里端着浓缩咖啡','#D1FAE5','#34D399','🐸','☕','📊'],
+      ['sloth-sprint','Sloth crossing the marathon finish line','树懒悠闲冲过马拉松终点线','#FFEDD5','#FB923C','🦥','🏁','🏅'],
+      ['octo-juggle','Octopus juggling eight bowling pins','章鱼同时抛接八个保龄球瓶','#E0F2FE','#38BDF8','🐙','🎳','✨'],
+      ['bear-kayak','Grizzly bear trying out a tiny kayak','棕熊试驾一艘迷你皮划艇','#BAE6FD','#0284C7','🐻','🛶','🌊'],
+      ['duck-detective','Duck inspecting footprints with a loupe','鸭子拿放大镜勘察脚印','#FEF9C3','#EAB308','🦆','🔍','👣'],
+      ['turtle-skate','Turtle carving a half-pipe on a board','乌龟踩着滑板飞跃U型池','#F3E8FF','#A855F7','🐢','🛹','🔥'],
+      ['fox-baker','Fox frosting a six-tier wedding cake','小狐狸给六层蛋糕挤奶油','#FFE4E6','#FB7185','🦊','🎂','🍓'],
+      ['pigeon-mail','Pigeon delivering a dramatic scroll','鸽子送来一卷戏剧性密信','#E2E8F0','#94A3B8','🕊️','📜','📮'],
+      ['koala-yoga','Koala mastering a tree-pose stretch','考拉在树上练习高难度瑜伽','#DCFCE7','#22C55E','🐨','🧘','🌿'],
+      ['crab-band','Crab drumming with both claws live','螃蟹用两只大钳子打架子鼓','#FEE2E2','#EF4444','🦀','🥁','🎵'],
+      ['moose-selfie','Moose photobombing a mountain selfie','驼鹿抢镜雪山自拍合照','#DBEAFE','#3B82F6','🫎','📸','⛰️'],
+      ['hamster-wheel','Hamster powering a living-room lamp','仓鼠狂跑发电点亮客厅台灯','#FEF3C7','#F59E0B','🐹','💡','⚡']
+    ].map(([id, en, zh, c1, c2, e1, e2, e3]) => ({
+      id, labelEn: en, labelZh: zh,
+      svg: `<svg viewBox="0 0 380 170" style="width:100%;max-width:440px;height:auto;border-radius:16px;border:1.5px solid rgba(255,255,255,0.18);background:linear-gradient(135deg,${c1},${c2});box-shadow:0 14px 28px -12px rgba(0,0,0,0.45);"><rect x="18" y="18" width="344" height="134" rx="18" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.45)" stroke-width="2"/><circle cx="190" cy="86" r="46" fill="rgba(255,255,255,0.68)"/><text x="190" y="102" text-anchor="middle" font-size="56">${e1}</text><text x="86" y="100" text-anchor="middle" font-size="40">${e2}</text><text x="294" y="100" text-anchor="middle" font-size="40">${e3}</text></svg>`
+    }))
   ];
 
   /* Bespoke silver-foil inline SVG tarot crests for Night Village (One-Night experience) */
@@ -1157,7 +1236,8 @@
     const livePs = li.isLive && variant === 'location_spy';
     const liveNv = li.isLive && variant === 'micro_mafia';
     const liveOq = li.isLive && variant === 'odd_question';
-    const liveE01 = liveWm || livePs || liveNv || liveOq;
+    const liveIns = li.isLive && variant === 'timed_insider';
+    const liveE01 = liveWm || livePs || liveNv || liveOq || liveIns;
     let liveSeq = 0;
     let wmRemoteState = null;
     let wmPrivate = null;
@@ -1179,6 +1259,8 @@
     let oqAnswerMap = {};
     let oqAnsDraft = '';
     let e01StartAt = Date.now();
+    // Clockwork Spy (timed_insider) state: Master + Clockwork Insider + Commons
+    let insMasterIdx = 0, insInsiderIdx = 1, insSecretWord = '', insQA = [], insQDraft = '', insGuessDraft = '', insGuessedRight = false, insTimeout = false;
     let names = playersOf(ctx);
     if (variant === 'micro_mafia' && isBotMode && names.length < 5) {
       const extras = ['Zoe', 'Noah', 'Mia', 'Eli', 'Ava'];
@@ -1305,6 +1387,14 @@
       wmPublicClues = [];
       wmPeekedIds = new Set();
       e01StartAt = Date.now();
+      if (variant === 'timed_insider') {
+        timerLeft = Math.min(90, baseTimer || 90);
+        insMasterIdx = (round - 1) % n;
+        insInsiderIdx = (insMasterIdx + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n;
+        insSecretWord = wp.majority || 'Compass';
+        insQA = []; insQDraft = ''; insGuessDraft = ''; insGuessedRight = false; insTimeout = false;
+        outsiders.clear(); outsiders.add(insInsiderIdx);
+      }
       if (variant === 'word_pair' && typeof window !== 'undefined') {
         window.__CL_ACTIVE_PRINT_PAYLOAD__ = { type: 'word-mole', category: (wp && wp.category) || '', count: names.length };
       }
@@ -1410,15 +1500,28 @@
       if (variant === 'team_signal') {
         return `<span class="cl-badge" style="background:${isOut ? '#D97706' : '#2563EB'};color:#FFFFFF;">${esc(isOut ? t('Secret Courier', '暗号信使') : t('Watcher', '观察者'))}</span><strong style="font-size:19px;margin-top:6px;">${esc(isOut ? wp.decoy : wp.majority)}</strong>`;
       }
+      if (variant === 'timed_insider') {
+        const isMaster = idx === insMasterIdx, isIns = idx === insInsiderIdx;
+        const lbl = isMaster ? t('Master', '主持人') : (isIns ? t('Clockwork Insider', '发条内鬼') : t('Commoner', '平民'));
+        const col = isMaster ? '#2563EB' : (isIns ? '#D94136' : '#10B981');
+        return `<span class="cl-badge" style="background:${col};color:#FFFFFF;">${esc(lbl)}</span><strong style="font-size:19px;margin-top:6px;">${isMaster || isIns ? esc(insSecretWord) : esc(t('??? (Ask Yes/No!)', '???（提问推理！）'))}</strong><small>${esc(isMaster ? t('Answer Yes / No / Close.', '回答 是/否/接近。') : isIns ? t('Steer guesses subtly!', '暗中引导但不暴露！') : t('Guess word, then unmask Insider.', '先猜词，再揪内鬼。'))}</small>`;
+      }
       return `${showCat ? `<span class="cl-badge" style="background:${isOut ? '#D97706' : '#10B981'};color:#FFFFFF;">${esc(wp.category)}</span>` : ''}<strong style="font-size:21px;margin-top:6px;">${esc(isOut ? wp.decoy : wp.majority)}</strong><small>${esc(t('Keep it secret.', '切勿外泄。'))}</small>`;
     }
 
     function generateBotClues() {
-      const { wp, loc, grid, outsiders } = roundData;
+      const { wp, loc, grid, outsiders, oddQ, alibi, mission } = roundData;
       const majPool = Array.isArray(wp.majClues) && wp.majClues.length ? wp.majClues.slice() : [t(`Clearly belongs to ${wp.category}.`, `明显属于${wp.category}。`), t('Easy to picture immediately.', '很容易想到画面。'), t('Classic favorite around here.', '非常经典的选择。')];
       const decPool = Array.isArray(wp.decClues) && wp.decClues.length ? wp.decClues.slice() : [t('A close cousin, slightly different vibe.', '很相似，但感觉略有不同。'), t('You see it on special evenings.', '偶尔会在特别的场合见到。')];
-      const usedM = 0, usedD = 0;
-      let mi = usedM, di = usedD;
+      const oddMaj = (oddQ && Array.isArray(oddQ.sampleRepliesMaj) && oddQ.sampleRepliesMaj.length) ? oddQ.sampleRepliesMaj : [t('Probably two on a busy morning.', '忙的时候大概两个吧。'), t('Usually around three times a week.', '大概一周三次左右。'), t('A single one is plenty for me.', '对我来说一个就够了。'), t('Four if everyone is over.', '大家都在的话就四个。')];
+      const oddDec = (oddQ && Array.isArray(oddQ.sampleRepliesDecoy) && oddQ.sampleRepliesDecoy.length) ? oddQ.sampleRepliesDecoy : [t('Honestly maybe eight on weekends.', '老实说周末大概八个。'), t('Closer to ten if I can.', '可以的话尽量接近十。')];
+      const missionGood = [t(`Checked the gear for ${t(mission.en, mission.zh)} — all clear.`, `检查了${t(mission.en, mission.zh)}装备，一切正常。`), t('Passed my section on time with full seal.', '我负责的部分已准时完成。'), t('Saw green lights across the console.', '控制台上全是绿灯。')];
+      const missionBad = [t('Weird flicker happened right before I stepped out.', '我出门前仪表盘闪了一下。'), t('Everything looked fine… probably.', '看起来都还好……大概吧。')];
+      const alibiGood = [t(`I was near the front hall when "${alibi}" broke.`, `“${alibi}”出事时我就在前厅。`), t('Two witnesses saw me holding my teacup at 8:15.', '两位证人8:15看见我端着茶杯。'), t('My badge scanned clean at the lobby desk.', '我的出入卡在大厅登记正常。')];
+      const alibiSus = [t('I was totally upstairs… wait, maybe the kitchen?', '我一直在楼上……等等，好像在厨房？'), t('Nobody saw me, I left the lights off to relax.', '没人看到我，我关灯休息呢。')];
+      const sigCourier = [t(`Sending a subtle nod toward ${wp.category}.`, `朝着${wp.category}的方向悄悄示意。`), t('Think crisp edges and classic timing.', '想想利落的轮廓和经典时机。')];
+      const sigWatcher = [t('Listening closely for any hidden pairs.', '我在仔细听有没有隐秘暗号。'), t('That sounds slightly too specific…', '听起来有点太刻意了……')];
+      let mi = 0, di = 0;
       return names.slice(1).map((n, off) => {
         const idx = off + 1;
         const isOut = outsiders.has(idx);
@@ -1429,6 +1532,14 @@
           text = isOut ? t('Somewhere near the outer edge of the board.', '大概在板子的边缘附近。') : `${t('Same row as ', '和这一项在同一行：')}${['A','B','C','D'][Math.floor(roundData.secretCell/4)]}.`;
         } else if (variant === 'blank_role') {
           text = isOut ? t('Sounds very familiar from everyday life.', '听起来是日常生活中常见的。') : majPool[mi++ % majPool.length];
+        } else if (variant === 'odd_question') {
+          text = isOut ? oddDec[di++ % oddDec.length] : oddMaj[mi++ % oddMaj.length];
+        } else if (variant === 'secret_traitor') {
+          text = isOut ? missionBad[di++ % missionBad.length] : missionGood[mi++ % missionGood.length];
+        } else if (variant === 'alibi_court') {
+          text = isOut ? alibiSus[di++ % alibiSus.length] : alibiGood[mi++ % alibiGood.length];
+        } else if (variant === 'team_signal') {
+          text = isOut ? sigCourier[di++ % sigCourier.length] : sigWatcher[mi++ % sigWatcher.length];
         } else {
           text = isOut ? decPool[di++ % decPool.length] : majPool[mi++ % majPool.length];
         }
@@ -1678,6 +1789,29 @@
           ${phase === 'night' && isTarot ? renderNightVillageAction() : ''}
 
           ${phase === 'discuss' ? `
+            ${variant === 'timed_insider' ? `<div class="cl-dossier-card" style="margin-bottom:12px;padding:16px;">
+              <div class="cl-soc-between" style="margin-bottom:8px;">
+                <span class="cl-dossier-stamp">${esc(t('20-QUESTIONS Q&A LOG · MASTER: ','20问日志 · 主持人：'))}${esc(names[insMasterIdx])}</span>
+                <span class="cl-pill" style="color:#1D1712;background:#FFFBF0;border-color:rgba(29,23,18,0.28);">${esc(t('Timer: ','计时：'))}${fmtClock(timerLeft)}</span>
+              </div>
+              <div class="cl-soc-row" style="margin-bottom:8px;">
+                <input id="clInsQ" class="cl-input" type="text" value="${esc(insQDraft)}" style="flex:1;min-width:180px;background:#FFFBF0;color:#1D1712;" placeholder="${esc(t('Ask a Yes/No question…','提一个是/否问题…'))}"/>
+                <button type="button" class="cl-btn cl-btn-primary cl-btn-sm" data-action="ins-ask">${esc(t('Ask','提问'))}</button>
+                <button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="ins-bot-ask" style="color:#1D1712;background:#FFFBF0;border-color:rgba(29,23,18,0.28);">${esc(t('Bot Ask','机器人提问'))}</button>
+              </div>
+              <div class="cl-soc-row" style="margin-bottom:8px;">
+                <button type="button" class="cl-chip is-active" data-ins-ans="yes" style="color:#FFFFFF;background:#10B981;border-color:#059669;">${esc(t('Yes','是'))}</button>
+                <button type="button" class="cl-chip" data-ins-ans="no" style="color:#1D1712;background:#FFFBF0;border-color:rgba(29,23,18,0.28);">${esc(t('No','否'))}</button>
+                <button type="button" class="cl-chip" data-ins-ans="close" style="color:#1D1712;background:#FFFBF0;border-color:rgba(29,23,18,0.28);">${esc(t('Close!','接近！'))}</button>
+              </div>
+              <div style="display:grid;gap:5px;max-height:150px;overflow-y:auto;margin-bottom:10px;">
+                ${insQA.length ? insQA.map(q => `<div style="padding:6px 10px;border-radius:8px;background:rgba(29,23,18,0.06);font-size:13px;display:flex;justify-content:space-between;gap:8px;"><span><strong>${esc(q.name)}:</strong> ${esc(q.q)}</span><span class="cl-badge" style="background:${q.ans === 'yes' ? '#10B981' : q.ans === 'close' ? '#D97706' : q.ans === 'no' ? '#D94136' : '#64748B'};color:#FFFFFF;">${esc(q.ans ? q.ans.toUpperCase() : '?')}</span></div>`).join('') : `<div style="font-size:12px;opacity:0.65;">${esc(t('Ask sharp Yes/No questions before the clock hits 0!','在归零前快速提问并猜出秘密词！'))}</div>`}
+              </div>
+              <div class="cl-soc-row">
+                <input id="clInsGuess" class="cl-input" type="text" value="${esc(insGuessDraft)}" style="flex:1;min-width:160px;background:#FFFBF0;color:#1D1712;" placeholder="${esc(t('Guess the secret word…','猜出秘密词…'))}"/>
+                <button type="button" class="cl-btn cl-btn-gold cl-btn-sm cl-btn-3d" data-action="ins-guess">${esc(t('Guess Word','猜词'))}</button>
+              </div>
+            </div>` : ''}
             ${isTarot && nvDawnGazette ? `<div class="cl-village-dawn-gazette cl-dossier-card" style="margin-bottom:12px;padding:14px;text-align:center;"><span class="cl-dossier-stamp">${esc(t('MORNING VILLAGE GAZETTE','村庄晨报'))}</span><h3 style="margin:6px 0 2px;font-size:20px;">${esc(nvDawnGazette.headline)}</h3><p style="margin:0;font-size:13px;color:#4A3F35;">${esc(nvDawnGazette.summary)}</p></div>` : ''}
             <div class="cl-dossier-card" style="margin-bottom:12px;padding:14px;">
               <div class="cl-soc-between" style="margin-bottom:8px;">
@@ -1906,6 +2040,13 @@
         e01ClueIn.addEventListener('input', () => { humanClue = e01ClueIn.value; });
         e01ClueIn.addEventListener('keydown', e => { if (e.key === 'Enter') areaEl.querySelector('[data-action="e01-submit-clue"]')?.click(); });
       }
+      const insQi = areaEl.querySelector('#clInsQ'); if (insQi) insQi.addEventListener('input', () => { insQDraft = insQi.value; });
+      const insGi = areaEl.querySelector('#clInsGuess'); if (insGi) insGi.addEventListener('input', () => { insGuessDraft = insGi.value; });
+      areaEl.querySelectorAll('[data-ins-ans]').forEach(b => b.addEventListener('click', () => {
+        const ans = b.getAttribute('data-ins-ans');
+        const pend = insQA.slice().reverse().find(q => !q.ans);
+        if (pend) { pend.ans = ans; sfx(ctx, ans === 'yes' ? 'correct' : ans === 'close' ? 'flip' : 'wrong'); if (liveIns && li.isHost) broadcastWmHost(); render(); }
+      }));
       areaEl.querySelectorAll('[data-accuse]').forEach(b => b.addEventListener('click', () => {
         accusedIdx = Number(b.getAttribute('data-accuse'));
         sfx(ctx, 'stamp'); render();
@@ -1935,6 +2076,37 @@
           humanClue = '';
           clueEntries.push({ playerIdx: 0, name: names[0], text: val });
           sfx(ctx, 'press'); runBotClueSequence();
+        } else if (act === 'ins-ask') {
+          const val = (areaEl.querySelector('#clInsQ')?.value || insQDraft || '').trim();
+          if (!val) return;
+          insQDraft = ''; insQA.push({ name: names[0], q: val, ans: '' }); sfx(ctx, 'press');
+          if (liveIns && li.isHost) broadcastWmHost(); render();
+        } else if (act === 'ins-bot-ask') {
+          const bIdx = 1 + (insQA.length % Math.max(1, names.length - 1));
+          const cat = (roundData.wp && roundData.wp.category) || 'everyday';
+          const qPool = [
+            t(`Can you hold it in one hand?`, '单手拿得起来吗？'),
+            t(`Is it usually indoors?`, '通常在室内见到吗？'),
+            t(`Does it connect to ${cat}?`, `它和${cat}有关吗？`),
+            t(`Would a family keep one at home?`, '家里通常会备一个吗？')
+          ];
+          const isIns = bIdx === insInsiderIdx;
+          const qTxt = isIns ? t(`Wait… does it relate to ${insSecretWord.slice(0,1)}…?`, '等等……和某个关键词有关吗？') : qPool[insQA.length % qPool.length];
+          insQA.push({ name: names[bIdx] || 'Bot', q: qTxt, ans: ctx.pick(['yes','no','close']) });
+          sfx(ctx, 'press'); if (liveIns && li.isHost) broadcastWmHost(); render();
+        } else if (act === 'ins-guess') {
+          const val = (areaEl.querySelector('#clInsGuess')?.value || insGuessDraft || '').trim();
+          if (!val) return;
+          insGuessDraft = '';
+          const hit = normText(val) === normText(insSecretWord);
+          if (hit) {
+            insGuessedRight = true; stopTimer(); phase = 'vote';
+            sfx(ctx, 'crowdCheer'); hostQuip(ctx, 'hype', 'Word found! Now unmask the Clockwork Insider!', '猜中词了！现在揪出发条内鬼！');
+          } else {
+            insQA.push({ name: names[0], q: `${t('Guess: ','猜测：')}${val}`, ans: 'no' });
+            sfx(ctx, 'wrong');
+          }
+          if (liveIns && li.isHost) broadcastWmHost(); render();
         } else if (act === 'e01-run-bots') { sfx(ctx, 'press'); runBotClueSequence(); }
         else if (act === 'start-discuss') {
           flipped.clear();
@@ -2099,6 +2271,15 @@
           roles: ps.map((p, idx) => ({ id: p.id, name: p.name, role: nvState.roleNow[idx] === 'medic' ? 'guard' : nvState.roleNow[idx] })),
           votes: wmVoteMap
         } : null;
+      } else if (liveIns) {
+        ps.forEach((p, idx) => {
+          const role = idx === insMasterIdx ? 'master' : (idx === insInsiderIdx ? 'insider' : 'common');
+          priv[p.id] = { role, word: (role === 'master' || role === 'insider') ? insSecretWord : null };
+        });
+        basePub.qaLog = insQA.slice(-12);
+        basePub.timerLeft = timerLeft;
+        basePub.guessedRight = insGuessedRight;
+        basePub.reveal = phase === 'reveal' ? { caught: wmLastCaught, winnerBanner, secretWord: insSecretWord, insiderName: names[insInsiderIdx] || '', votes: wmVoteMap } : null;
       } else if (liveOq) {
         const oddQ = roundData.oddQ || { majority: '', decoy: '' };
         ps.forEach((p, idx) => {
@@ -2139,9 +2320,13 @@
       const vMode = st.variant || variant;
       const psList = st.players || [];
       if (li.isTv || li.isAudience) {
-        const titleStr = vMode === 'location_spy' ? t('PLACE SLEUTH','地点潜踪') : vMode === 'micro_mafia' ? t('NIGHT VILLAGE','月夜村庄') : vMode === 'odd_question' ? t('ODD QUESTION OUT','异题出局') : t('WORD MOLE','词海卧底');
+        const titleStr = vMode === 'location_spy' ? t('PLACE SLEUTH','地点潜踪') : vMode === 'micro_mafia' ? t('NIGHT VILLAGE','月夜村庄') : vMode === 'odd_question' ? t('ODD QUESTION OUT','异题出局') : vMode === 'timed_insider' ? t('CLOCKWORK SPY','发条间谍') : t('WORD MOLE','词海卧底');
         let body = `<div style="text-align:center;"><span class="cl-badge">${esc(`${titleStr} · ${t(`ROUND ${st.round || 1}`,`第 ${st.round || 1} 轮`)}`)}</span>`;
-        if (vMode === 'location_spy') {
+        if (vMode === 'timed_insider') {
+          body += `<h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:10px 0;">${esc(st.phase === 'vote' ? t('Word Found! Unmask the Clockwork Insider!','猜中词语！揪出发条内鬼！') : st.phase === 'reveal' && st.reveal ? st.reveal.winnerBanner : t('Ask Yes/No Questions Before Time Runs Out!','在倒计时结束前提问猜词！'))}</h2>`;
+          if ((st.qaLog || []).length) body += `<div class="cl-dossier-card" style="max-width:740px;margin:12px auto;padding:14px;text-align:left;">${st.qaLog.map(q => `<div style="padding:6px 4px;border-bottom:1px dashed rgba(29,23,18,0.16);display:flex;justify-content:space-between;"><span><strong>${esc(q.name)}:</strong> ${esc(q.q)}</span><span class="cl-badge" style="background:${q.ans === 'yes' ? '#10B981' : q.ans === 'close' ? '#D97706' : q.ans === 'no' ? '#D94136' : '#64748B'};color:#FFFFFF;">${esc(q.ans ? q.ans.toUpperCase() : '?')}</span></div>`).join('')}</div>`;
+          if (st.phase === 'reveal' && st.reveal) body += `<div class="cl-verdict-card" style="max-width:720px;margin:12px auto;"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Word: ','秘密词：'))}<strong>${esc(st.reveal.secretWord)}</strong> · ${esc(t('Insider: ','内鬼：'))}<strong>${esc(st.reveal.insiderName)}</strong></p></div>`;
+        } else if (vMode === 'location_spy') {
           body += `<h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:10px 0;">${esc(st.phase === 'deal' ? t('Check your phone for your secret location!','请看手机上的私密地点！') : st.phase === 'reveal' && st.reveal ? st.reveal.winnerBanner : t('Question the room — spot the Location Spy!','互相提问 — 揪出地点间谍！'))}</h2>`;
           body += `<div class="cl-locations-grid-16" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:780px;margin:12px auto;">${(st.locations16 || []).map(nm => `<div class="cl-dossier-card" style="padding:10px 6px;font-weight:800;font-size:13px;${st.phase === 'reveal' && st.reveal && st.reveal.location === nm ? 'border:2.5px solid #10B981;background:#ECFDF5;' : ''}">${esc(nm)}</div>`).join('')}</div>`;
           if (st.phase === 'reveal' && st.reveal) body += heatMeterHtml(st.reveal.votes, psList.length, psList);
@@ -2169,7 +2354,21 @@
 
       // Phone Controller view
       let ctrlBody = '';
-      if (vMode === 'location_spy') {
+      if (vMode === 'timed_insider') {
+        const myRole = (wmPrivate && wmPrivate.role) || 'common';
+        const myWord = (wmPrivate && wmPrivate.word) || null;
+        ctrlBody += `<div class="cl-dossier-card" data-role="private-word-card" style="padding:18px;text-align:center;" data-action="wm-toggle-peek">
+          <div style="font-size:11px;font-weight:800;color:#9B2C2C;">${esc(t('PRIVATE ROLE','私密身份'))}</div>
+          <div style="font-size:24px;font-weight:900;margin:8px 0;color:#1D1712;">${wmPeekOpen ? esc(myRole.toUpperCase()) : esc(t('TAP TO PEEK','点击偷看'))}</div>
+          ${wmPeekOpen && myWord ? `<span class="cl-badge" style="background:#0F3D34;color:#FAF5EC;">${esc(myWord)}</span>` : ''}
+        </div>`;
+        if (st.phase === 'discuss') {
+          if (myRole === 'master') ctrlBody += `<div class="cl-soc-row"><button type="button" class="cl-btn cl-btn-primary" data-ins-ctrl-ans="yes">${esc(t('Yes','是'))}</button><button type="button" class="cl-btn cl-btn-danger" data-ins-ctrl-ans="no">${esc(t('No','否'))}</button><button type="button" class="cl-btn cl-btn-gold" data-ins-ctrl-ans="close">${esc(t('Close','接近'))}</button></div>`;
+          else ctrlBody += `<div class="cl-soc-row"><input id="insCtrlQ" class="cl-input" type="text" placeholder="${esc(t('Ask Yes/No question…','提一个是/否问题…'))}" style="flex:1;min-height:46px;"/><button type="button" class="cl-btn cl-btn-primary" data-action="ins-ctrl-ask">${esc(t('Ask','提问'))}</button></div><div class="cl-soc-row"><input id="insCtrlG" class="cl-input" type="text" placeholder="${esc(t('Guess word…','猜出秘密词…'))}" style="flex:1;min-height:46px;"/><button type="button" class="cl-btn cl-btn-gold" data-action="ins-ctrl-guess">${esc(t('Guess','猜词'))}</button></div>`;
+        } else if (st.phase === 'vote') {
+          ctrlBody += avatarVoteGridHtml(li, ctx, { players: psList, myId: li.myId, excludeSelf: true, pickedId: wmVotedId });
+        }
+      } else if (vMode === 'location_spy') {
         const isSpy = !!(wmPrivate && wmPrivate.isSpy);
         ctrlBody += `<div class="cl-dossier-card" data-role="private-word-card" style="padding:18px;text-align:center;" data-action="wm-toggle-peek">
           <div style="font-size:11px;font-weight:800;color:#9B2C2C;">${esc(t('PRIVATE DOSSIER — DO NOT SHOW','私密档案 — 切勿示人'))}</div>
@@ -2248,6 +2447,18 @@
         liveSendInput(ctx, game, 'spy_guess_location', { location: b.getAttribute('data-ps-guess') });
         sfx(ctx, 'owlGavel'); renderWmRemoteView();
       }));
+      areaEl.querySelectorAll('[data-ins-ctrl-ans]').forEach(b => b.addEventListener('click', () => {
+        liveSendInput(ctx, game, 'insider_answer', { ans: b.getAttribute('data-ins-ctrl-ans') });
+        sfx(ctx, 'press');
+      }));
+      areaEl.querySelector('[data-action="ins-ctrl-ask"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#insCtrlQ')?.value || '').trim();
+        if (val) { liveSendInput(ctx, game, 'insider_ask', { q: val }); sfx(ctx, 'press'); }
+      });
+      areaEl.querySelector('[data-action="ins-ctrl-guess"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#insCtrlG')?.value || '').trim();
+        if (val) { liveSendInput(ctx, game, 'insider_guess', { word: val }); sfx(ctx, 'stamp'); }
+      });
       areaEl.querySelectorAll('[data-vote-player]').forEach(b => b.addEventListener('click', () => {
         const tid = b.getAttribute('data-vote-player');
         if (vMode === 'micro_mafia' && st.phase === 'night') {
@@ -2301,6 +2512,21 @@
             if (role === 'seer' && targetIdx >= 0) {
               nvSeerResults[ev.fromId] = `${targetObj ? targetObj.name : '?'}: ${nvState.origRoles[targetIdx] === 'shadow' ? t('SHADOW!','暗影！') : t('Innocent','好人')}`;
             }
+            broadcastWmHost(); render();
+          } else if (ev.action === 'insider_ask' && ev.payload && ev.payload.q) {
+            insQA.push({ name: ev.fromName || 'P', q: String(ev.payload.q).slice(0, 80), ans: '' });
+            broadcastWmHost(); render();
+          } else if (ev.action === 'insider_answer' && ev.payload && ev.payload.ans) {
+            const pend = insQA.slice().reverse().find(q => !q.ans);
+            if (pend) pend.ans = String(ev.payload.ans).slice(0, 12);
+            broadcastWmHost(); render();
+          } else if (ev.action === 'insider_guess' && ev.payload && ev.payload.word) {
+            const g = String(ev.payload.word).slice(0, 48);
+            if (normText(g) === normText(insSecretWord)) { insGuessedRight = true; stopTimer(); phase = 'vote'; }
+            else insQA.push({ name: ev.fromName || 'P', q: `${t('Guess: ','猜测：')}${g}`, ans: 'no' });
+            broadcastWmHost(); render();
+          } else if (ev.action === 'vote_player' && ev.fromId && ev.payload && ev.payload.targetId) {
+            wmVoteMap[ev.fromId] = ev.payload.targetId;
             broadcastWmHost(); render();
           } else if (ev.action === 'cast_vote' && ev.fromId && ev.payload && ev.payload.targetId) {
             wmVoteMap[ev.fromId] = ev.payload.targetId;
@@ -2390,14 +2616,25 @@
       if (variant === 'acronym_vote' && promptObj && promptObj.text) {
         const L = promptObj.text.split('');
         return {
-          houseLine: L.map(ch => ({ B:'Biscuits', R:'Racoon', S:'Snacks', T:'Tacos', A:'Avocados', C:'Carrots', G:'Giraffes', L:'Llamas', M:'Muffins', N:'Noodles', O:'Otters', P:'Pickles', W:'Waffles' }[ch] || 'Spark')).join(' '),
+          houseLine: L.map(ch => ({ B:'Biscuits', R:'Raccoons', S:'Snacks', T:'Tacos', A:'Avocados', C:'Carrots', D:'Donuts', E:'Eagles', F:'Falcons', G:'Giraffes', H:'Hamsters', L:'Llamas', M:'Muffins', N:'Noodles', O:'Otters', P:'Pickles', W:'Waffles' }[ch] || 'Sparks')).join(' '),
           botReplies: ['Always Bringing Cookies', 'Better Remember Breakfast', 'Bold Robots Cheer', 'Cozy Llamas Snack']
         };
       }
-      return {
-        houseLine: t('Approved by three sleepy houseplants.', '经三盆困倦的绿植一致认证。'),
-        botReplies: [t('Runs purely on weekend optimism.', '完全靠周末的乐观驱动。'), t('Now with twice the cozy crunch.', '加量不加价的酥脆体验。'), t('Nobody told the toaster.', '至今没人敢告诉烤面包机。'), t('Technically counts as cardio.', '严格来说这也算有氧运动。')]
+      const FALLBACK_BANKS = {
+        pitch: {
+          houseLine: t('Includes a lifetime guarantee and two confused pigeons.', '附赠终身保修和两只一脸懵的鸽子。'),
+          botReplies: [t('Battery lasts until your next nap.', '续航撑到你下次午睡。'), t('Pocket-sized, dishwasher safe, weirdly polite.', '口袋大小，可进洗碗机，还很有礼貌。'), t('Pairs effortlessly with sweatpants and confidence.', '搭配卫裤和自信心效果绝佳。'), t('Pre-order now for an extra mystery button.', '现在预订多送一个神秘按钮。'), t('Rated five stars by three sleepy neighbors.', '三位犯困的邻居一致五星好评。'), t('Fits in any carry-on and sparks mild debate.', '塞得进登机箱，还能引发热烈讨论。')]
+        },
+        excuse: {
+          houseLine: t('My calendar app switched itself to vacation time.', '日历软件自己切换到了度假模式。'),
+          botReplies: [t('A duck staged a peaceful protest in the crosswalk.', '一只鸭子在斑马线和平静坐了十分钟。'), t('My toast popped up and demanded an encore.', '烤面包弹出后居然要求再来一曲。'), t('I took a shortcut that turned into a scenic tour.', '我抄了条近路，结果变成环城观光。'), t('My umbrella refused to fold in front of strangers.', '雨伞在陌生人面前死活不肯收起来。'), t('GPS insisted my driveway was a toll bridge.', '导航坚称我家车道是收费大桥。'), t('The elevator stopped at every floor to build suspense.', '电梯每层都停，主打一个制造悬念。')]
+        },
+        wit: {
+          houseLine: t('Quietly impressive until someone brings out a camera.', '平时挺像样，一掏相机就破功。'),
+          botReplies: [t('Powered entirely by iced coffee and optimism.', '完全靠冰美式和盲目乐观驱动。'), t('Looks official enough to skip the line.', '看起来够专业，应该能免排队。'), t('Half genius idea, half Tuesday afternoon chaos.', '一半天才构想，一半周二下午的混乱。'), t('Best enjoyed slightly ahead of schedule.', '建议稍微提前一点体验更佳。'), t('Comes with confetti and zero instructions.', '附赠礼花，但完全没给说明书。'), t('Strong contender for the neighborhood newsletter.', '有望登上社区月报头版头条。')]
+        }
       };
+      return FALLBACK_BANKS[key] || FALLBACK_BANKS.wit;
     }
 
     function stopTimer() { if (timerId != null) { tr.clearInterval(timerId); timerId = null; } }
@@ -3286,6 +3523,24 @@
         return { x: (cx - rect.left) * (640 / rect.width), y: (cy - rect.top) * (360 / rect.height) };
       };
 
+      let chunkPts = [];
+      let strokeCol = color;
+      let strokeW = size;
+      const pushChunk = (finalFlush) => {
+        if (chunkPts.length < 2) return;
+        const pkt = chunkPts.slice(0, 60);
+        chunkPts = finalFlush ? [] : chunkPts.slice(-2);
+        if (e03Li.isLive) {
+          if (e03Li.isHost) {
+            e03Strokes.push({ c: strokeCol, w: strokeW, pts: pkt });
+            if (e03Strokes.length > 60) e03Strokes.shift();
+            e03BroadcastHost();
+          } else {
+            liveSendInput(ctx, game, 'draw_stroke', { c: strokeCol, w: strokeW, pts: pkt });
+          }
+        }
+      };
+
       const begin = (e) => {
         if (variant === 'ultra_fast' && timerLeft <= 0 && !timerRunning) return;
         e.preventDefault();
@@ -3307,8 +3562,11 @@
         drawing = true;
         strokeCount += 1;
         lastPt = pt; midPt = pt;
-        c.strokeStyle = tool === 'erase' ? '#FFFFFF' : (variant === 'fake_stroke' ? MARKER_COLORS[fsTurn % MARKER_COLORS.length] : color);
-        c.lineWidth = tool === 'erase' ? size * 2.6 : size;
+        strokeCol = tool === 'erase' ? '#FFFFFF' : (variant === 'fake_stroke' ? MARKER_COLORS[fsTurn % MARKER_COLORS.length] : color);
+        strokeW = tool === 'erase' ? size * 2.6 : size;
+        chunkPts = [Math.round(pt.x * 1000 / 640), Math.round(pt.y * 1000 / 360)];
+        c.strokeStyle = strokeCol;
+        c.lineWidth = strokeW;
         c.beginPath(); c.moveTo(pt.x, pt.y); c.lineTo(pt.x + 0.1, pt.y + 0.1); c.stroke();
       };
 
@@ -3322,12 +3580,15 @@
         c.moveTo(midPt.x, midPt.y);
         c.quadraticCurveTo(lastPt.x, lastPt.y, nx, ny);
         c.stroke();
+        chunkPts.push(Math.round(pt.x * 1000 / 640), Math.round(pt.y * 1000 / 360));
+        if (chunkPts.length >= 40) pushChunk(false);
         lastPt = pt; midPt = { x: nx, y: ny };
       };
 
       const end = () => {
         if (!drawing) return;
         drawing = false; lastPt = null; midPt = null;
+        pushChunk(true);
         if (variant === 'fake_stroke' && fsPhase === 'draw') {
           fsTurn += 1;
           if (fsTurn >= fsMaxTurns) { fsPhase = 'vote'; renderCanvasStudio(); }
@@ -3335,8 +3596,23 @@
         } else {
           const rivalBots = names.slice(1).length ? names.slice(1) : [t('Rival','对手')];
           const bot = rivalBots[strokeCount % rivalBots.length];
-          const decoys = [t('A cloud?','一朵云？'), t('Is that a sailboat?','像小帆船吗？'), t('Maybe a cozy mug!','也许是杯子！'), t('Getting sharper…','越来越像了…')];
-          botChatLog.push({ bot, text: decoys[strokeCount % decoys.length] });
+          const w = secretWord || '';
+          let guessTxt = '';
+          if (strokeCount <= 1) guessTxt = ctx.pick([t('Looks round-ish…','看起来圆圆的……'), t('Something from daily life?','像日常用品？'), t('Interesting outline!','轮廓很有意思！')]);
+          else if (strokeCount === 2) guessTxt = t(`Maybe ${w.length} letters?`,`大概 ${w.length} 个字母？`);
+          else if (strokeCount === 3) guessTxt = t(`Starts with "${(w[0] || '?').toUpperCase()}"?`,`是“${(w[0] || '?').toUpperCase()}”开头的吗？`);
+          else if (strokeCount === 4) guessTxt = t(`Could it be a ${w.slice(0, Math.max(2, Math.ceil(w.length * 0.5)))}…?`,`难道是 ${w.slice(0, Math.max(2, Math.ceil(w.length * 0.5)))}……？`);
+          else {
+            guessTxt = t(`Oh! Is it ${w}?!`, `啊！是不是 ${w}？！`);
+            if (!e03Li.isLive) {
+              wordHidden = false;
+              const sw = areaEl.querySelector('[data-role="e03-secret-word"]');
+              if (sw) sw.textContent = w;
+              award(ctx, Math.max(1, names.indexOf(bot)), 1);
+              sfx(ctx, 'correct');
+            }
+          }
+          botChatLog.push({ bot, text: guessTxt });
           if (botChatLog.length > 8) botChatLog.shift();
           const feed = areaEl.querySelector('[data-role="e03-chat-feed"]');
           if (feed) feed.innerHTML = botChatLog.map(m => `<div class="cl-bot-chatter-line" style="font-size:12px;"><strong>${esc(m.bot)}:</strong> “${esc(m.text)}”</div>`).join('');
@@ -3611,10 +3887,138 @@
       }));
     }
 
+    const e03Li = liveInfo(ctx);
+    const liveE03 = e03Li.isLive && ['quick-sketch','fake-stroke','sketch-relay','blind-canvas','five-sec-doodle','pixel-sketch','emoji-act'].includes(game.slug);
+    let e03Seq = 0, e03Strokes = [], e03Remote = null, e03Priv = null, e03GuessFeed = [], e03RelayGallery = [], e03GuessDraft = '';
+
+    function replayStrokesToCanvas(cEl, strokes) {
+      if (!cEl || !Array.isArray(strokes)) return;
+      const cc = cEl.getContext('2d');
+      cc.fillStyle = '#FFFFFF'; cc.fillRect(0, 0, cEl.width, cEl.height);
+      strokes.forEach(s => {
+        if (!s || !Array.isArray(s.pts) || s.pts.length < 2) return;
+        cc.strokeStyle = s.c || '#0F172A'; cc.lineWidth = Number(s.w) || 5; cc.lineCap = 'round'; cc.lineJoin = 'round';
+        cc.beginPath();
+        for (let i = 0; i + 1 < s.pts.length; i += 2) {
+          const px = (s.pts[i] / 1000) * cEl.width, py = (s.pts[i + 1] / 1000) * cEl.height;
+          if (i === 0) cc.moveTo(px, py); else cc.lineTo(px, py);
+        }
+        cc.stroke();
+      });
+    }
+
+    function e03BroadcastHost() {
+      if (!liveE03 || !e03Li.isHost) return;
+      const ps = liveSeatPlayers(e03Li, names);
+      const priv = {};
+      ps.forEach((p, idx) => {
+        if (variant === 'fake_stroke') priv[p.id] = { isFake: idx === fakeIdx, word: idx === fakeIdx ? null : secretWord };
+        else priv[p.id] = { isArtist: idx === drawerIdx, word: idx === drawerIdx ? secretWord : null };
+      });
+      e03Seq += 1;
+      liveBroadcast(ctx, game, e03Seq, {
+        variant, phase: variant === 'fake_stroke' ? fsPhase : 'draw',
+        artistName: names[drawerIdx] || names[0],
+        hint: letterHint(),
+        strokes: e03Strokes.slice(-50),
+        pixels: variant === 'pixel_10x10' ? pixels : undefined,
+        emojis: variant === 'emoji_only' ? builtEmojis : undefined,
+        guesses: e03GuessFeed.slice(-8),
+        relayCount: e03RelayGallery.length
+      }, priv);
+    }
+
+    function renderE03Remote() {
+      const st = e03Remote || { variant, phase: 'draw', artistName: '', hint: '', strokes: [], guesses: [] };
+      const isFake = !!(e03Priv && e03Priv.isFake);
+      const myWord = (e03Priv && e03Priv.word) || '';
+      if (e03Li.isTv || e03Li.isAudience) {
+        let body = `<div style="text-align:center;"><span class="cl-badge">${esc(game.name)} · ${esc(st.hint || '')}</span><div class="cl-paper-frame" style="margin:10px auto;max-width:680px;">`;
+        if (variant === 'pixel_10x10' && Array.isArray(st.pixels)) {
+          body += `<div class="cl-pixel-grid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:380px;margin:0 auto;">${st.pixels.map(c => `<div style="aspect-ratio:1/1;background:${esc(c)};"></div>`).join('')}</div>`;
+        } else if (variant === 'emoji_only') {
+          body += `<div style="font-size:48px;letter-spacing:8px;padding:24px;">${esc((st.emojis || []).join(''))}</div>`;
+        } else {
+          body += `<canvas id="e03TvCanvas" width="640" height="360" style="width:100%;max-width:640px;height:auto;border-radius:10px;background:#FFFFFF;"></canvas>`;
+        }
+        body += `</div>${(st.guesses || []).length ? `<div class="cl-soc-row">${st.guesses.map(g => `<span class="cl-pill">${esc(g.name)}: ${esc(g.text)}</span>`).join('')}</div>` : ''}</div>`;
+        areaEl.innerHTML = arenaWrap(body, railStandingsHtml(ctx, -1, false, t('Atelier Standings','画室积分榜')), ctx, game);
+        replayStrokesToCanvas(areaEl.querySelector('#e03TvCanvas'), st.strokes);
+        return;
+      }
+      let body = `${myWord ? `<div class="cl-badge" style="background:#0F3D34;color:#FAF5EC;padding:6px 12px;">${esc(myWord)}</div>` : (isFake ? `<div class="cl-badge" style="background:#D94136;color:#FFFFFF;padding:6px 12px;">${esc(t('YOU ARE THE FAKE ARTIST','你是假画家'))}</div>` : `<span class="cl-pill">${esc(st.hint || '')}</span>`)}`;
+      if (variant === 'pixel_10x10' && Array.isArray(st.pixels)) {
+        body += `<div class="cl-pixel-grid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:300px;margin:0 auto;">${st.pixels.map(c => `<div style="aspect-ratio:1/1;background:${esc(c)};"></div>`).join('')}</div>`;
+      } else if (variant === 'emoji_only') {
+        body += `<div style="font-size:40px;letter-spacing:6px;padding:12px;">${esc((st.emojis || []).join(''))}</div>`;
+      } else {
+        body += `<div class="cl-paper-frame" style="padding:6px;margin:0 auto;max-width:460px;"><canvas id="e03CtrlCanvas" width="640" height="360" style="width:100%;max-width:440px;height:auto;border-radius:10px;background:#FFFFFF;display:block;margin:0 auto;"></canvas></div>`;
+      }
+      body += `<div class="cl-soc-row"><input id="e03CtrlGuess" class="cl-input" type="text" value="${esc(e03GuessDraft)}" placeholder="${esc(t('Type your guess…','输入你的猜测…'))}" style="flex:1;min-height:48px;"/><button type="button" class="cl-btn cl-btn-gold" data-action="e03-ctrl-send-guess">${esc(t('Guess','猜词'))}</button></div>`;
+      body += `<div class="cl-soc-row"><button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="e03-ctrl-undo">${esc(t('Undo','撤销'))}</button><button type="button" class="cl-btn cl-btn-danger cl-btn-sm" data-action="e03-ctrl-clear">${esc(t('Clear','清空'))}</button></div>`;
+      areaEl.innerHTML = arenaWrap(ctrlShellHtml(e03Li, ctx, game.name, st.phase, `<div style="display:grid;gap:10px;text-align:center;">${body}</div>`), '', ctx, game);
+      replayStrokesToCanvas(areaEl.querySelector('#e03CtrlCanvas'), st.strokes);
+      const gi = areaEl.querySelector('#e03CtrlGuess'); if (gi) gi.addEventListener('input', () => { e03GuessDraft = gi.value; });
+      areaEl.querySelector('[data-action="e03-ctrl-send-guess"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#e03CtrlGuess')?.value || e03GuessDraft || '').trim();
+        if (!val) return;
+        e03GuessDraft = ''; liveSendInput(ctx, game, 'draw_guess', { text: val }); sfx(ctx, 'stamp');
+      });
+      areaEl.querySelector('[data-action="e03-ctrl-undo"]')?.addEventListener('click', () => { liveSendInput(ctx, game, 'draw_undo', {}); });
+      areaEl.querySelector('[data-action="e03-ctrl-clear"]')?.addEventListener('click', () => { liveSendInput(ctx, game, 'draw_clear', {}); });
+    }
+
+    if (liveE03) {
+      tr.onLive('stage_sync', (ev) => {
+        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e03Li.isHost) return;
+        e03Remote = ev.state || ev.publicPatch || e03Remote;
+        if (ev.privateState !== undefined) e03Priv = ev.privateState;
+        renderE03Remote();
+      }, ctx);
+      if (e03Li.isHost) {
+        tr.onLive('controller_input', (ev) => {
+          if (!ev || ev.gameId !== game.slug) return;
+          if (ev.action === 'draw_stroke' && ev.payload && Array.isArray(ev.payload.pts)) {
+            e03Strokes.push({ c: String(ev.payload.c || '#0F172A').slice(0, 16), w: Number(ev.payload.w) || 5, pts: ev.payload.pts.slice(0, 60) });
+            if (e03Strokes.length > 60) e03Strokes.shift();
+            replayStrokesToCanvas(canvasEl, e03Strokes);
+            e03BroadcastHost();
+          } else if (ev.action === 'draw_clear') { e03Strokes = []; clearCanvas(); e03BroadcastHost(); }
+          else if (ev.action === 'draw_undo') { e03Strokes.pop(); replayStrokesToCanvas(canvasEl, e03Strokes); e03BroadcastHost(); }
+          else if (ev.action === 'px_set' && ev.payload && typeof ev.payload.idx === 'number') {
+            pixels[clamp(ev.payload.idx, 0, 99)] = String(ev.payload.color || '#0F172A').slice(0, 16);
+            e03BroadcastHost();
+          } else if (ev.action === 'em_set' && ev.payload && Array.isArray(ev.payload.emojis)) {
+            builtEmojis = ev.payload.emojis.slice(0, 6); e03BroadcastHost();
+          } else if (ev.action === 'relay_submit' && ev.payload) {
+            e03RelayGallery.push({ name: ev.fromName || 'P', label: String(ev.payload.label || '').slice(0, 48), strokes: Array.isArray(ev.payload.strokes) ? ev.payload.strokes.slice(0, 20) : [] });
+            e03BroadcastHost();
+          } else if (ev.action === 'draw_guess' && ev.payload && ev.payload.text) {
+            const gTxt = String(ev.payload.text).slice(0, 48);
+            const h = guessHeat(gTxt, secretWord);
+            e03GuessFeed.push({ name: ev.fromName || 'P', text: h.pct === 100 ? `★ ${gTxt}` : `${gTxt}${h.pct >= 80 ? ' (So close!)' : ''}` });
+            if (h.pct === 100) {
+              const pIdx = names.indexOf(ev.fromName);
+              award(ctx, pIdx >= 0 ? pIdx : 0, Math.max(1, Math.round(timerLeft / 10)));
+              sfx(ctx, 'correct'); popConfetti(ctx, areaEl);
+            }
+            e03BroadcastHost();
+          }
+        }, ctx);
+      }
+      if (!e03Li.isHost && e03Li.lv && typeof e03Li.lv.getLastStageSync === 'function') {
+        const cached = e03Li.lv.getLastStageSync(game.slug);
+        if (cached) { e03Remote = cached.state || cached.publicPatch || null; e03Priv = cached.privateState || null; }
+        renderE03Remote();
+        return () => { setDanger(ctx, 0); tr.cleanup(); };
+      }
+    }
+
     pickWord();
     if (variant === 'pixel_10x10') renderPixelMode();
     else if (variant === 'emoji_only') renderEmojiMode();
     else renderCanvasStudio();
+    if (liveE03 && e03Li.isHost) e03BroadcastHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 
@@ -3952,9 +4356,18 @@
           b.innerHTML = targetHidden ? `${ico(ctx, 'eye')} ${esc(t('Peek','偷看'))}` : `${ico(ctx, 'eyeOff')} ${esc(t('Hide','遮盖'))}`;
           sfx(ctx, 'flip');
         } else if (a === 'hc-check') {
+          if (hcTries.length >= 3) return;
           const d = Math.abs(Math.round(needleVal) - targetVal);
-          hcTries.push({ val: Math.round(needleVal), ...(d <= 5 ? { label: t('Scorching!','滚烫！'), col:'#D94136' } : d <= 12 ? { label: t('Hot','很热'), col:'#F07C2E' } : d <= 22 ? { label: t('Warm','偏暖'), col:'#D97706' } : { label: t('Cold','偏冷'), col:'#2563EB' }) });
-          sfx(ctx, d <= 12 ? 'correct' : 'press'); renderDialMode();
+          const temp = d <= 5 ? { label: t('Scorching!','滚烫！'), col:'#D94136' } : d <= 12 ? { label: t('Hot','很热'), col:'#F07C2E' } : d <= 22 ? { label: t('Warm','偏暖'), col:'#D97706' } : d <= 36 ? { label: t('Cold','偏冷'), col:'#2563EB' } : { label: t('Freezing!','冰点！'), col:'#1E3A8A' };
+          hcTries.push({ val: Math.round(needleVal), ...temp });
+          sfx(ctx, d <= 12 ? 'correct' : 'press');
+          if (hcTries.length >= 3 && !revealed) {
+            revealed = true; targetHidden = false;
+            const ptsH = dialPoints(d);
+            if (ptsH > 0) award(ctx, activePlayer, ptsH);
+            sfx(ctx, ptsH >= 3 ? 'crowdCheer' : 'flip');
+          }
+          renderDialMode();
         } else if (a === 'open-dial-victory') {
           const lastPts = dialHistory.length ? dialHistory[dialHistory.length - 1].pts : 0;
           triggerVictory(ctx, game, { dialOffDeg: e04LastOffDeg, streak: psychicStreak, herdHit: e04HerdHit, winnerName: topWinnerName(ctx, names), headline: t('Mind Dial Session Complete!', '光谱心灵挑战完成！'), statLabel: t('Last Score','本轮得分'), statValue: `+${lastPts}`, awardTitle: t('Telepathy Ace','心灵感应大师'), onPlayAgain: () => { round = 1; psychicStreak = 0; resetRound(); } });
@@ -4438,6 +4851,11 @@
       if (s.length < 2 || !s.toUpperCase().startsWith(ltr)) return false;
       if (!/^[A-Za-z\s'-]+$/.test(s)) return false;
       if (/(.)\1{2,}/i.test(s)) return false;
+      const d = (typeof window !== 'undefined' && window.CL_DICT && window.CL_DICT.ready) ? window.CL_DICT : null;
+      if (d) {
+        const toks = s.toUpperCase().split(/\s+/).filter(Boolean);
+        return toks.some(tok => tok.length >= 2 && d.has(tok));
+      }
       return true;
     }
 
@@ -4934,7 +5352,9 @@
           const w = (areaEl.querySelector('#clBombIn')?.value || '').trim().toUpperCase();
           if (usedWords.includes(w)) { bombMsg = t('Already used! Try another word.', '这个词已经用过啦！'); sfx(ctx, 'wrong'); render(); return; }
           if (!w.includes(syllable) || w.length < 3) { bombMsg = t(`Must contain "${syllable}" (3+ letters)!`, `必须包含 “${syllable}”（至少3个字母）！`); sfx(ctx, 'wrong'); render(); return; }
-          if (!WORD_BOMB_SET.has(w)) { bombMsg = t('Not a real word in our dictionary!', '词典中未收录该单词！'); sfx(ctx, 'wrong'); render(); return; }
+          const _dict = (typeof window !== 'undefined' && window.CL_DICT && window.CL_DICT.ready) ? window.CL_DICT : null;
+          const _validBomb = _dict ? _dict.has(w) : WORD_BOMB_SET.has(w);
+          if (!_validBomb) { bombMsg = t('Not a real word in our dictionary!', '词典中未收录该单词！'); sfx(ctx, 'wrong'); render(); return; }
           usedWords.push(w);
           bombLastWords[0] = w;
           w.split('').forEach(c => bombClearedAlpha.add(c));

@@ -104,8 +104,8 @@ const MAX_PLAYERS_FREE = 16;
 const MAX_PLAYERS_HOST_PASS = 50;
 const IDLE_EXPIRE_MS = 1000 * 60 * 60 * 4; // 4 hours
 const HOST_GRACE_MS = 15000;
-const MAX_CONTROLLER_PAYLOAD_BYTES = 4096; // 4 KB
-const MAX_STAGE_SYNC_BYTES = 49152; // 48 KB
+const MAX_CONTROLLER_PAYLOAD_BYTES = 16384; // 16 KB
+const MAX_STAGE_SYNC_BYTES = 98304; // 96 KB
 const SOUNDBOARD_COOLDOWN_MS = 1200;
 
 const VALID_ROLES = new Set<RoomRole>(["host", "player", "tv", "audience"]);
@@ -175,7 +175,10 @@ function cleanSoundKey(raw: unknown): string {
 function sanitizePayloadValue(val: unknown, depth = 0): unknown {
   if (depth > 4) return null;
   if (typeof val === "string") {
-    return sanitizeText(val).replace(/[\x00-\x1F\x7F]/g, "").slice(0, 160);
+    return sanitizeText(val)
+      .replace(/[<>&"'`]/g, "")
+      .replace(/[\x00-\x1F\x7F]/g, "")
+      .slice(0, 1024);
   }
   if (typeof val === "number") {
     return Number.isFinite(val) ? val : 0;
@@ -184,13 +187,13 @@ function sanitizePayloadValue(val: unknown, depth = 0): unknown {
     return val ?? null;
   }
   if (Array.isArray(val)) {
-    return val.slice(0, 32).map((item) => sanitizePayloadValue(item, depth + 1));
+    return val.slice(0, 128).map((item) => sanitizePayloadValue(item, depth + 1));
   }
   if (isPlainObject(val)) {
     const out: Record<string, unknown> = {};
     let count = 0;
     for (const key of Object.keys(val)) {
-      if (count >= 32) break;
+      if (count >= 48) break;
       if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
       out[key] = sanitizePayloadValue(val[key], depth + 1);
       count += 1;
@@ -807,7 +810,7 @@ export class PartyRoomDO {
       const rawPayload = isPlainObject(msg.payload) ? msg.payload : {};
       const payloadStr = JSON.stringify(rawPayload);
       if (payloadStr.length > MAX_CONTROLLER_PAYLOAD_BYTES) {
-        safeSend(ws, { type: "error", code: "payload_too_large", message: "Controller payload exceeds 4 KB limit." });
+        safeSend(ws, { type: "error", code: "payload_too_large", message: "Controller payload exceeds 16 KB limit." });
         return;
       }
       const cleanPayload = sanitizePayloadValue(rawPayload) as Record<string, unknown>;
@@ -950,7 +953,7 @@ export class PartyRoomDO {
         return;
       }
       if (text.length > MAX_STAGE_SYNC_BYTES) {
-        safeSend(ws, { type: "error", code: "payload_too_large", message: "Stage sync exceeds 48 KB limit." });
+        safeSend(ws, { type: "error", code: "payload_too_large", message: "Stage sync exceeds 96 KB limit." });
         return;
       }
       const gameId = resolveSlugAlias(cleanShortText(msg.gameId ?? msg.slug ?? room.gameSlug, 48));

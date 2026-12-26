@@ -762,18 +762,27 @@ function renderSitemap(origin: string): string {
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-couchlobby-version": "15.0.0",
+    },
   });
 }
 
 function htmlResponse(html: string, status = 200, cache = "public, max-age=300"): Response {
   return new Response(html, {
     status,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache },
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": cache,
+      "x-couchlobby-version": "15.0.0",
+    },
   });
 }
 
 function isVersionedStatic(pathname: string, url: URL): boolean {
+  if (pathname === "/js/data-dict.js") return true;
   if (!url.searchParams.has("v")) return false;
   return /^\/(js|css|fonts|icons|stage-art)\//i.test(pathname);
 }
@@ -788,7 +797,7 @@ export default {
       return jsonResponse({
         ok: true,
         service: "couchlobby",
-        version: "14.0.0",
+        version: "15.0.0",
         games: GAMES_REGISTRY.length,
         guides: GUIDES.length,
         collections: COLLECTIONS.length,
@@ -895,13 +904,14 @@ export default {
           if (isVersionedStatic(pathname, url)) {
             const headers = new Headers(assetResp.headers);
             headers.set("cache-control", "public, max-age=31536000, immutable");
+            headers.set("x-couchlobby-version", "15.0.0");
             return new Response(assetResp.body, { status: assetResp.status, headers });
           }
           return assetResp;
         }
       }
 
-      let appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
+      let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
       }

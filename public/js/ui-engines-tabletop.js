@@ -664,15 +664,99 @@
     ['FIRE', 'FINE', 'DINE', 'DIVE', 'FIVE'],
     ['SNOW', 'SLOW', 'SLOT', 'PLOT', 'PLOW'],
     ['DARK', 'BARK', 'BANK', 'BACK', 'PACK'],
+    ['LOVE', 'LIVE', 'GIVE', 'GAVE', 'CAVE'],
+    ['WIND', 'MIND', 'FIND', 'FINE', 'LINE'],
+    ['FISH', 'WISH', 'WASH', 'CASH', 'CAST'],
+    ['MOON', 'MOOD', 'WOOD', 'WORD', 'WARD'],
+    ['GOLD', 'HOLD', 'BOLD', 'BALD', 'BALL'],
+    ['RAIN', 'PAIN', 'PAIR', 'FAIR', 'FAIL'],
+    ['STAR', 'STAY', 'SWAY', 'AWAY'],
+    ['LAMP', 'CAMP', 'CARP', 'CART', 'PART'],
+    ['FLAT', 'FLAP', 'CLAP', 'SLAP', 'SLIP'],
+    ['HARD', 'HARE', 'CARE', 'CURE', 'CORE'],
+    ['CLAY', 'CLAP', 'SLAP', 'SOAP', 'SOAR'],
+    ['SING', 'RING', 'RANG', 'SANG', 'SAND'],
+    ['SHIP', 'SHOP', 'SHOT', 'SLOT', 'SLOW'],
+    ['BOAT', 'COAT', 'COAL', 'FOAL', 'FOAM'],
+    ['BEAR', 'BEAT', 'HEAT', 'HEAD', 'HEAL'],
+    ['KING', 'RING', 'WING', 'WIND', 'WINE'],
+    ['WORK', 'FORK', 'FORM', 'FOAM', 'ROAM'],
+    ['SEED', 'NEED', 'FEED', 'FEEL', 'FELL'],
+    ['LAND', 'LANE', 'LINE', 'LIME', 'TIME'],
+    ['MILK', 'MILE', 'TILE', 'TALE', 'TALL'],
+    ['SOFT', 'SORT', 'PORT', 'POST', 'PAST'],
+    ['JUMP', 'BUMP', 'PUMP', 'LUMP', 'LAMP'],
+    ['ROCK', 'LOCK', 'LUCK', 'DUCK', 'DUSK'],
+    ['WOOD', 'GOOD', 'FOOD', 'FOOL', 'COOL'],
+    ['PATH', 'MATH', 'MOTH', 'BOTH', 'BATH'],
   ];
 
+  // [prompt, [accepted EN synonyms], zhPrompt, [accepted ZH]]
   const OPPOSITES = [
-    ['HOT', 'COLD'], ['DAY', 'NIGHT'], ['UP', 'DOWN'], ['FAST', 'SLOW'],
-    ['EARLY', 'LATE'], ['LOUD', 'QUIET'], ['OPEN', 'CLOSED'], ['LIGHT', 'HEAVY'],
-    ['FULL', 'EMPTY'], ['SWEET', 'SOUR'], ['SOFT', 'HARD'], ['DRY', 'WET'],
-    ['BRIGHT', 'DIM'], ['BRAVE', 'SHY'], ['SMOOTH', 'ROUGH'], ['WILD', 'TAME'],
-    ['ANCIENT', 'MODERN'], ['DEEP', 'SHALLOW'], ['CALM', 'STORMY'], ['WIDE', 'NARROW'],
-    ['NORTH', 'SOUTH'], ['RISE', 'FALL'], ['START', 'FINISH'], ['GIFT', 'TAKE'],
+    ['HOT', ['COLD', 'COOL', 'CHILLY', 'ICY', 'FREEZING'], '热', ['冷', '凉', '冰']],
+    ['DAY', ['NIGHT', 'EVENING', 'DARK'], '白天', ['夜晚', '黑夜', '晚上']],
+    ['UP', ['DOWN', 'BELOW', 'LOW'], '上', ['下', '低']],
+    ['FAST', ['SLOW', 'SLUGGISH', 'GRADUAL'], '快', ['慢', '缓']],
+    ['EARLY', ['LATE', 'TARDY', 'DELAYED'], '早', ['晚', '迟']],
+    ['LOUD', ['QUIET', 'SILENT', 'SOFT', 'MUTE'], '吵', ['静', '安静', '轻声']],
+    ['OPEN', ['CLOSED', 'SHUT', 'LOCKED'], '开', ['关', '闭', '锁']],
+    ['LIGHT', ['HEAVY', 'DARK', 'DIM', 'WEIGHTY'], '轻', ['重', '暗', '黑']],
+    ['FULL', ['EMPTY', 'VACANT', 'HOLLOW'], '满', ['空']],
+    ['SWEET', ['SOUR', 'BITTER', 'TART'], '甜', ['酸', '苦']],
+    ['SOFT', ['HARD', 'FIRM', 'TOUGH', 'RIGID'], '软', ['硬', '坚硬']],
+    ['DRY', ['WET', 'DAMP', 'MOIST', 'SOAKED'], '干', ['湿', '潮']],
+    ['BRIGHT', ['DIM', 'DARK', 'DULL', 'GLOOMY'], '明亮', ['昏暗', '暗', '暗淡']],
+    ['BRAVE', ['SHY', 'TIMID', 'SCARED', 'AFRAID', 'COWARDLY'], '勇敢', ['胆小', '害羞', '怯懦']],
+    ['SMOOTH', ['ROUGH', 'BUMPY', 'COARSE', 'UNEVEN'], '光滑', ['粗糙', '凹凸']],
+    ['WILD', ['TAME', 'CALM', 'DOMESTIC', 'GENTLE'], '狂野', ['温顺', '驯服', '温和']],
+    ['ANCIENT', ['MODERN', 'NEW', 'RECENT', 'FRESH'], '古老', ['现代', '新']],
+    ['DEEP', ['SHALLOW', 'FLAT', 'HIGH'], '深', ['浅']],
+    ['CALM', ['STORMY', 'WILD', 'CHAOTIC', 'ANXIOUS', 'ROUGH'], '平静', ['暴躁', '汹涌', '波涛']],
+    ['WIDE', ['NARROW', 'THIN', 'TIGHT', 'SLIM'], '宽', ['窄', '细', '紧']],
+    ['NORTH', ['SOUTH'], '北', ['南']],
+    ['RISE', ['FALL', 'DROP', 'SINK', 'DESCEND'], '升', ['降', '落', '沉']],
+    ['START', ['FINISH', 'END', 'STOP', 'QUIT', 'CONCLUDE'], '开始', ['结束', '停止', '终点']],
+    ['GIVE', ['TAKE', 'KEEP', 'RECEIVE', 'GRAB'], '给', ['拿', '取', '收']],
+    ['BIG', ['SMALL', 'LITTLE', 'TINY', 'MINI'], '大', ['小', '微']],
+    ['HIGH', ['LOW', 'SHORT'], '高', ['低', '矮']],
+    ['TALL', ['SHORT', 'LOW', 'TINY'], '高大', ['矮', '短', '小']],
+    ['LONG', ['SHORT', 'BRIEF'], '长', ['短']],
+    ['OLD', ['NEW', 'YOUNG', 'FRESH'], '旧', ['新', '年轻']],
+    ['RICH', ['POOR', 'BROKE', 'NEEDY'], '富有', ['贫穷', '穷']],
+    ['HAPPY', ['SAD', 'UNHAPPY', 'GLUM', 'BLUE'], '开心', ['难过', '悲伤', '伤心']],
+    ['WIN', ['LOSE', 'FAIL', 'DEFEAT'], '赢', ['输', '败']],
+    ['PUSH', ['PULL', 'DRAG', 'TUG'], '推', ['拉', '拽']],
+    ['LEFT', ['RIGHT'], '左', ['右']],
+    ['EAST', ['WEST'], '东', ['西']],
+    ['FIRST', ['LAST', 'FINAL', 'END'], '第一', ['最后', '末']],
+    ['LOVE', ['HATE', 'LOATHE', 'DISLIKE'], '爱', ['恨', '讨厌']],
+    ['GOOD', ['BAD', 'POOR', 'EVIL', 'AWFUL'], '好', ['坏', '差']],
+    ['TRUE', ['FALSE', 'WRONG', 'FAKE', 'UNTRUE'], '真', ['假', '错']],
+    ['SAFE', ['UNSAFE', 'RISKY', 'DANGEROUS'], '安全', ['危险']],
+    ['CLEAN', ['DIRTY', 'MESSY', 'FILTHY', 'DUSTY'], '干净', ['脏', '乱']],
+    ['STRONG', ['WEAK', 'FRAIL', 'FEEBLE'], '强', ['弱']],
+    ['SHARP', ['DULL', 'BLUNT', 'FLAT'], '锋利', ['钝']],
+    ['THICK', ['THIN', 'SLIM', 'FINE'], '厚', ['薄', '细']],
+    ['FRONT', ['BACK', 'REAR', 'BEHIND'], '前', ['后']],
+    ['IN', ['OUT', 'OUTSIDE'], '里', ['外']],
+    ['NEAR', ['FAR', 'DISTANT', 'AWAY'], '近', ['远']],
+    ['BEST', ['WORST', 'LEAST'], '最好', ['最差']],
+    ['BUY', ['SELL'], '买', ['卖']],
+    ['ADD', ['SUBTRACT', 'REMOVE', 'MINUS', 'DROP'], '加', ['减']],
+    ['BORROW', ['LEND', 'LOAN', 'RETURN'], '借入', ['借出', '还']],
+    ['LAUGH', ['CRY', 'WEEP', 'SOB'], '笑', ['哭']],
+    ['AWAKE', ['ASLEEP', 'SLEEPING', 'SLEEPY'], '清醒', ['睡着', '沉睡']],
+    ['SOLID', ['LIQUID', 'GAS', 'SOFT', 'HOLLOW'], '固体', ['液体', '气体', '空心']],
+    ['FLOAT', ['SINK', 'DIVE', 'DROP'], '浮', ['沉']],
+    ['SIMPLE', ['COMPLEX', 'HARD', 'TRICKY', 'FANCY'], '简单', ['复杂', '难']],
+    ['POLITE', ['RUDE', 'MEAN', 'BLUNT'], '礼貌', ['粗鲁', '无礼']],
+    ['BUSY', ['IDLE', 'FREE', 'LAZY', 'CALM'], '忙', ['闲', '空']],
+    ['FRESH', ['STALE', 'OLD', 'ROTTEN', 'SOUR'], '新鲜', ['陈旧', '腐烂', '不新鲜']],
+    ['ALWAYS', ['NEVER', 'RARELY', 'SELDOM'], '总是', ['从不', '绝不']],
+    ['HERO', ['VILLAIN', 'FOE', 'ENEMY'], '英雄', ['反派', '恶棍']],
+    ['PEACE', ['WAR', 'CHAOS', 'FIGHT', 'CONFLICT'], '和平', ['战争', '混乱']],
+    ['BUILD', ['BREAK', 'DESTROY', 'WRECK', 'DEMOLISH'], '建造', ['破坏', '摧毁']],
+    ['BEGIN', ['END', 'FINISH', 'STOP', 'CEASE'], '开始', ['结束', '终止']],
   ];
 
   const DEFAULT_FIVE_WORDS = [
@@ -2003,6 +2087,21 @@
           keepFocus = true;
           sfx(ctx, 'error'); render(); return;
         }
+        const dict = typeof window !== 'undefined' && window.CL_DICT;
+        const ladder = LADDERS[li];
+        const isDictValid = (dict && dict.ready)
+          ? (next.length === 4 ? dict.hasFour(next) : dict.has(next))
+          : ladder.includes(next);
+        if (!isDictValid && !ladder.includes(next)) {
+          msg = t(`"${next}" is not a valid English word!`, `「${next}」不是有效的英文单词！`);
+          keepFocus = true;
+          sfx(ctx, 'error'); atmoShake(ctx, 4, 150); render(); return;
+        }
+        if (chain.includes(next)) {
+          msg = t(`You already stepped on "${next}"!`, `「${next}」已经走过了！`);
+          keepFocus = true;
+          sfx(ctx, 'error'); render(); return;
+        }
         chain.push(next);
         sfx(ctx, 'tap');
         if (next === goal) {
@@ -2470,36 +2569,41 @@
     // 8. three_code_cipher — 4-Word 3-Digit Cipher Transmission
     // -----------------------------------------------------------------------
     if (v === 'three_code_cipher') {
-      let words = [], code = [], hideCode = false, pickArr = [], clueTxts = ['', '', ''], hits = 0, misses = 0, msg = '';
+      let words = [], code = [], hideCode = false, pickArr = [], clueTxts = ['', '', ''], hits = 0, misses = 0, botIntercepts = 0, roundNo = 1, kwLog = [[], [], [], []], msg = '', matchDone = false;
+      function initMatch() {
+        words = ctx.shuffle(agentPool).slice(0, 4);
+        hits = 0; misses = 0; botIntercepts = 0; roundNo = 1; matchDone = false;
+        kwLog = [[], [], [], []];
+        newRound();
+      }
       function newRound() {
-        if (!words.length) words = ctx.shuffle(agentPool).slice(0, 4);
         code = ctx.shuffle([1, 2, 3, 4]).slice(0, 3);
         pickArr = [];
         clueTxts = ['', '', ''];
         hideCode = false;
-        msg = t('Clue-giver peeks at the 3-digit code and writes 3 short clues.', '加密者查看三位密码并写下 3 条线索。');
+        msg = t(`Round ${roundNo}: Clue-giver peeks at the code & writes 3 clues!`, `第 ${roundNo} 轮：加密者查看三位密码并写下 3 条线索！`);
         render();
       }
       function render() {
         const mainHtml = `
-          <div class="cl-prompt-card" style="text-align:center;margin-bottom:14px;padding:24px 20px;width:100%;background:radial-gradient(ellipse at 50% 0%,rgba(212,164,66,.16),transparent 65%),#FFFFFF;border:1.5px solid rgba(27,21,37,.14);">
-            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;opacity:.68;">${t('Secret 3-Digit Sequence', '秘密三位密码')}</div>
-            <div style="font-family:var(--font-display,Georgia,serif);font-size:38px;font-weight:800;letter-spacing:.2em;margin:8px 0 12px;color:#1B1525;">${hideCode ? '? · ? · ?' : code.join(' · ')}</div>
+          <div class="cl-prompt-card" style="text-align:center;margin-bottom:14px;padding:20px 18px;width:100%;background:radial-gradient(ellipse at 50% 0%,rgba(212,164,66,.16),transparent 65%),#FFFFFF;border:1.5px solid rgba(27,21,37,.14);">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;opacity:.68;">${t('Secret 3-Digit Sequence', '秘密三位密码')} · R${roundNo}</div>
+            <div style="font-family:var(--font-display,Georgia,serif);font-size:36px;font-weight:800;letter-spacing:.2em;margin:6px 0 10px;color:#1B1525;">${hideCode ? '? · ? · ?' : code.join(' · ')}</div>
             <button class="cl-btn cl-btn-sm" id="cpHide" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${ico(ctx, hideCode ? 'eye' : 'eyeOff')} ${hideCode ? t('Reveal Code', '显示密码') : t('Hide Code', '隐藏密码')}</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px;">
-            ${words.map((w, i) => `<div class="cl-panel" style="text-align:center;padding:12px 8px;background:#FFFFFF;border:1.5px solid rgba(27,21,37,.12);border-radius:14px;"><div style="font-size:11px;font-weight:900;color:#147052;margin-bottom:2px;">#${i + 1}</div><div style="font-family:var(--font-display,Georgia,serif);font-size:16px;font-weight:800;color:#1B1525;">${esc(w)}</div></div>`).join('')}
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px;">
+            ${words.map((w, i) => `<div class="cl-panel" style="text-align:center;padding:10px 6px;background:#FFFFFF;border:1.5px solid rgba(27,21,37,.12);border-radius:14px;"><div style="font-size:11px;font-weight:900;color:#147052;margin-bottom:2px;">#${i + 1}</div><div style="font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:800;color:#1B1525;margin-bottom:4px;">${esc(w)}</div><div style="font-size:10.5px;color:#574E66;min-height:14px;line-height:1.3;">${kwLog[i].length ? kwLog[i].map(esc).join(' · ') : '—'}</div></div>`).join('')}
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px;">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px;">
             ${[0, 1, 2].map((i) => `<input class="cl-input" data-ci="${i}" value="${esc(clueTxts[i])}" placeholder="${t('Clue', '线索')} ${i + 1}" style="max-width:none;">`).join('')}
           </div>
           <div style="text-align:center;margin-bottom:12px;">
             <div style="font-size:12.5px;font-weight:800;margin-bottom:8px;">${t('Guess the 3 numbers in order', '按顺序点击猜出三位密码')}: <strong style="color:#147052;font-size:15px;">${pickArr.join(' - ') || '—'}</strong></div>
             <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-              ${[1, 2, 3, 4].map((n) => `<button type="button" class="cl-btn cl-btn-lg" data-num="${n}"${pickArr.includes(n) || pickArr.length >= 3 ? ' disabled' : ''} style="min-width:52px;font-weight:900;background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${n}</button>`).join('')}
+              ${[1, 2, 3, 4].map((n) => `<button type="button" class="cl-btn cl-btn-lg" data-num="${n}"${pickArr.includes(n) || pickArr.length >= 3 || matchDone ? ' disabled' : ''} style="min-width:52px;font-weight:900;background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${n}</button>`).join('')}
               <button class="cl-btn cl-btn-ghost" id="cpClr">${t('Reset', '清空')}</button>
-              <button class="cl-btn cl-btn-primary" id="cpSub"${pickArr.length < 3 ? ' disabled' : ''}>${t('Crack', '解密')}</button>
-              <button class="cl-btn cl-btn-accent" id="cpNext">${t('Next Round', '下一轮')}</button>
+              <button class="cl-btn cl-btn-primary" id="cpSub"${pickArr.length < 3 || matchDone ? ' disabled' : ''}>${t('Crack', '解密')}</button>
+              <button class="cl-btn cl-btn-accent" id="cpNext">${matchDone ? t('New Match', '新对局') : t('Next Round', '下一轮')}</button>
             </div>
           </div>
           <div class="cl-status-banner">${esc(msg)}</div>
@@ -2507,14 +2611,15 @@
         const railHtml = `
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Signal Score', '破译战况')}</div>
-            <div class="cl-tower-score">
-              <div class="cl-tower-box" style="background:#DCFCE7;color:#14532D;border-color:#15803D;"><div style="font-size:10.5px;font-weight:800;text-transform:uppercase;">${t('Hits', '破译')}</div><div class="cl-tower-num">${hits}/2</div></div>
-              <div class="cl-tower-box" style="background:#FEE2E2;color:#7F1D1D;border-color:#B8322A;"><div style="font-size:10.5px;font-weight:800;text-transform:uppercase;">${t('Misses', '失误')}</div><div class="cl-tower-num">${misses}/2</div></div>
+            <div class="cl-tower-score" style="grid-template-columns:repeat(3,1fr);gap:6px;">
+              <div class="cl-tower-box" style="background:#DCFCE7;color:#14532D;border-color:#15803D;padding:8px 4px;"><div style="font-size:10px;font-weight:800;">${t('Hits', '破译')}</div><div class="cl-tower-num" style="font-size:26px;">${hits}/2</div></div>
+              <div class="cl-tower-box" style="background:#FEE2E2;color:#7F1D1D;border-color:#B8322A;padding:8px 4px;"><div style="font-size:10px;font-weight:800;">${t('Misses', '失误')}</div><div class="cl-tower-num" style="font-size:26px;">${misses}/2</div></div>
+              <div class="cl-tower-box" style="background:#FEF3C7;color:#78350F;border-color:#D97706;padding:8px 4px;"><div style="font-size:10px;font-weight:800;">${t('Rival', '敌拦截')}</div><div class="cl-tower-num" style="font-size:26px;">${botIntercepts}/2</div></div>
             </div>
           </div>
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Transmission', '暗号规则')}</div>
-            <div style="font-size:12.5px;line-height:1.5;opacity:.78;">${t('Clue-giver secretly checks the 3-digit order and writes clues matching those numbered words.', '加密者查看 3 位数字顺序，为对应编号的词写线索，队友按顺序破解。')}</div>
+            <div style="font-size:12.5px;line-height:1.5;opacity:.78;">${t('Keywords persist across rounds! Clues log beneath each keyword. Rival Bot tries to intercept from round 2 onward.', '四枚关键词贯穿整局！线索会自动归档到对应关键词下方，第 2 轮起敌方机器人尝试拦截破译！')}</div>
           </div>
         `;
         areaEl.innerHTML = arenaHtml(mainHtml, railHtml, ctx, game);
@@ -2524,19 +2629,27 @@
         areaEl.querySelector('#cpClr').onclick = () => { pickArr = []; render(); };
         areaEl.querySelector('#cpSub').onclick = () => {
           hideCode = false;
-          if (pickArr.join(',') === code.join(',')) {
-            hits++; sfx(ctx, 'win'); award(ctx, 0, 2);
-            msg = t(`Cracked! Code was ${code.join('-')}.`, `破译成功！密码是 ${code.join('-')}。`);
-            if (hits >= 2) burst(ctx, areaEl);
-          } else {
-            misses++; sfx(ctx, 'error');
-            msg = t(`Wrong! True code was ${code.join('-')}.`, `猜错了！正确密码是 ${code.join('-')}。`);
+          code.forEach((digit, pos) => {
+            const c = (clueTxts[pos] || '').trim();
+            if (c) kwLog[digit - 1].push(c);
+          });
+          const teamOk = pickArr.join(',') === code.join(',');
+          const rivalHit = roundNo >= 2 && kwLog.filter((a) => a.length >= 2).length >= 2 && Math.random() < 0.36;
+          if (teamOk) { hits++; sfx(ctx, 'win'); award(ctx, 0, 2); }
+          else { misses++; sfx(ctx, 'error'); }
+          if (rivalHit) botIntercepts++;
+          msg = `${teamOk ? t(`Cracked ${code.join('-')}!`, `破译成功 ${code.join('-')}！`) : t(`Missed — code was ${code.join('-')}.`, `失误，密码是 ${code.join('-')}。`)}${rivalHit ? ' ' + t('Rival Bot intercepted a signal!', '敌方机器人拦截了一次信号！') : ''}`;
+          if (hits >= 2 || misses >= 2 || botIntercepts >= 2) {
+            matchDone = true;
+            if (hits >= 2 && botIntercepts < 2 && misses < 2) { burst(ctx, areaEl); sfx(ctx, 'crowdCheer', 'win'); }
+            else { sfx(ctx, 'buzz'); }
           }
+          roundNo++;
           render();
         };
-        areaEl.querySelector('#cpNext').onclick = newRound;
+        areaEl.querySelector('#cpNext').onclick = () => (matchDone ? initMatch() : newRound());
       }
-      newRound();
+      initMatch();
       return () => clean.dispose();
     }
 
@@ -2619,7 +2732,7 @@
     // -----------------------------------------------------------------------
     // 10. fast_association — Opposite Snap (10s lightning chain)
     // -----------------------------------------------------------------------
-    let oppIdx = 0, timeLeft = 10, running = false, timerId = null, chain = [], score = 0, mode = 'opp';
+    let oppIdx = 0, timeLeft = 10, running = false, timerId = null, chain = [], score = 0, mode = 'opp', faMsg = '';
     const oppDeck = ctx.shuffle(OPPOSITES);
     function stop() { if (timerId) { clean.clearInterval(timerId); timerId = null; } running = false; }
     function start() {
@@ -2636,14 +2749,14 @@
     }
     function render() {
       const pair = oppDeck[oppIdx % oppDeck.length];
-      const prompt = mode === 'opp' ? pair[0] : (chain.length ? chain[chain.length - 1] : pair[0]);
+      const prompt = mode === 'opp' ? (ctx.lang === 'zh' && pair[2] ? pair[2] : pair[0]) : (chain.length ? chain[chain.length - 1] : pair[0]);
       const mainHtml = `
         <div style="display:flex;justify-content:center;gap:8px;margin-bottom:14px;">
           <button class="cl-chip${mode === 'opp' ? ' is-active' : ''}" id="faOpp">${t('Opposites', '反义词快答')}</button>
           <button class="cl-chip${mode === 'chain' ? ' is-active' : ''}" id="faCh">${t('Word Chain', '联想接龙')}</button>
         </div>
         <div class="cl-prompt-card" style="text-align:center;margin-bottom:16px;padding:34px 24px;width:100%;background:radial-gradient(ellipse at 50% 0%,rgba(212,164,66,.16),transparent 65%),#FFFFFF;border:1.5px solid rgba(27,21,37,.14);">
-          <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;opacity:.68;">${mode === 'opp' ? t('Shout or type the opposite!', '说出或输入反义词！') : t('Say the first connected word!', '说出第一个联想到的词！')}</div>
+          <div style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;opacity:.68;">${mode === 'opp' ? t('Shout or type the opposite!', '说出或输入反义词！') : t('Enter a real connected word (3+ letters)!', '输入一个 3 字母以上的真实联想词！')}</div>
           <div style="font-family:var(--font-display,Georgia,serif);font-size:clamp(36px,5vw,54px);font-weight:800;margin:10px 0 0;color:#1B1525;">${esc(prompt)}</div>
         </div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center;">
@@ -2652,12 +2765,13 @@
           <button class="cl-btn" id="faStart" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${running ? t('Restart 10s', '重开 10s') : t('Start 10s', '开始 10s')}</button>
           <button class="cl-btn cl-btn-ghost" id="faSkip">${t('Skip', '跳过')}</button>
         </div>
+        ${faMsg ? `<div class="cl-status-banner" style="margin-top:12px;font-weight:700;">${esc(faMsg)}</div>` : ''}
         ${chain.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px;">${chain.slice(-10).map((w) => `<span class="cl-pill" style="background:#EFE7D8;color:#1B1525;">${esc(w)}</span>`).join('')}</div>` : ''}
       `;
       const railHtml = `
         <div class="cl-rail-block">
           <div class="cl-rail-title">${t('Snap Timer', '10秒倒计时')}</div>
-          <div class="cl-stopwatch-big" style="font-size:48px;color:${timeLeft <= 3 ? '#B8322A' : '#1B1525'};">${fmtTime(timeLeft)}</div>
+          <div class="cl-stopwatch-big" style="font-size:48px;color:${timeLeft <= 3 ? '#F87171' : '#F4C35C'};">${fmtTime(timeLeft)}</div>
         </div>
         <div class="cl-rail-block">
           <div class="cl-rail-title">${t('Chain Score', '连答得分')}</div>
@@ -2672,13 +2786,33 @@
         </div>
       `;
       areaEl.innerHTML = arenaHtml(mainHtml, railHtml, ctx, game);
-      areaEl.querySelector('#faOpp').onclick = () => { mode = 'opp'; render(); };
-      areaEl.querySelector('#faCh').onclick = () => { mode = 'chain'; render(); };
+      areaEl.querySelector('#faOpp').onclick = () => { mode = 'opp'; faMsg = ''; render(); };
+      areaEl.querySelector('#faCh').onclick = () => { mode = 'chain'; faMsg = ''; render(); };
       areaEl.querySelector('#faStart').onclick = start;
-      areaEl.querySelector('#faSkip').onclick = () => { oppIdx++; sfx(ctx, 'flip'); render(); };
+      areaEl.querySelector('#faSkip').onclick = () => { oppIdx++; faMsg = ''; sfx(ctx, 'flip'); render(); };
       const submit = () => {
-        const val = (areaEl.querySelector('#faIn').value || '').trim().toUpperCase();
+        const raw = (areaEl.querySelector('#faIn').value || '').trim();
+        const val = raw.toUpperCase();
         if (!val) return;
+        if (mode === 'opp') {
+          const accepted = [...(pair[1] || []), ...(pair[3] || [])].map((x) => String(x).toUpperCase());
+          const ok = accepted.some((a) => a === val || (ctx.lang === 'zh' && raw.includes(a)));
+          if (!ok) {
+            faMsg = t(`Not an accepted opposite for ${pair[0]}! Try again.`, `「${raw}」不是「${prompt}」的反义词，再试一次！`);
+            sfx(ctx, 'error'); atmoShake(ctx, 4, 150); render(); return;
+          }
+          faMsg = t(`Snap! ${pair[0]} ↔ ${val}! +1`, `命中！${prompt} ↔ ${raw}！+1`);
+        } else {
+          const dict = typeof window !== 'undefined' && window.CL_DICT;
+          const isValid = /^[A-Z]{3,}$/.test(val) && !chain.includes(val) && ((dict && dict.ready) ? dict.has(val) : true);
+          if (!isValid) {
+            faMsg = chain.includes(val)
+              ? t(`"${val}" was already used!`, `「${val}」已经用过了！`)
+              : t(`Enter a real English word (3+ letters, no numbers).`, `请输入 3 个字母以上的真实英文单词。`);
+            sfx(ctx, 'error'); atmoShake(ctx, 4, 150); render(); return;
+          }
+          faMsg = t(`Linked "${val}"! +1`, `接龙成功「${val}」！+1`);
+        }
         chain.push(val);
         score++;
         award(ctx, 0, 1);
@@ -2729,17 +2863,150 @@
         return ctx.shuffle(d);
       }
 
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      const myId = liveMyId(ctx);
+      let lcSeq = 0, lcRemPub = null, lcRemPriv = null, lcPlayerToSeat = {};
       let drawPile, discard, seats, activeColor, turnIdx, dir, pendingDraw, calledLast, pickingWild, winnerIdx, msg, chatter;
+
+      function lcPlayableOn(card, top, actCol, pDraw) {
+        if (!card || !top) return false;
+        if (pDraw > 0 && stackingOn) {
+          if (top.r === '+4') return card.r === '+4';
+          return card.r === '+2' || card.r === '+4';
+        }
+        return card.c === 'W' || card.c === actCol || card.r === top.r;
+      }
+      function renderLcRemote() {
+        const pub = lcRemPub;
+        if (!pub) {
+          areaEl.innerHTML = `<div class="cl-phone-ctrl">${liveShell(live, { title: game.name, role: roleMode, t })}<div class="cl-panel" style="text-align:center;padding:30px 18px;">${t('Waiting for the Host to deal Last Card…', '等待房主发牌…')}</div></div>`;
+          return;
+        }
+        const top = pub.top || { c: 'R', r: '1' };
+        const actHex = colorMap[pub.activeColor] || '#B8322A';
+        const actLbl = (COLORS.find((x) => x.id === pub.activeColor) || COLORS[0]).label;
+        const turnSeat = (pub.seatCounts && pub.seatCounts[pub.turnIdx]) || { name: '—' };
+        const topCardHtml = `<div style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:88px;height:126px;border-radius:16px;border:3px solid #FFFDF7;background:${top.c === 'W' ? 'linear-gradient(135deg,#B8322A,#245B8A,#1B6B52,#C78A17)' : (colorMap[top.c] || '#181123')};color:#FFFDF7;font-family:var(--font-display,Georgia,serif);font-size:34px;font-weight:900;box-shadow:0 16px 32px rgba(0,0,0,.48);">${esc(top.r)}</div>`;
+        if (roleMode === 'tv') {
+          areaEl.innerHTML = `<div style="max-width:1040px;margin:0 auto;text-align:center;padding:24px 20px;border-radius:28px;background:radial-gradient(ellipse at 50% 35%,#1C5A44 0%,#10382B 68%,#0A231B 100%);border:3px solid #C89B42;color:#FAF5EC;">
+            <div class="cl-status-banner" style="background:rgba(8,28,22,0.68);border-color:rgba(244,195,92,0.34);color:#FAF5EC;font-size:20px;font-weight:900;margin-bottom:18px;">${esc(pub.msg || '')}</div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:28px;margin-bottom:20px;flex-wrap:wrap;">
+              ${topCardHtml}
+              <div style="text-align:left;font-weight:800;font-size:18px;">
+                <div style="margin-bottom:6px;">${t('Active Color', '当前花色')}: <span class="cl-pill" style="background:${actHex};color:#FFF;border:1.5px solid #FFF;">${esc(actLbl)}</span></div>
+                <div style="margin-bottom:6px;">${t('Turn', '当前回合')}: <span style="color:#FDE68A;">${esc(turnSeat.name)}</span></div>
+                ${pub.pendingDraw > 0 ? `<div style="color:#FCA5A5;">+${pub.pendingDraw} ${t('pending penalty!', '待罚摸！')}</div>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+              ${(pub.seatCounts || []).map((s, si) => `<div class="cl-panel" style="min-width:126px;padding:12px 14px;background:${si === pub.turnIdx ? 'rgba(244,195,92,.22)' : 'rgba(0,0,0,.28)'};border:2px solid ${si === pub.turnIdx ? '#F4C35C' : 'rgba(255,255,255,.16)'};color:#FAF5EC;">
+                <div style="font-weight:900;font-size:14px;">${esc(s.name)}</div>
+                <div style="font-size:28px;font-weight:900;color:#FDE68A;">${s.count}</div>
+                <div style="font-size:10px;opacity:.78;">${t('CARDS', '张手牌')}</div>
+              </div>`).join('')}
+            </div>
+          </div>`;
+          return;
+        }
+        const mySeatIdx = lcRemPriv && typeof lcRemPriv.seatIdx === 'number' ? lcRemPriv.seatIdx : -1;
+        const myHand = (lcRemPriv && Array.isArray(lcRemPriv.hand)) ? lcRemPriv.hand : [];
+        const isMyTurn = roleMode === 'controller' && mySeatIdx === pub.turnIdx && (pub.winnerIdx == null || pub.winnerIdx < 0);
+        areaEl.innerHTML = `<div class="cl-phone-ctrl">
+          ${liveShell(live, { title: game.name, role: roleMode, t })}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:16px;background:rgba(16,56,43,0.92);border:1.5px solid #C89B42;color:#FAF5EC;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:46px;height:66px;border-radius:10px;border:2px solid #FFFDF7;background:${top.c === 'W' ? 'linear-gradient(135deg,#B8322A,#245B8A,#1B6B52,#C78A17)' : (colorMap[top.c] || '#181123')};color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;">${esc(top.r)}</div>
+              <div>
+                <div style="font-size:11px;font-weight:800;color:#FDE68A;">${esc(actLbl)}</div>
+                <div style="font-weight:900;font-size:14px;">${isMyTurn ? t('YOUR TURN!', '轮到你出牌！') : t(`Turn: ${turnSeat.name}`, `回合：${turnSeat.name}`)}</div>
+              </div>
+            </div>
+            ${roleMode === 'controller' ? `<button type="button" class="cl-btn cl-btn-sm cl-btn-gold" id="lcRemDraw"${isMyTurn ? '' : ' disabled'}>${pub.pendingDraw > 0 ? `+${pub.pendingDraw}` : t('Draw', '摸牌')}</button>` : ''}
+          </div>
+          <div class="cl-hand-fan" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+            ${myHand.map((card, i) => {
+              const ok = isMyTurn && lcPlayableOn(card, top, pub.activeColor, pub.pendingDraw || 0);
+              const bg = card.c === 'W' ? 'linear-gradient(135deg,#B8322A,#245B8A,#1B6B52,#C78A17)' : (colorMap[card.c] || '#181123');
+              return `<button type="button" class="cl-playing-card${ok ? ' is-playable' : ' is-unplayable'}" data-lc-play="${i}"${ok ? '' : ' disabled'} style="width:62px;height:90px;border-radius:12px;border:2px solid #FFFDF7;background:${bg};color:#FFFDF7;font-family:var(--font-display,Georgia,serif);font-size:22px;font-weight:900;cursor:${ok ? 'pointer' : 'not-allowed'};">${esc(card.r)}</button>`;
+            }).join('')}
+          </div>
+        </div>`;
+        areaEl.querySelectorAll('[data-lc-play]').forEach((b) => {
+          b.onclick = () => { live.sendControllerInput(game.slug || 'last-card', 'card_play', { idx: Number(b.dataset.lcPlay) }); haptic(ctx, 12); };
+        });
+        const dr = areaEl.querySelector('#lcRemDraw');
+        if (dr) dr.onclick = () => { live.sendControllerInput(game.slug || 'last-card', 'card_draw', {}); haptic(ctx, 10); };
+      }
+
+      function pushLcSync() {
+        if (!isLiveHost || !seats || !seats.length) return;
+        const pub = {
+          top: discard[discard.length - 1] || null,
+          activeColor, turnIdx, dir, pendingDraw, winnerIdx, msg,
+          seatCounts: seats.map((s) => ({ name: s.name, count: s.hand.length })),
+          chatter: chatter.slice(0, 4),
+        };
+        const priv = {};
+        const lps = livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+        lcPlayerToSeat = {};
+        lps.forEach((p, idx) => {
+          const seatIdx = idx % seats.length;
+          lcPlayerToSeat[p.id] = seatIdx;
+          const seat = seats[seatIdx];
+          if (seat) priv[p.id] = { hand: seat.hand, seatIdx };
+        });
+        try { live.broadcastStage(game.slug || 'last-card', pub, priv); } catch (_) {}
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'last-card');
+        if (c && c.state) { lcRemPub = c.state; lcRemPriv = c.privateState || null; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'last-card') || !m.state || (typeof m.seq === 'number' && m.seq < lcSeq)) return;
+          lcSeq = m.seq || lcSeq; lcRemPub = m.state; lcRemPriv = m.privateState || null;
+          renderLcRemote();
+        });
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'last-card') || !seats || winnerIdx >= 0) return;
+          const sIdx = typeof lcPlayerToSeat[m.fromId] === 'number' ? lcPlayerToSeat[m.fromId] : -1;
+          if (sIdx < 0 || sIdx !== turnIdx) return;
+          const seat = seats[sIdx];
+          if (!seat) return;
+          if (m.action === 'card_draw') {
+            const drawAmt = pendingDraw > 0 ? pendingDraw : 1;
+            for (let k = 0; k < drawAmt; k++) seat.hand.push(drawOne());
+            pendingDraw = 0;
+            sfx(ctx, 'cardSnap', 'cardSlap');
+            msg = t(`${seat.name} drew ${drawAmt} card(s).`, `${seat.name} 摸了 ${drawAmt} 张牌。`);
+            turnIdx = nextIdx(sIdx, 1);
+            pushLcSync(); render(); scheduleBotIfNeeded();
+          } else if (m.action === 'card_play' && m.payload && typeof m.payload.idx === 'number') {
+            const idx = m.payload.idx;
+            const card = seat.hand[idx];
+            if (!card || !playable(card)) return;
+            seat.hand.splice(idx, 1);
+            discard.push(card);
+            sfx(ctx, 'cardSnap', 'cardSlap');
+            const chosenCol = card.c === 'W' ? (['R', 'B', 'G', 'Y'].sort((a, b) => seat.hand.filter((x) => x.c === b).length - seat.hand.filter((x) => x.c === a).length)[0]) : card.c;
+            applyCardEffects(sIdx, card, chosenCol);
+            pushLcSync();
+          }
+        });
+      }
 
       function init() {
         const ps = playersOf(ctx);
+        const lps = isLiveHost ? livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience') : [];
         drawPile = buildDeck();
-        seats = [
-          { name: ps[0] || t('You', '你'), hand: drawPile.splice(0, startCards), isBot: false, bubble: '' },
-          { name: ps[1] || 'Leo', hand: drawPile.splice(0, startCards), isBot: true, bubble: '' },
-          { name: ps[2] || 'Sam', hand: drawPile.splice(0, startCards), isBot: true, bubble: '' },
-          { name: ps[3] || 'Zoe', hand: drawPile.splice(0, startCards), isBot: true, bubble: '' },
-        ];
+        seats = [0, 1, 2, 3].map((idx) => {
+          const lp = lps[idx];
+          if (lp) return { name: lp.name || ps[idx] || `P${idx + 1}`, hand: drawPile.splice(0, startCards), isBot: false, bubble: '' };
+          return { name: ps[idx] || ['You', 'Leo', 'Sam', 'Zoe'][idx], hand: drawPile.splice(0, startCards), isBot: idx !== 0, bubble: '' };
+        });
         let topIdx = drawPile.findIndex((x) => x.c !== 'W' && x.r !== '+2' && x.r !== '⊘' && x.r !== '⇄');
         if (topIdx < 0) topIdx = 0;
         discard = [drawPile.splice(topIdx, 1)[0]];
@@ -2752,7 +3019,7 @@
         winnerIdx = -1;
         chatter = [];
         msg = t('Match color or symbol! Stack +2/+4 and call Last Card at 1.', '出同色或同符号！可叠加 +2/+4，剩 1 张请喊 Last Card！');
-        render();
+        render(); pushLcSync();
       }
 
       function addChatter(text) {
@@ -3024,6 +3291,7 @@
           atmoBurst(ctx, areaEl.querySelector('#lcDraw') || areaEl, 'spark');
           haptic(ctx, 10);
           turnIdx = nextIdx(0, 1);
+          pushLcSync();
           render();
           scheduleBotIfNeeded();
         };
@@ -3036,6 +3304,7 @@
             atmoBurst(ctx, b, 'spark');
             haptic(ctx, 12);
             applyCardEffects(0, topCard, chosen);
+            pushLcSync();
           };
         });
         areaEl.querySelectorAll('[data-pi]').forEach((b) => {
@@ -3054,17 +3323,19 @@
             }
             if (me.hand.length > 1) calledLast = false;
             if (card.c === 'W') {
-              if (checkWin(0)) { render(); return; }
+              if (checkWin(0)) { pushLcSync(); render(); return; }
               pickingWild = true;
               msg = card.r === '+4' ? t('Wild +4! Pick the next suit color!', '王牌 +4！选择新的生效花色！') : t('Pick the new active color!', '选择新的生效颜色！');
-              render();
+              pushLcSync(); render();
               return;
             }
             applyCardEffects(0, card, card.c);
+            pushLcSync();
           };
         });
       }
-      init();
+      if (isLiveRemote) { renderLcRemote(); }
+      else { init(); }
       return () => clean.dispose();
     }
 
@@ -3113,9 +3384,10 @@
             </div>
           </div>
           <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px;">
-            <button class="cl-btn cl-btn-lg cl-btn-primary" id="bjHit"${done ? ' disabled' : ''} style="min-width:128px;">${t('Hit', '要牌')}</button>
-            <button class="cl-btn cl-btn-lg" id="bjStand"${done ? ' disabled' : ''} style="min-width:128px;background:rgba(247,240,228,.12);color:#F7F0E4;border:1.5px solid rgba(247,240,228,.28);">${t('Stand', '停牌')}</button>
-            <button class="cl-btn cl-btn-lg" id="bjNew" style="min-width:140px;background:#F4C35C;color:#181123;border:0;font-weight:800;">${t('New Hand', '新的一手')}</button>
+            <button class="cl-btn cl-btn-lg cl-btn-primary" id="bjHit"${done ? ' disabled' : ''} style="min-width:118px;">${t('Hit', '要牌')}</button>
+            <button class="cl-btn cl-btn-lg" id="bjStand"${done ? ' disabled' : ''} style="min-width:118px;background:rgba(247,240,228,.12);color:#F7F0E4;border:1.5px solid rgba(247,240,228,.28);">${t('Stand', '停牌')}</button>
+            <button class="cl-btn cl-btn-lg cl-btn-gold" id="bjDouble"${done || pCards.length !== 2 ? ' disabled' : ''} style="min-width:136px;">${t('Double Down (2×)', '加倍 (2×)')}</button>
+            <button class="cl-btn cl-btn-lg" id="bjNew" style="min-width:136px;background:#F4C35C;color:#181123;border:0;font-weight:800;">${t('New Hand', '新的一手')}</button>
           </div>
         `;
         const railHtml = `
@@ -3155,6 +3427,24 @@
           }
           render();
         };
+        areaEl.querySelector('#bjDouble').onclick = () => {
+          if (done || pCards.length !== 2) return;
+          pCards.push(deck.pop());
+          sfx(ctx, 'cardSnap', 'flip');
+          done = true;
+          const pv = handVal(pCards);
+          if (pv > 21) {
+            sfx(ctx, 'error');
+            msg = t(`Double Down bust (${pv})!`, `加倍爆牌（${pv}）！`);
+          } else {
+            while (handVal(dCards) < 17) dCards.push(deck.pop());
+            const dv = handVal(dCards);
+            if (dv > 21 || pv > dv) { pts += 4; award(ctx, 0, 4); sfx(ctx, 'crowdCheer', 'win'); burst(ctx, areaEl); msg = t(`Double Down WIN (${pv} vs ${dv})! +4 virtual pts!`, `加倍获胜（${pv} 对 ${dv}）！+4 虚拟分！`); }
+            else if (pv === dv) { pts += 1; award(ctx, 0, 1); sfx(ctx, 'tap'); msg = t(`Double push (${pv} vs ${dv}). +1 pt.`, `加倍平局（${pv} 对 ${dv}）+1 分。`); }
+            else { sfx(ctx, 'buzz'); msg = t(`Dealer wins (${dv} vs ${pv}).`, `庄家胜（${dv} 对 ${pv}）。`); }
+          }
+          render();
+        };
         areaEl.querySelector('#bjNew').onclick = deal;
       }
       deal();
@@ -3165,17 +3455,51 @@
     // 3. pair_memory — Real 4×4 Flip-Match Memory Board
     // -----------------------------------------------------------------------
     if (v === 'pair_memory') {
-      let cards = [], open = [], matched = 0, moves = 0, locked = false, twoP = false, turn = 0, scores = [0, 0];
+      let cards = [], open = [], matched = 0, moves = 0, locked = false, twoP = false, vsBot = true, turn = 0, scores = [0, 0], streak = 0, bestStreak = 0, botMem = new Map();
       function init() {
         const doubled = MEMORY_ICONS.concat(MEMORY_ICONS).map((it, i) => ({ ...it, key: i, matched: false }));
         cards = ctx.shuffle(doubled);
-        open = []; matched = 0; moves = 0; locked = false; turn = 0; scores = [0, 0];
+        open = []; matched = 0; moves = 0; locked = false; turn = 0; scores = [0, 0]; streak = 0; botMem = new Map();
         render();
+      }
+      function botPickPair() {
+        if (!vsBot || turn !== 1 || matched >= MEMORY_ICONS.length) return;
+        const unseen = cards.map((c, i) => (!c.matched ? i : -1)).filter((i) => i >= 0);
+        // Check short-term memory for a known matching pair
+        let pickA = -1, pickB = -1;
+        const byId = {};
+        botMem.forEach((id, idx) => {
+          if (cards[idx] && !cards[idx].matched) {
+            if (byId[id] !== undefined) { pickA = byId[id]; pickB = idx; }
+            else byId[id] = idx;
+          }
+        });
+        if (pickA < 0) pickA = ctx.pick(unseen);
+        if (pickB < 0) {
+          const rest = unseen.filter((x) => x !== pickA);
+          pickB = rest.length ? ctx.pick(rest) : pickA;
+        }
+        open = [pickA, pickB];
+        botMem.set(pickA, cards[pickA].id);
+        botMem.set(pickB, cards[pickB].id);
+        moves++;
+        render();
+        clean.setTimeout(() => {
+          if (cards[pickA].id === cards[pickB].id && pickA !== pickB) {
+            cards[pickA].matched = cards[pickB].matched = true;
+            matched++; scores[1]++; sfx(ctx, 'correct', 'tap');
+            if (matched === MEMORY_ICONS.length) { award(ctx, scores[0] >= scores[1] ? 0 : 1, 4); burst(ctx, areaEl); }
+            open = []; render();
+            if (matched < MEMORY_ICONS.length) clean.setTimeout(botPickPair, 520);
+          } else {
+            open = []; turn = 0; render();
+          }
+        }, 620);
       }
       function render() {
         const done = matched === MEMORY_ICONS.length;
         const mainHtml = `
-          ${done ? `<div class="cl-status-banner" style="width:100%;max-width:460px;margin:0 auto 14px;background:#DCFCE7;color:#14532D;font-weight:900;">${t(`All 8 pairs matched in ${moves} moves!`, `全部 8 对配对完成！共用 ${moves} 步。`)}</div>` : (twoP ? `<div class="cl-status-banner" style="width:100%;max-width:460px;margin:0 auto 14px;">${t('Turn', '回合')}: <strong>${turn === 0 ? 'P1' : 'P2'}</strong></div>` : '')}
+          ${done ? `<div class="cl-status-banner" style="width:100%;max-width:460px;margin:0 auto 14px;background:#DCFCE7;color:#14532D;font-weight:900;">${t(`All 8 pairs matched in ${moves} moves! Best streak: ${bestStreak}`, `全部 8 对配对完成！共用 ${moves} 步，最高连击 ${bestStreak}。`)}</div>` : ((twoP || vsBot) ? `<div class="cl-status-banner" style="width:100%;max-width:460px;margin:0 auto 14px;">${t('Turn', '回合')}: <strong>${turn === 0 ? t('You', '你') : (vsBot ? t('Otto (Bot)', '机器人') : 'P2')}</strong> · ${t('Streak', '连击')}: <strong>${streak}</strong></div>` : '')}
           <div style="width:100%;max-width:460px;margin:0 auto;padding:18px;border-radius:26px;background:radial-gradient(circle at 50% 0%,rgba(244,195,92,.08),transparent 60%),#161022;border:2px solid rgba(244,195,92,.28);box-shadow:0 24px 48px -14px rgba(0,0,0,.64);">
             <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;">
               ${cards.map((c, i) => {
@@ -3200,23 +3524,26 @@
                 <div style="font-family:var(--font-display,Georgia,serif);font-size:30px;font-weight:700;">${moves}</div>
               </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-              <button class="cl-chip${!twoP ? ' is-active' : ''}" id="pm1" style="justify-content:center;">${t('Solo', '单人')}</button>
-              <button class="cl-chip${twoP ? ' is-active' : ''}" id="pm2" style="justify-content:center;">${t('2P Turn', '双人')}</button>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px;">
+              <button class="cl-chip${!twoP && !vsBot ? ' is-active' : ''}" id="pm1" style="justify-content:center;padding:0 4px;">${t('Solo', '单人')}</button>
+              <button class="cl-chip${vsBot ? ' is-active' : ''}" id="pmBot" style="justify-content:center;padding:0 4px;">${t('vs Bot', '机器人')}</button>
+              <button class="cl-chip${twoP ? ' is-active' : ''}" id="pm2" style="justify-content:center;padding:0 4px;">${t('2P', '双人')}</button>
             </div>
             <button class="cl-btn cl-btn-sm cl-btn-primary" id="pmNew" style="width:100%;justify-content:center;">${t('Shuffle Deck', '重洗牌面')}</button>
           </div>
-          ${twoP ? `<div class="cl-rail-block"><div class="cl-rail-title">${t('Scores', '当前得分')}</div><div style="display:flex;justify-content:space-between;font-weight:800;"><span>P1: ${scores[0]}</span><span>P2: ${scores[1]}</span></div></div>` : ''}
+          ${(twoP || vsBot) ? `<div class="cl-rail-block"><div class="cl-rail-title">${t('Scores', '当前得分')}</div><div style="display:flex;justify-content:space-between;font-weight:800;"><span>${t('You', '你')}: ${scores[0]}</span><span>${vsBot ? 'Otto' : 'P2'}: ${scores[1]}</span></div></div>` : ''}
         `;
         areaEl.innerHTML = arenaHtml(mainHtml, railHtml, ctx, game);
-        areaEl.querySelector('#pm1').onclick = () => { twoP = false; init(); };
-        areaEl.querySelector('#pm2').onclick = () => { twoP = true; init(); };
+        areaEl.querySelector('#pm1').onclick = () => { twoP = false; vsBot = false; init(); };
+        areaEl.querySelector('#pmBot').onclick = () => { twoP = false; vsBot = true; init(); };
+        areaEl.querySelector('#pm2').onclick = () => { twoP = true; vsBot = false; init(); };
         areaEl.querySelector('#pmNew').onclick = init;
         areaEl.querySelectorAll('[data-mi]').forEach((b) => {
           b.onclick = () => {
             const i = Number(b.dataset.mi);
-            if (locked || cards[i].matched || open.includes(i)) return;
+            if (locked || (vsBot && turn === 1) || cards[i].matched || open.includes(i)) return;
             open.push(i);
+            botMem.set(i, cards[i].id);
             sfx(ctx, 'flip');
             if (open.length === 2) {
               moves++;
@@ -3225,6 +3552,8 @@
                 cards[a].matched = cards[c].matched = true;
                 matched++;
                 scores[turn]++;
+                streak++;
+                if (streak > bestStreak) bestStreak = streak;
                 open = [];
                 sfx(ctx, 'win');
                 if (matched === MEMORY_ICONS.length) {
@@ -3232,13 +3561,15 @@
                   burst(ctx, areaEl);
                 }
               } else {
+                streak = 0;
                 locked = true;
                 render();
                 clean.setTimeout(() => {
                   open = [];
                   locked = false;
-                  if (twoP) turn = 1 - turn;
+                  if (twoP || vsBot) turn = 1 - turn;
                   render();
+                  if (vsBot && turn === 1) clean.setTimeout(botPickPair, 420);
                 }, 650);
                 return;
               }
@@ -3255,9 +3586,33 @@
     // 4. liar_dice — 4-Player Leather Cup Shake & Dramatic Reveal Table
     // -----------------------------------------------------------------------
     if (v === 'liar_dice') {
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
       let wildOnes = hr(ctx, 'wildOnes', true) !== false;
       const startDiceCount = Number(hr(ctx, 'startDice', 4)) === 5 ? 5 : 4;
       let seats = [], bid = null, myQty = 2, myFace = 3, revealed = false, roundMsg = '', phase = 'play', shaking = false, chatter = [];
+      function pushLdSync() {
+        if (!isLiveHost || !seats.length) return;
+        const pub = {
+          phase, bid, revealed, roundMsg, wildOnes,
+          seatCounts: seats.map((s) => ({ name: s.name, count: s.dice.length, dice: revealed ? s.dice : null })),
+        };
+        const priv = {};
+        const lps = livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+        lps.forEach((p, idx) => { const s = seats[idx % seats.length]; if (s) priv[p.id] = { dice: s.dice, seatIdx: idx % seats.length }; });
+        try { live.broadcastStage(game.slug || 'liar-dice-table', pub, priv); } catch (_) {}
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'liar-dice-table') || phase !== 'play') return;
+          if (m.action === 'dice_call' && bid) { resolveChallenge(1); pushLdSync(); }
+          else if (m.action === 'dice_bid' && m.payload && m.payload.qty && m.payload.face) {
+            bid = { qty: Number(m.payload.qty), face: Number(m.payload.face), byIdx: 0 };
+            sfx(ctx, 'press', 'tap'); pushLdSync(); render();
+          }
+        });
+      }
       const rollN = (n) => Array.from({ length: n }, () => 1 + randInt(6));
       function totalDice() { return seats.reduce((acc, s) => acc + s.dice.length, 0); }
       function nextAlive(from) {
@@ -3657,6 +4012,10 @@
         render();
       }
       function render() {
+        const hiCnt = deck.filter((c) => c.val > curr.val).length;
+        const loCnt = deck.filter((c) => c.val < curr.val).length;
+        const hiPct = deck.length ? Math.round((hiCnt / deck.length) * 100) : 0;
+        const loPct = deck.length ? Math.round((loCnt / deck.length) * 100) : 0;
         const mainHtml = `
           <div style="border-radius:26px;padding:26px 22px;background:radial-gradient(ellipse at 50% 35%,rgba(28,108,82,0.92),rgba(11,48,36,0.98) 72%,#08231B 100%);border:2px solid rgba(244,195,92,0.36);box-shadow:inset 0 2px 26px rgba(0,0,0,0.45),0 22px 48px -18px rgba(0,0,0,0.65);width:100%;text-align:center;">
             <div class="cl-status-banner" style="margin-bottom:18px;background:rgba(8,28,22,0.58);border-color:rgba(244,195,92,0.24);color:#FAF5EC;">${esc(msg)}</div>
@@ -3666,9 +4025,9 @@
               ${playingCardHtml(curr, { w: 100, h: 144, faceDown: true })}
             </div>
             <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-              <button class="cl-btn cl-btn-lg cl-btn-primary" id="hlHi" style="min-width:136px;">▲ ${t('Higher', '更大')}</button>
-              <button class="cl-btn cl-btn-lg" id="hlEq" style="min-width:120px;background:rgba(255,255,255,0.1);color:#FAF5EC;border:1px solid rgba(255,255,255,0.28);">= ${t('Equal', '相等')}</button>
-              <button class="cl-btn cl-btn-lg cl-btn-accent" id="hlLo" style="min-width:136px;">▼ ${t('Lower', '更小')}</button>
+              <button class="cl-btn cl-btn-lg cl-btn-primary" id="hlHi" style="min-width:146px;">▲ ${t('Higher', '更大')} · ${hiPct}%</button>
+              <button class="cl-btn cl-btn-lg" id="hlEq" style="min-width:116px;background:rgba(255,255,255,0.1);color:#FAF5EC;border:1px solid rgba(255,255,255,0.28);">= ${t('Equal', '相等')}</button>
+              <button class="cl-btn cl-btn-lg cl-btn-accent" id="hlLo" style="min-width:146px;">▼ ${t('Lower', '更小')} · ${loPct}%</button>
             </div>
             <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:18px;">
               ${history.slice(-10).map((c) => `<span class="cl-pill" style="background:#FFFDF7;color:${c.suit === 'H' || c.suit === 'D' ? '#B8322A' : '#181123'};font-weight:800;">${c.rank}</span>`).join('')}
@@ -3706,14 +4065,32 @@
     // -----------------------------------------------------------------------
     if (v === 'bluff_discard') {
       const targetRanks = ['A', '2', '3', '4', '5', '6'];
+      const live = liveOf(ctx);
+      const isLiveHost = liveRole(ctx) === 'host' && !!live;
       let pHand = [], bHand = [], pile = [], rankIdx = 0, sel = new Set(), lastPlay = null, msg = '', turn = 'player', winner = null;
+      function pushBdSync() {
+        if (!isLiveHost) return;
+        const pub = { claimRank: targetRanks[rankIdx % targetRanks.length], pileCount: pile.length, pCount: pHand.length, bCount: bHand.length, turn, winner, msg };
+        const priv = {};
+        const lps = livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+        if (lps[0]) priv[lps[0].id] = { hand: pHand };
+        if (lps[1]) priv[lps[1].id] = { hand: bHand };
+        try { live.broadcastStage(game.slug || 'bluff-deck', pub, priv); } catch (_) {}
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'bluff-deck')) return;
+          if (m.action === 'bluff_call') { const btn = areaEl.querySelector('#bdCall'); if (btn && btn.onclick) btn.onclick(); pushBdSync(); }
+          else if (m.action === 'card_play') { const btn = areaEl.querySelector('#bdPlay'); if (btn && btn.onclick) btn.onclick(); pushBdSync(); }
+        });
+      }
       function init() {
         const d = standardDeck(ctx.shuffle).filter((c) => targetRanks.includes(c.rank));
         pHand = d.slice(0, 12);
         bHand = d.slice(12, 24);
         pile = []; rankIdx = 0; sel = new Set(); lastPlay = null; turn = 'player'; winner = null;
         msg = t('Discard 1–3 cards face-down claiming the target rank (truth or bluff)!', '暗扣 1–3 张牌并声称符合目标点数（可真可假）！');
-        render();
+        render(); pushBdSync();
       }
       function checkWin() {
         if (!pHand.length) { winner = 'player'; sfx(ctx, 'win'); award(ctx, 0, 5); burst(ctx, areaEl); msg = t('You cleared your hand and won!', '你先出完手牌获胜！'); return true; }
@@ -3832,14 +4209,32 @@
     if (v === 'climb_rank') {
       const order = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
       const power = (r) => order.indexOf(r);
+      const live = liveOf(ctx);
+      const isLiveHost = liveRole(ctx) === 'host' && !!live;
       let pHand = [], bHand = [], tableCard = null, turn = 'player', msg = '', winner = null;
+      function pushCrSync() {
+        if (!isLiveHost) return;
+        const pub = { tableCard, pCount: pHand.length, bCount: bHand.length, turn, winner, msg };
+        const priv = {};
+        const lps = livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+        if (lps[0]) priv[lps[0].id] = { hand: pHand };
+        if (lps[1]) priv[lps[1].id] = { hand: bHand };
+        try { live.broadcastStage(game.slug || 'climb-rank', pub, priv); } catch (_) {}
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'climb-rank')) return;
+          if (m.action === 'card_pass') { const b = areaEl.querySelector('#crPass'); if (b && b.onclick) b.onclick(); pushCrSync(); }
+          else if (m.action === 'card_play' && m.payload && typeof m.payload.idx === 'number') { const b = areaEl.querySelector(`[data-ci="${m.payload.idx}"]`); if (b && b.onclick) b.onclick(); pushCrSync(); }
+        });
+      }
       function init() {
         const d = standardDeck(ctx.shuffle);
         pHand = d.slice(0, 10).sort((a, b) => power(a.rank) - power(b.rank));
         bHand = d.slice(10, 20).sort((a, b) => power(a.rank) - power(b.rank));
         tableCard = null; turn = 'player'; winner = null;
         msg = t('Play any card higher than the table card! (3 low → 2 high)', '打出比桌面更大的牌（3 最小 → 2 最大）！');
-        render();
+        render(); pushCrSync();
       }
       function botGo() {
         if (winner) return;
@@ -4027,6 +4422,36 @@
       let vsBot = incomingAsync ? false : (hrMode !== null ? hrMode !== 'pvp' : ctx.botMode !== false);
       let board, turn, winner, winLine, lastDrop = null, botThinking = false, moves = [], hoverCol = -1, fromAsync = null;
 
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      const myId = liveMyId(ctx);
+      let c4Seq = 0, p2Id = null;
+      function pushC4Sync() {
+        if (!isLiveHost) return;
+        const seats = livePlayersList(ctx).filter((p) => p && p.id && p.id !== myId && p.role !== 'tv' && p.role !== 'audience');
+        if (!p2Id && seats.length) p2Id = seats[0].id;
+        try { live.broadcastStage(game.slug || 'four-drop', { board, turn, winner, winLine, lastDrop, moves: moves.slice(0, 6), p1Id: myId, p2Id }); } catch (_) {}
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'four-drop');
+        if (c && c.state && Array.isArray(c.state.board)) { board = c.state.board; turn = c.state.turn; winner = c.state.winner; winLine = c.state.winLine || []; lastDrop = c.state.lastDrop || null; moves = c.state.moves || []; p2Id = c.state.p2Id || null; vsBot = false; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'four-drop') || !m.state || (typeof m.seq === 'number' && m.seq < c4Seq)) return;
+          c4Seq = m.seq || c4Seq;
+          board = m.state.board; turn = m.state.turn; winner = m.state.winner; winLine = m.state.winLine || []; lastDrop = m.state.lastDrop || null; moves = m.state.moves || []; p2Id = m.state.p2Id || null; vsBot = false;
+          render();
+        });
+      }
+      if (isLiveHost) {
+        vsBot = false;
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'four-drop') || m.action !== 'board_move') return;
+          if (turn === 2 && m.payload && typeof m.payload.col === 'number') { drop(m.payload.col); pushC4Sync(); }
+        });
+      }
+
       function init() {
         if (!asyncUsed && incomingAsync && Array.isArray(incomingAsync.boardState.board) && incomingAsync.boardState.board.length === ROWS) {
           asyncUsed = true;
@@ -4037,12 +4462,12 @@
           lastDrop = (bs.lastRow != null && bs.lastCol != null) ? [Number(bs.lastRow), Number(bs.lastCol)] : null;
           moves = Array.from({ length: Number(bs.moveCount || 0) }, (_, i) => ({ who: i % 2 === 0 ? 1 : 2, label: `#${i + 1}` }));
           fromAsync = incomingAsync;
-          render();
+          render(); pushC4Sync();
           return;
         }
         board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
         turn = 1; winner = 0; winLine = []; lastDrop = null; botThinking = false; moves = []; hoverCol = -1; fromAsync = null;
-        render();
+        render(); pushC4Sync();
       }
       function checkWinOn(b, p) {
         const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
@@ -4160,6 +4585,7 @@
           turn = turn === 1 ? 2 : 1;
         }
         if (!winner && vsBot && turn === 2) botThinking = true;
+        pushC4Sync();
         render();
         if (!winner && vsBot && turn === 2) clean.setTimeout(botMove, 360);
         return true;
@@ -4316,10 +4742,27 @@
               if (sp && sp.style) sp.style.opacity = (colIdx === c && board[0][colIdx] === 0) ? '0.48' : '0';
             });
           };
-          s.onclick = () => { if (!(vsBot && turn === 2)) drop(c); };
+          s.onclick = () => {
+            if (isLiveRemote) {
+              if (roleMode === 'controller' && turn === 2 && !winner) {
+                live.sendControllerInput(game.slug || 'four-drop', 'board_move', { col: c });
+                haptic(ctx, 16);
+              }
+              return;
+            }
+            if (!(vsBot && turn === 2)) drop(c);
+          };
         });
       }
-      init();
+      if (isLiveRemote) {
+        if (!board || !Array.isArray(board)) {
+          board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+          turn = 1; winner = 0; winLine = []; lastDrop = null; moves = [];
+        }
+        render();
+      } else {
+        init();
+      }
       return () => clean.dispose();
     }
 
@@ -4566,11 +5009,34 @@
     // -----------------------------------------------------------------------
     if (v === 'five_in_row') {
       const N = 11;
-      let board, turn, winner, last, winLine, vsBot = true;
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      let board, turn, winner, last, winLine, vsBot = !isLiveHost && !isLiveRemote, frSeq = 0;
+      function pushFrSync() {
+        if (!isLiveHost) return;
+        try { live.broadcastStage(game.slug || 'five-row', { board, turn, winner, last, winLine }); } catch (_) {}
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'five-row');
+        if (c && c.state && Array.isArray(c.state.board)) { board = c.state.board; turn = c.state.turn; winner = c.state.winner; last = c.state.last; winLine = c.state.winLine || []; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'five-row') || !m.state || (typeof m.seq === 'number' && m.seq < frSeq)) return;
+          frSeq = m.seq || frSeq; board = m.state.board; turn = m.state.turn; winner = m.state.winner; last = m.state.last; winLine = m.state.winLine || [];
+          render();
+        });
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'five-row') || m.action !== 'board_move') return;
+          if (turn === 2 && m.payload && typeof m.payload.r === 'number' && typeof m.payload.c === 'number') place(m.payload.r, m.payload.c);
+        });
+      }
       function init() {
         board = Array.from({ length: N }, () => Array(N).fill(0));
         turn = 1; winner = 0; last = null; winLine = [];
-        render();
+        render(); pushFrSync();
       }
       function checkWin(r, c, p) {
         for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
@@ -4594,10 +5060,10 @@
         if (wl) {
           winner = turn; winLine = wl;
           sfx(ctx, 'win'); if (turn === 1) { award(ctx, 0, 5); burst(ctx, areaEl); }
-          render(); return;
+          pushFrSync(); render(); return;
         }
         turn = turn === 1 ? 2 : 1;
-        render();
+        pushFrSync(); render();
         if (vsBot && turn === 2) clean.setTimeout(botGo, 260);
       }
       function botGo() {
@@ -4669,7 +5135,11 @@
         areaEl.querySelector('#frNew').onclick = init;
         const frRm = areaEl.querySelector('#frRematch'); if (frRm) frRm.onclick = init;
         areaEl.querySelectorAll('[data-fr]').forEach((b) => {
-          b.onclick = () => { if (!(vsBot && turn === 2)) { const [r, c] = b.dataset.fr.split('-').map(Number); place(r, c); } };
+          b.onclick = () => {
+            const [r, c] = b.dataset.fr.split('-').map(Number);
+            if (isLiveRemote) { if (roleMode === 'controller' && turn === 2 && !winner) live.sendControllerInput(game.slug || 'five-row', 'board_move', { r, c }); return; }
+            if (!(vsBot && turn === 2)) place(r, c);
+          };
         });
       }
       init();
@@ -4682,7 +5152,30 @@
     if (v === 'flip_reversi') {
       const N = 8;
       const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-      let board, turn, vsBot = hr(ctx, 'mode', 'bot') !== 'pvp', aiSkill = hr(ctx, 'aiSkill', 'tactical'), winner = 0, msg = '', flipOrder = new Map(), botThinking = false, flipLog = [];
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      let board, turn, vsBot = !isLiveHost && !isLiveRemote && hr(ctx, 'mode', 'bot') !== 'pvp', aiSkill = hr(ctx, 'aiSkill', 'tactical'), winner = 0, msg = '', flipOrder = new Map(), botThinking = false, flipLog = [], rvSeq = 0;
+      function pushRvSync() {
+        if (!isLiveHost) return;
+        try { live.broadcastStage(game.slug || 'flip-grid', { board, turn, winner, msg, flipLog: flipLog.slice(0, 6) }); } catch (_) {}
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'flip-grid');
+        if (c && c.state && Array.isArray(c.state.board)) { board = c.state.board; turn = c.state.turn; winner = c.state.winner; msg = c.state.msg || ''; flipLog = c.state.flipLog || []; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'flip-grid') || !m.state || (typeof m.seq === 'number' && m.seq < rvSeq)) return;
+          rvSeq = m.seq || rvSeq; board = m.state.board; turn = m.state.turn; winner = m.state.winner; msg = m.state.msg || ''; flipLog = m.state.flipLog || [];
+          render();
+        });
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'flip-grid') || m.action !== 'board_move') return;
+          if (turn === 2 && m.payload && typeof m.payload.r === 'number' && typeof m.payload.c === 'number') { applyMove(m.payload.r, m.payload.c); pushRvSync(); }
+        });
+      }
       function flipsFor(r, c, p) {
         if (board[r][c] !== 0) return [];
         const opp = p === 1 ? 2 : 1, all = [];
@@ -4828,10 +5321,18 @@
         areaEl.querySelector('#rvNew').onclick = init;
         const rvRm = areaEl.querySelector('#rvRematch'); if (rvRm) rvRm.onclick = init;
         areaEl.querySelectorAll('[data-rv]').forEach((btn) => {
-          btn.onclick = () => { if (!(vsBot && turn === 2)) { const [r, c] = btn.dataset.rv.split('-').map(Number); applyMove(r, c); } };
+          btn.onclick = () => {
+            const [r, c] = btn.dataset.rv.split('-').map(Number);
+            if (isLiveRemote) {
+              if (roleMode === 'controller' && turn === 2 && !winner) live.sendControllerInput(game.slug || 'flip-grid', 'board_move', { r, c });
+              return;
+            }
+            if (!(vsBot && turn === 2)) { applyMove(r, c); pushRvSync(); }
+          };
         });
       }
-      init();
+      if (isLiveRemote && board && Array.isArray(board)) render();
+      else init();
       return () => clean.dispose();
     }
 
@@ -4840,7 +5341,37 @@
     // -----------------------------------------------------------------------
     if (v === 'naval_grid') {
       const N = 7;
-      let shipCells, ships, shots, hits, revealAll = false, msg = '';
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      const myId = liveMyId(ctx);
+      let shipCells, ships, shots, hits, revealAll = false, msg = '', nvSeq = 0;
+      function pushNvSync() {
+        if (!isLiveHost) return;
+        const pub = { shots, hits, remaining: ships.filter((s) => !s.sunk).length, msg, shipsSunk: ships.map((s) => ({ len: s.len, sunk: s.sunk })) };
+        const priv = { [myId]: { shipCells } };
+        try { live.broadcastStage(game.slug || 'fleet-radar', pub, priv); } catch (_) {}
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'fleet-radar');
+        if (c && c.state) { shots = c.state.shots; hits = c.state.hits; msg = c.state.msg || ''; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'fleet-radar') || !m.state || (typeof m.seq === 'number' && m.seq < nvSeq)) return;
+          nvSeq = m.seq || nvSeq; shots = m.state.shots; hits = m.state.hits; msg = m.state.msg || '';
+          render();
+        });
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'fleet-radar') || m.action !== 'radar_fire') return;
+          const r = m.payload && Number(m.payload.r), c = m.payload && Number(m.payload.c);
+          if (r >= 0 && r < N && c >= 0 && c < N) {
+            const btn = areaEl.querySelector(`[data-nv="${r}-${c}"]`);
+            if (btn && btn.onclick) btn.onclick();
+          }
+        });
+      }
       function init() {
         shipCells = Array.from({ length: N }, () => Array(N).fill(-1));
         shots = Array.from({ length: N }, () => Array(N).fill(0));
@@ -4861,7 +5392,7 @@
         });
         hits = 0; revealAll = false;
         msg = t('Scan the 7×7 radar to sink all 4 hidden ships (lengths 4, 3, 2, 2)!', '点击 7×7 雷达格击沉全部 4 艘隐藏舰船（长度 4/3/2/2）！');
-        render();
+        render(); pushNvSync();
       }
       function render() {
         const totalShots = shots.flat().filter(Boolean).length;
@@ -5115,6 +5646,84 @@
       }
       return false;
     }
+    // 0-1 BFS Shortest-Path Distance for Hex Bridge AI
+    // player 1 connects top(r=0) <-> bottom(r=N-1); player 2 connects left(c=0) <-> right(c=N-1)
+    function hexDist01(g, p) {
+      const opp = p === 1 ? 2 : 1;
+      const INF = 999;
+      const dist = Array.from({ length: N }, () => Array(N).fill(INF));
+      const dq = [];
+      for (let i = 0; i < N; i++) {
+        const sr = p === 1 ? 0 : i, sc = p === 1 ? i : 0;
+        if (g[sr][sc] === opp) continue;
+        const w = g[sr][sc] === p ? 0 : 1;
+        dist[sr][sc] = w;
+        if (w === 0) dq.unshift([sr, sc]); else dq.push([sr, sc]);
+      }
+      while (dq.length) {
+        const [r, c] = dq.shift();
+        const cur = dist[r][c];
+        for (const [nr, nc] of neighbors(r, c)) {
+          if (g[nr][nc] === opp) continue;
+          const nd = cur + (g[nr][nc] === p ? 0 : 1);
+          if (nd < dist[nr][nc]) {
+            dist[nr][nc] = nd;
+            if (nd === cur) dq.unshift([nr, nc]); else dq.push([nr, nc]);
+          }
+        }
+      }
+      let best = INF;
+      for (let i = 0; i < N; i++) {
+        const tr = p === 1 ? N - 1 : i, tc = p === 1 ? i : N - 1;
+        if (dist[tr][tc] < best) best = dist[tr][tc];
+      }
+      return best;
+    }
+    // Count two-bridge patterns (strong virtual links) around (r, c) for player p
+    function bridgeScore(g, r, c, p) {
+      const BR = [[-2, 1], [-1, 2], [1, 1], [2, -1], [1, -2], [-1, -1]];
+      let s = 0;
+      for (const [dr, dc] of BR) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < N && nc >= 0 && nc < N && g[nr][nc] === p) s += 1.4;
+      }
+      return s;
+    }
+    function pickSmartHexMove(g, botP) {
+      const oppP = botP === 1 ? 2 : 1;
+      const empties = [];
+      for (let rr = 0; rr < N; rr++) for (let cc = 0; cc < N; cc++) if (!g[rr][cc]) empties.push([rr, cc]);
+      if (!empties.length) return null;
+      // 1. Immediate win
+      for (const [r, c] of empties) {
+        g[r][c] = botP;
+        const win = hexDist01(g, botP) === 0;
+        g[r][c] = 0;
+        if (win) return [r, c];
+      }
+      // 2. Immediate block against opponent 1-move win
+      for (const [r, c] of empties) {
+        g[r][c] = oppP;
+        const oppWin = hexDist01(g, oppP) === 0;
+        g[r][c] = 0;
+        if (oppWin) return [r, c];
+      }
+      // 3. 0-1 BFS Shortest-Path delta + bridge-threat + center control
+      const mid = (N - 1) / 2;
+      let bestMove = empties[0], bestVal = -Infinity;
+      for (const [r, c] of empties) {
+        g[r][c] = botP;
+        const myD = hexDist01(g, botP);
+        const oppD = hexDist01(g, oppP);
+        g[r][c] = 0;
+        const bOwn = bridgeScore(g, r, c, botP);
+        const bBlk = bridgeScore(g, r, c, oppP) * 0.7;
+        const ctr = (N - (Math.abs(r - mid) + Math.abs(c - mid))) * 0.18;
+        const val = (oppD - myD * 1.15) * 3.0 + bOwn + bBlk + ctr;
+        if (val > bestVal) { bestVal = val; bestMove = [r, c]; }
+      }
+      return bestMove;
+    }
     function place(r, c) {
       if (winner || grid[r][c]) return;
       grid[r][c] = turn;
@@ -5127,11 +5736,8 @@
       turn = turn === 1 ? 2 : 1;
       render();
       if (vsBot && turn === 2) clean.setTimeout(() => {
-        const empties = [];
-        for (let rr = 0; rr < N; rr++) for (let cc = 0; cc < N; cc++) if (!grid[rr][cc]) empties.push([rr, cc]);
-        if (!empties.length) return;
-        const m = ctx.pick(empties);
-        place(m[0], m[1]);
+        const m = pickSmartHexMove(grid, 2);
+        if (m) place(m[0], m[1]);
       }, 280);
     }
     function render() {
