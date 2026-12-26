@@ -367,7 +367,9 @@ h1, h2, h3, h4 {
 
 p { margin-top: 0; }
 button, input, select, textarea { font-family: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--cl-gold); outline-offset: 2px; }
+:focus-visible { outline: 2.5px solid #F4C35C; outline-offset: 2px; }
+[data-theme="paper"] :focus-visible,
+#stageView[data-stage-theme="paper"] :focus-visible { outline-color: #9A6210; }
 [hidden], .cl-hidden, .is-hidden { display: none !important; }
 .cl-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .cl-icon { width: 18px; height: 18px; display: inline-block; flex-shrink: 0; vertical-align: -0.2em; }
@@ -3506,29 +3508,29 @@ body[data-world="carnival-stage"],
 /* 3-Slide Victory Story Recap Modal (.cl-story-modal) */
 .cl-story-modal {
   position: relative;
-  width: min(500px, 100%);
-  max-height: min(90dvh, 760px);
+  width: min(536px, 100%);
+  max-height: min(92vh, 840px);
   overflow-y: auto;
   border-radius: 30px;
-  padding: 26px 26px 22px;
+  padding: 20px 24px 18px;
   background: radial-gradient(ellipse 90% 42% at 50% 0%, rgba(112, 54, 148, 0.38) 0%, transparent 66%), #160F24;
   color: #FAF5EC;
   border: 1.5px solid rgba(244, 195, 92, 0.36);
   box-shadow: 0 32px 72px -14px rgba(0, 0, 0, 0.86);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   text-align: center;
   animation: cl-sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cl-story-progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-right: 36px; }
 .cl-story-seg { height: 5px; padding: 0; border: 0; border-radius: 999px; background: rgba(250, 245, 236, 0.20); cursor: pointer; transition: background-color 180ms ease; }
 .cl-story-seg.is-active, .cl-story-seg.is-done { background: #F4C35C; }
-.cl-story-slide { display: none; flex-direction: column; align-items: center; gap: 14px; padding: 10px 4px; animation: cl-fade-in 220ms ease; }
+.cl-story-slide { display: none; flex-direction: column; align-items: center; gap: 10px; padding: 4px 2px; animation: cl-fade-in 220ms ease; }
 .cl-story-slide.is-active { display: flex; }
 .cl-story-kicker { font-size: 0.84rem; font-weight: 600; color: #F6CF75; }
 .cl-story-headline { font-family: var(--font-display); font-size: clamp(1.75rem, 3vw, 2.3rem); line-height: 1.08; margin: 0; color: #FAF5EC; }
-.cl-story-subhead { font-family: var(--font-display); font-size: 1.38rem; margin: 0; color: #FAF5EC; }
+.cl-story-subhead { font-family: var(--font-display); font-size: 1.32rem; margin: 0; color: #FAF5EC; }
 .cl-story-stat-block { padding: 18px 26px; border-radius: 22px; background: rgba(250, 245, 236, 0.06); border: 1px solid rgba(244, 195, 92, 0.28); min-width: 220px; }
 .cl-story-stat-val { font-family: var(--font-display); font-size: 2.8rem; font-weight: 700; color: #F4C35C; line-height: 1.05; }
 .cl-story-stat-lbl { font-size: 0.84rem; color: rgba(250, 245, 236, 0.74); margin-top: 4px; }
@@ -3537,19 +3539,27 @@ body[data-world="carnival-stage"],
 .cl-story-highlights { list-style: none; padding: 0; margin: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .cl-story-highlights li { padding: 10px 14px; border-radius: 14px; background: rgba(250, 245, 236, 0.06); font-size: 0.90rem; }
 .cl-story-highlight-pill { display: inline-flex; align-items: center; gap: 10px; padding: 14px 20px; border-radius: 18px; background: rgba(250, 245, 236, 0.06); }
-.cl-story-standings { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-.cl-story-rank-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 14px; background: rgba(250, 245, 236, 0.06); text-align: left; }
+.cl-story-standings { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+.cl-story-rank-row { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; background: rgba(250, 245, 236, 0.06); text-align: left; font-size: 0.90rem; }
 .cl-story-rank-row.is-leader { background: rgba(244, 195, 92, 0.16); border: 1px solid rgba(244, 195, 92, 0.42); }
 .cl-story-rank-pos { font-family: var(--font-mono); font-weight: 800; color: #F6CF75; width: 28px; }
 .cl-story-rank-name { flex: 1 1 auto; font-weight: 700; }
 .cl-story-rank-pts { color: #F4C35C; }
 .cl-story-streak-box { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; }
 .cl-story-streak-num { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; color: #F4C35C; }
-.cl-story-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-.cl-story-footer-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cl-story-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 2px; }
+.cl-story-actions > .cl-btn,
+.cl-story-actions .cl-story-footer-row > .cl-btn { min-height: 38px; padding: 7px 12px; font-size: 0.82rem; }
+.cl-story-actions > [data-story-download="1"],
+.cl-story-actions > [data-story-copy="1"]:nth-child(4),
+.cl-story-actions > .cl-story-footer-row { grid-column: 1 / -1; }
+.cl-story-footer-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .cl-story-footer-row.is-single { grid-template-columns: minmax(0, 1fr); }
-.cl-story-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid rgba(250, 245, 236, 0.12); }
+.cl-story-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid rgba(250, 245, 236, 0.12); }
 .cl-story-counter { font-size: 0.82rem; color: rgba(250, 245, 236, 0.68); }
+@media (max-width: 480px) {
+  .cl-story-actions { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* CRITICAL 8.0 CONTRAST LOCK — Theme-Proof Dark Overlays (NEVER black-on-black on Paper stages!) */
 .cl-audio-popover,
@@ -5591,6 +5601,13 @@ button.cl-mixtape-track:hover {
 }
 
 .cl-colophon-link:hover { color: var(--cl-ink); }
+.cl-colophon-nav a,
+.cl-colophon-nav a.cl-colophon-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.cl-colophon-nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .cl-colophon-meta {
   display: flex;
@@ -9498,4 +9515,644 @@ body.is-controller-mode .cl-buzzer-dome:active:not(:disabled) {
   .cl-tilt-card { transform: none !important; }
   .cl-btn-primary:active, .cl-btn-gold:active, .cl-btn-accent:active, .cl-btn-3d:active { transform: none !important; }
   .cl-tension-vignette { animation: none !important; opacity: 0.45; }
+}
+
+/* ==========================================================================
+   COUCHLOBBY V14 — ACCESSIBILITY, COLORBLIND SYMBOLS, 10-SECOND ONBOARDING,
+   BARNABY POST-GAME ANALYST, HOST PASS MODAL & PRINTABLE TABLETOP KITS
+   ========================================================================== */
+
+/* --- 1. Accessibility Skip-Link & Colorblind Geometric Emblems --- */
+.cl-skip-link {
+  position: fixed;
+  top: -120px;
+  left: 16px;
+  z-index: 9999;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #181123;
+  color: #FCE094;
+  border: 2px solid #F4C35C;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+.cl-skip-link:focus,
+.cl-skip-link:focus-visible {
+  top: 14px;
+}
+
+.cl-cb-sym {
+  display: none;
+}
+body.is-colorblind-mode .cl-cb-sym {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: rgba(18, 12, 27, 0.78);
+  color: #FFFDF7;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+body.is-colorblind-mode .cl-agent-card,
+body.is-colorblind-mode .cl-star-cell,
+body.is-colorblind-mode .cl-enamel-cell,
+body.is-colorblind-mode .cl-group-solved,
+body.is-colorblind-mode .cl-plaque-btn {
+  box-shadow: inset 0 0 0 1.5px rgba(24, 19, 31, 0.32);
+}
+body.is-colorblind-mode .cl-enamel-cell .cl-cb-sym,
+body.is-colorblind-mode .cl-star-cell .cl-cb-sym {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  margin: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  font-size: 0.58rem;
+  background: rgba(255, 253, 247, 0.88);
+  color: #1A1512;
+  border-color: rgba(26, 21, 18, 0.45);
+}
+
+/* --- 2. Returning-Player Welcome-Back Bar, 3-Step Onboarding & Zero-CLS Ad Slot --- */
+.cl-welcome-back-bar {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto 14px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(38, 25, 58, 0.90) 0%, rgba(20, 14, 34, 0.94) 100%);
+  border: 1px solid rgba(244, 195, 92, 0.34);
+  color: #FAF5EC;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.52);
+}
+[data-theme="paper"] .cl-welcome-back-bar {
+  background: linear-gradient(135deg, #FFFDF7 0%, #F4EBDA 100%);
+  border-color: rgba(164, 110, 24, 0.28);
+  color: #1A1512;
+  box-shadow: 0 10px 22px -14px rgba(42, 26, 14, 0.16);
+}
+.cl-wb-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.cl-wb-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(244, 195, 92, 0.18);
+  border: 1px solid rgba(244, 195, 92, 0.42);
+  color: #FCE094;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="paper"] .cl-wb-pill {
+  background: rgba(164, 110, 24, 0.12);
+  border-color: rgba(164, 110, 24, 0.32);
+  color: #6B3F06;
+}
+
+.cl-how-it-works-strip {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto 28px;
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(30, 20, 46, 0.82) 0%, rgba(18, 12, 30, 0.90) 100%);
+  border: 1px solid rgba(244, 195, 92, 0.24);
+  color: #FAF5EC;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+[data-theme="paper"] .cl-how-it-works-strip {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F5ECDC 100%);
+  border-color: rgba(26, 21, 18, 0.15);
+  color: #1A1512;
+  box-shadow: 0 12px 26px -18px rgba(42, 26, 14, 0.16);
+}
+.cl-hiw-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.cl-hiw-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(244, 195, 92, 0.14);
+  min-width: 0;
+}
+[data-theme="paper"] .cl-hiw-step {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(26, 21, 18, 0.10);
+}
+.cl-hiw-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #FCE094 0%, #C88A24 100%);
+  color: #181123;
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cl-hiw-step strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.24;
+  margin-bottom: 3px;
+}
+.cl-hiw-step small {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: rgba(250, 245, 236, 0.76);
+}
+[data-theme="paper"] .cl-hiw-step small { color: #544A42; }
+.cl-hiw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(244, 195, 92, 0.16);
+  font-size: 0.80rem;
+  color: rgba(250, 245, 236, 0.78);
+}
+[data-theme="paper"] .cl-hiw-foot {
+  border-top-color: rgba(26, 21, 18, 0.12);
+  color: #544A42;
+}
+
+.cl-ad-slot {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  min-height: 0;
+}
+.cl-ad-slot:empty,
+body.is-in-stage .cl-ad-slot,
+body.is-tv-mode .cl-ad-slot,
+body.is-host-pass-preview .cl-ad-slot {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .cl-how-it-works-strip { padding: 14px 12px; border-radius: 16px; }
+  .cl-hiw-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .cl-welcome-back-bar { padding: 10px 12px; }
+}
+
+/* --- 3. Barnaby Post-Game Analyst Card & Animated Comeback Banner --- */
+.cl-barnaby-analyst-card {
+  width: 100%;
+  margin: 2px 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(44, 28, 68, 0.92) 0%, rgba(22, 15, 36, 0.96) 100%);
+  border: 1.5px solid rgba(244, 195, 92, 0.44);
+  color: #FAF5EC;
+  text-align: left;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 11px;
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.62);
+}
+.cl-analyst-owl {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(244, 195, 92, 0.14);
+  border: 1.5px solid rgba(244, 195, 92, 0.44);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cl-analyst-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cl-analyst-top,
+.cl-analyst-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.cl-analyst-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(244, 195, 92, 0.20);
+  border: 1px solid rgba(244, 195, 92, 0.56);
+  color: #FCE094;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cl-analyst-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.cl-analyst-pill,
+.cl-analyst-pct {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(16, 122, 82, 0.30);
+  border: 1px solid rgba(52, 211, 153, 0.48);
+  color: #A7F3D0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.cl-analyst-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(250, 245, 236, 0.22);
+  color: #FAF5EC;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.cl-analyst-sig {
+  font-size: 0.80rem;
+  font-weight: 800;
+  color: #FCE094;
+  line-height: 1.32;
+}
+.cl-analyst-quip {
+  font-size: 0.82rem;
+  line-height: 1.40;
+  color: rgba(250, 245, 236, 0.86);
+  margin: 0;
+}
+.cl-analyst-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+#btnViralShare,
+#btnPrintKit {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 0.80rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+#btnViralShare {
+  background: linear-gradient(135deg, #F4C35C 0%, #D99B26 100%);
+  color: #181123;
+  border: 1px solid #FCE094;
+}
+#btnPrintKit {
+  background: rgba(250, 245, 236, 0.10);
+  color: #FAF5EC;
+  border: 1px solid rgba(244, 195, 92, 0.42);
+}
+#btnPrintKit:hover { background: rgba(244, 195, 92, 0.20); }
+
+@keyframes clComebackPop {
+  0% { opacity: 0; transform: translate(-50%, -18px) scale(0.86); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -14px) scale(0.95); }
+}
+.cl-comeback-banner {
+  position: fixed;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  pointer-events: none;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2D1840 0%, #170D24 100%);
+  border: 2px solid #F4C35C;
+  color: #FCE094;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.2vw, 1.32rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.72);
+  animation: clComebackPop 2.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.cl-comeback-banner.is-comeback {
+  background: linear-gradient(135deg, #7F1D1D 0%, #3F0D12 100%);
+  border-color: #F4C35C;
+  color: #FFFBEB;
+}
+
+/* --- 4. Transparent 3-Tier Host Pass Modal --- */
+.cl-host-pass-modal {
+  position: relative;
+  width: min(860px, calc(100vw - 24px));
+  max-height: min(90dvh, 800px);
+  overflow-y: auto;
+  padding: 26px 24px 24px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #201533 0%, #140D22 100%);
+  border: 1.5px solid rgba(244, 195, 92, 0.42);
+  color: #FAF5EC;
+  box-shadow: 0 32px 72px -16px rgba(0, 0, 0, 0.84);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+[data-theme="paper"] .cl-host-pass-modal {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F5ECDC 100%);
+  border-color: rgba(164, 110, 24, 0.38);
+  color: #1A1512;
+  box-shadow: 0 28px 64px -18px rgba(42, 26, 14, 0.34);
+}
+.cl-hp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.cl-hp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(244, 195, 92, 0.22);
+  color: inherit;
+}
+[data-theme="paper"] .cl-hp-card {
+  background: #FFFFFF;
+  border-color: rgba(26, 21, 18, 0.16);
+}
+.cl-hp-card.is-popular {
+  background: linear-gradient(180deg, rgba(244, 195, 92, 0.16) 0%, rgba(164, 110, 24, 0.07) 100%);
+  border: 2px solid #F4C35C;
+  box-shadow: 0 16px 34px -14px rgba(244, 195, 92, 0.32);
+}
+[data-theme="paper"] .cl-hp-card.is-popular {
+  background: linear-gradient(180deg, #FFFBF0 0%, #FEF3C7 100%);
+  border-color: #B87914;
+}
+.cl-hp-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #F4C35C;
+}
+[data-theme="paper"] .cl-hp-kicker { color: #8A540C; }
+.cl-hp-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+  font-weight: 800;
+  margin: 0;
+  line-height: 1.12;
+}
+.cl-hp-promise {
+  font-size: 0.88rem;
+  line-height: 1.44;
+  color: rgba(250, 245, 236, 0.80);
+  margin: 0;
+}
+[data-theme="paper"] .cl-hp-promise { color: #544A42; }
+.cl-hp-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+}
+.cl-hp-period {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(250, 245, 236, 0.68);
+  margin-top: -6px;
+}
+[data-theme="paper"] .cl-hp-period { color: #6B5D52; }
+.cl-hp-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #F4C35C;
+  color: #181123;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cl-hp-price {
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #FCE094;
+}
+[data-theme="paper"] .cl-hp-price { color: #1A1512; }
+.cl-hp-perks {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  line-height: 1.38;
+}
+.cl-hp-perks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.cl-hp-perks li::before {
+  content: "✦";
+  color: #F4C35C;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+[data-theme="paper"] .cl-hp-perks li::before { color: #B87914; }
+@media (max-width: 760px) {
+  .cl-host-pass-modal { padding: 20px 16px; border-radius: 22px; }
+  .cl-hp-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- 5. Museum-Grade Printable Tabletop Kit (#clPrintSheet) --- */
+#clPrintSheet {
+  display: none;
+}
+
+@media print {
+  body > :not(#clPrintSheet) {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  #clPrintSheet {
+    display: block !important;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0.4in 0.45in;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    font-family: Georgia, "Times New Roman", serif;
+    box-sizing: border-box;
+  }
+  #clPrintSheet .cl-print-head {
+    text-align: center;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    border-top: 3px double #111111;
+    border-bottom: 1.5px solid #111111;
+  }
+  #clPrintSheet .cl-print-head h1 {
+    font-size: 22pt;
+    margin: 6px 0 4px;
+    color: #000000;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  #clPrintSheet .cl-print-head p {
+    font-size: 10pt;
+    margin: 0;
+    color: #333333;
+  }
+  #clPrintSheet table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    page-break-inside: avoid;
+  }
+  #clPrintSheet th,
+  #clPrintSheet td {
+    border: 1.5px solid #222222;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 11pt;
+    color: #000000;
+  }
+  #clPrintSheet .cl-print-grid-5x5 {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin: 12px 0 18px;
+    page-break-inside: avoid;
+  }
+  #clPrintSheet .cl-print-cut-cell,
+  #clPrintSheet .cl-print-grid-5x5 td {
+    min-height: 0.95in;
+    border: 1.5px dashed #333333;
+    padding: 8px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    font-size: 11pt;
+    text-transform: uppercase;
+    color: #000000;
+  }
+  #clPrintSheet .cl-print-sub {
+    font-size: 10pt;
+    color: #333333;
+    margin: 4px 0 10px;
+  }
+  #clPrintSheet .cl-print-slips {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  #clPrintSheet .cl-print-slip {
+    border: 1.5px dashed #222222;
+    padding: 14px;
+    page-break-inside: avoid;
+  }
+  #clPrintSheet .cl-print-break,
+  #clPrintSheet .cl-print-page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+  #clPrintSheet .cl-print-foot {
+    margin-top: 16px;
+    padding-top: 8px;
+    border-top: 1px solid #444444;
+    font-size: 9pt;
+    text-align: center;
+    color: #444444;
+  }
 }

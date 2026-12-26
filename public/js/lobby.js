@@ -1,10 +1,20 @@
-/* CouchLobby 13.0 — Five-Pillar Western Ascendancy, 3-Act Night Showrunner, Morning Chronicle Live Race & Multi-Device Flagships */
+/* CouchLobby 14.0 — Full-Stack Edge SEO, Lazy Hydration, Barnaby Analyst, Printable Kits, Host Pass & Accessibility */
 (function () {
   'use strict';
 
   const DATA = JSON.parse(document.getElementById('cl-data').textContent);
   const GAMES = Array.isArray(DATA.games) ? DATA.games : [];
   const DECKS = DATA.decks || {};
+  if (Array.isArray(window.__CL_PENDING_DECKS__)) {
+    window.__CL_PENDING_DECKS__.forEach(ch => { if (ch && typeof ch === 'object') Object.assign(DECKS, ch); });
+    window.__CL_PENDING_DECKS__ = [];
+  }
+  window.__CL_MERGE_DECKS__ = function (chunk) {
+    if (chunk && typeof chunk === 'object') Object.assign(DECKS, chunk);
+    else if (window.CL_BOOT_DATA && window.CL_BOOT_DATA.decks && typeof window.CL_BOOT_DATA.decks === 'object') {
+      Object.assign(DECKS, window.CL_BOOT_DATA.decks);
+    }
+  };
   const VOICE = window.CL_VOICE || null;
   const ART = window.CL_ART || {};
   const ENGINES = window.CL_ENGINES || {};
@@ -303,6 +313,7 @@
     sfxVolume: typeof saved.sfxVolume === 'number' && Number.isFinite(saved.sfxVolume) ? Math.max(0, Math.min(1, saved.sfxVolume)) : 0.8,
     tensionAudio: saved.tensionAudio !== false,
     hostVoice: saved.hostVoice !== false,
+    colorblind: Boolean(saved.colorblind),
     playMode: ['bots', 'pass', 'tv'].includes(saved.playMode) ? saved.playMode : 'pass',
     houseRulesBySlug: (saved.houseRulesBySlug && typeof saved.houseRulesBySlug === 'object') ? saved.houseRulesBySlug : {},
     dailyStreakDays: (saved.dailyStreakDays && typeof saved.dailyStreakDays === 'object') ? saved.dailyStreakDays : {},
@@ -321,6 +332,7 @@
   window.CL_STATE = state;
   document.documentElement.dataset.theme = state.theme;
   document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+  document.body.classList.toggle('is-colorblind-mode', Boolean(state.colorblind));
 
   const ATMO = () => window.CL_ATMO || null;
   const WORLD_ART_MAP = {
@@ -370,7 +382,7 @@
     saveJson(STORAGE_KEY, {
       lang: state.lang, theme: state.theme, muted: state.muted,
       bgmEnabled: state.bgmEnabled, bgmVolume: state.bgmVolume,
-      sfxVolume: state.sfxVolume, tensionAudio: state.tensionAudio, hostVoice: state.hostVoice,
+      sfxVolume: state.sfxVolume, tensionAudio: state.tensionAudio, hostVoice: state.hostVoice, colorblind: Boolean(state.colorblind),
       playMode: state.playMode, houseRulesBySlug: state.houseRulesBySlug,
       dailyStreakDays: state.dailyStreakDays, personalBests: state.personalBests,
       roomCode: state.roomCode, players: state.players, scores: state.scores,
@@ -1403,6 +1415,12 @@
   function bindTiles(container) {
     if (!container) return;
     container.querySelectorAll('[data-slug]').forEach(btn => {
+      btn.addEventListener('pointerenter', () => {
+        const g = GAMES.find(x => x.slug === btn.dataset.slug);
+        if (g && window.CL_LOADER && typeof window.CL_LOADER.ensureForGame === 'function') {
+          try { window.CL_LOADER.ensureForGame(g); } catch (_) { /* prefetch optional */ }
+        }
+      }, { passive: true });
       btn.addEventListener('click', () => { const g = GAMES.find(x => x.slug === btn.dataset.slug); if (g) { safeSFX.tap(); openOverlay({ type: 'preview', game: g }); } });
     });
   }
@@ -1581,7 +1599,20 @@
       `;
     };
 
+    const hasHostPassPreview = Boolean(V10() && typeof V10().isHostPassPreview === 'function' && V10().isHostPassPreview());
+    const lastPlayedGame = recentGames[0] || null;
+    const showWelcomeBack = !filtered && (recentGames.length > 0 || solvedCount > 0);
     lobby.innerHTML = `
+      ${showWelcomeBack ? `
+        <div class="cl-welcome-back-bar" data-band="welcome" role="status">
+          <div class="cl-wb-left">
+            <span aria-hidden="true">✦</span>
+            <span>${esc(t(`Welcome back, ${state.profileName}`, `欢迎回来，${state.profileName}`))}</span>
+            <span class="cl-wb-pill">${esc(t(`Daily ${solvedCount}/${dailyTotal}`, `今日 ${solvedCount}/${dailyTotal}`))}</span>
+          </div>
+          ${lastPlayedGame ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-sm" id="btnWbResume">${esc(t(`Resume ${lastPlayedGame.name} ›`, `继续 ${gameTitle(lastPlayedGame)} ›`))}</button>` : ''}
+        </div>
+      ` : ''}
       <div class="cl-discovery-bar">
         <div class="cl-discovery-top">
           <div class="cl-seg-track" role="group" aria-label="${esc(t('Who is playing','参与人数'))}">
@@ -1672,6 +1703,17 @@
             }).join('')}
           </div>
         </section>
+
+        <section class="cl-how-it-works-strip" data-band="how-it-works" aria-label="${esc(t('How CouchLobby Works','三步开玩指南'))}">
+          <div class="cl-hiw-grid">
+            <div class="cl-hiw-step"><span class="cl-hiw-num">1</span><div><strong>${esc(v('v14.hiw.step1Title','Open on TV or Phone','打开电视或手机'))}</strong><small>${esc(v('v14.hiw.step1Sub','No downloads, no accounts, instant browser play.','零下载、免注册，打开浏览器即刻开玩。'))}</small></div></div>
+            <div class="cl-hiw-step"><span class="cl-hiw-num">2</span><div><strong>${esc(v('v14.hiw.step2Title','Scan 4-Letter Code','扫码四位房号'))}</strong><small>${esc(v('v14.hiw.step2Sub','Friends join in 2 seconds from any smartphone.','好友用任意手机两秒扫码入座。'))}</small></div></div>
+            <div class="cl-hiw-step"><span class="cl-hiw-num">3</span><div><strong>${esc(v('v14.hiw.step3Title','Phones Become Secret Controllers','手机变身私密手柄'))}</strong><small>${esc(v('v14.hiw.step3Sub','Private roles, buzzers & live TV reveal drama.','私密身份、抢答键与大屏揭晓联动。'))}</small></div></div>
+          </div>
+          <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc(v('v14.hostPass.cta','Host Pass','主持通行证'))}</button>
+        </section>
+
+        ${hasHostPassPreview ? '' : '<div class="cl-ad-slot" data-ad-slot="between-bands" aria-hidden="true"></div>'}
 
         <section class="cl-salon-band" data-shelf="headliners">
           <div class="cl-band-head">
@@ -1831,6 +1873,12 @@
           <button type="button" class="cl-colophon-link" id="ftDeckStudioBtn">${esc(t('Deck Studio','创意词库'))}</button>
           <button type="button" class="cl-colophon-link" id="ftSupporterBtn">${esc(t('Supporter Atelier','支持者工坊'))}</button>
           <button type="button" class="cl-colophon-link" id="ftGuidesBtn">${esc(t('Party Guides','派对指南'))}</button>
+          <a class="cl-colophon-link" href="/collections">${esc(t('Collections','专题合集'))}</a>
+          <a class="cl-colophon-link" href="/pricing">${esc(t('Host Pass','主持通行证'))}</a>
+          <button type="button" class="cl-colophon-link" id="ftHostPassBtn">${esc(t('Preview Host Pass','预览通行证'))}</button>
+          <a class="cl-colophon-link" href="/about">${esc(t('About','关于我们'))}</a>
+          <a class="cl-colophon-link" href="/privacy">${esc(t('Privacy','隐私政策'))}</a>
+          <a class="cl-colophon-link" href="/terms">${esc(t('Terms','服务条款'))}</a>
         </nav>
         <div class="cl-colophon-meta">
           <span>${esc(t('Edition No. 09 · Zero Installs · 100% Family-Safe','第九典藏版 · 零下载 · 全年龄友好'))}</span>
@@ -1919,6 +1967,19 @@
       if (location.protocol === 'http:' || location.protocol === 'https:') location.href = '/guides';
       else openOverlay({ type: 'guides' });
     };
+    const wbResume = document.getElementById('btnWbResume');
+    if (wbResume && lastPlayedGame) wbResume.onclick = () => { safeSFX.press(); launchGame(lastPlayedGame, state.playMode === 'bots'); };
+    const openHpModal = () => {
+      safeSFX.tap();
+      const api = V10();
+      if (api && typeof api.openHostPassModal === 'function') api.openHostPassModal();
+      else if (location.protocol === 'http:' || location.protocol === 'https:') location.href = '/pricing';
+      else showToast(t('Host Pass preview ready online at /pricing', '主持通行证详情请访问 /pricing'));
+    };
+    const hiwHp = document.getElementById('btnHowHostPass');
+    if (hiwHp) hiwHp.onclick = openHpModal;
+    const ftHp = document.getElementById('ftHostPassBtn');
+    if (ftHp) ftHp.onclick = openHpModal;
     lobby.querySelectorAll('[data-cb-crew]').forEach(b => { b.onclick = () => { ui.conciergeBar.crew = b.dataset.cbCrew; safeSFX.tap(); renderLobby(); }; });
     lobby.querySelectorAll('[data-cb-vibe]').forEach(b => { b.onclick = () => { ui.conciergeBar.vibe = b.dataset.cbVibe; safeSFX.tap(); renderLobby(); }; });
     lobby.querySelectorAll('[data-cb-time]').forEach(b => { b.onclick = () => { ui.conciergeBar.time = b.dataset.cbTime; safeSFX.tap(); renderLobby(); }; });
@@ -3425,6 +3486,16 @@
         <span class="cl-tm-lbl">${esc(v('v12.tableMenu.hostVoice','Barnaby Voice','巴纳比语音'))}</span>
         <span class="cl-tm-val">${esc(state.hostVoice?t('On','开'):t('Off','关'))}</span>
       </button>
+      <button type="button" class="cl-tm-item" id="btnColorblindToggle" role="menuitemcheckbox" aria-checked="${state.colorblind?'true':'false'}" aria-pressed="${state.colorblind?'true':'false'}">
+        <span class="cl-icon-s" aria-hidden="true">◈</span>
+        <span class="cl-tm-lbl">${esc(v('v14.a11y.colorblind','Colorblind Symbols','色觉辅助符号'))}</span>
+        <span class="cl-tm-val">${esc(state.colorblind?t('On','开'):t('Off','关'))}</span>
+      </button>
+      <button type="button" class="cl-tm-item" id="btnPrintKitMenu" role="menuitem">
+        <span class="cl-icon-s" aria-hidden="true">🖨</span>
+        <span class="cl-tm-lbl">${esc(v('v14.print.menuItem','Print Tabletop Kit','打印桌面版'))}</span>
+        <kbd class="cl-tm-kbd">P</kbd>
+      </button>
     `;
     const rBtn = pop.querySelector('#btnRules');
     if (rBtn) rBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openRulesDrawer(); };
@@ -3445,6 +3516,30 @@
       safeSFX.tap();
       window.CL_HOST.setVoiceEnabled(!state.hostVoice);
       hvBtn.setAttribute('aria-checked', state.hostVoice ? 'true' : 'false');
+    };
+    const cbBtn = pop.querySelector('#btnColorblindToggle');
+    if (cbBtn) cbBtn.onclick = () => {
+      safeSFX.tap();
+      state.colorblind = !state.colorblind;
+      document.body.classList.toggle('is-colorblind-mode', state.colorblind);
+      saveState();
+      cbBtn.setAttribute('aria-checked', state.colorblind ? 'true' : 'false');
+      cbBtn.setAttribute('aria-pressed', state.colorblind ? 'true' : 'false');
+      const valEl = cbBtn.querySelector('.cl-tm-val');
+      if (valEl) valEl.textContent = state.colorblind ? t('On', '开') : t('Off', '关');
+      const msg = state.colorblind ? t('Colorblind symbols enabled', '已开启色觉辅助符号') : t('Colorblind symbols disabled', '已关闭色觉辅助符号');
+      announceSr(msg);
+      showToast(msg);
+    };
+    const pkBtn = pop.querySelector('#btnPrintKitMenu');
+    if (pkBtn) pkBtn.onclick = () => {
+      closeTableMenu();
+      safeSFX.tap();
+      if (ART.printTabletopKit && typeof ART.printTabletopKit === 'function') {
+        ART.printTabletopKit(ui.currentGame || g, window.__CL_ACTIVE_PRINT_PAYLOAD__ || null);
+      } else {
+        showToast(t('Printable kit unavailable', '打印组件暂未加载'));
+      }
     };
     return pop;
   }
@@ -3500,6 +3595,44 @@
     return undefined;
   }
 
+  function ensureA11yNodes() {
+    if (!document.querySelector('.cl-skip-link')) {
+      const skip = document.createElement('a');
+      skip.className = 'cl-skip-link';
+      skip.href = '#clApp';
+      skip.textContent = t('Skip to games', '跳转到游戏内容');
+      document.body.prepend(skip);
+    }
+    if (!document.getElementById('clSrAnnouncer')) {
+      const ann = document.createElement('div');
+      ann.id = 'clSrAnnouncer';
+      ann.className = 'cl-sr-only';
+      ann.setAttribute('aria-live', 'polite');
+      document.body.appendChild(ann);
+    }
+  }
+  function announceSr(text) {
+    const el = document.getElementById('clSrAnnouncer');
+    if (!el || !text) return;
+    el.textContent = '';
+    setTimeout(() => { el.textContent = String(text); }, 16);
+  }
+  function showComebackBanner(kind, labelEn, labelZh) {
+    const old = document.querySelector('.cl-comeback-banner');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = `cl-comeback-banner is-${kind === 'comeback' ? 'comeback' : 'streak'}`;
+    el.setAttribute('role', 'status');
+    const txt = t(labelEn || (kind === 'comeback' ? 'COMEBACK!' : 'ON FIRE!'), labelZh || (kind === 'comeback' ? '逆风翻盘！' : '手感火热！'));
+    el.textContent = txt;
+    document.body.appendChild(el);
+    announceSr(txt);
+    if (window.CL_HOST && typeof window.CL_HOST.say === 'function') {
+      window.CL_HOST.say(kind === 'comeback' ? 'shock' : 'hype', labelEn, labelZh, { force: false });
+    }
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 2200);
+  }
+
   function makeCtx(g) {
     const live = LIVE();
     const st = getLiveStatus();
@@ -3525,6 +3658,7 @@
         if (window.CL_HOST && typeof window.CL_HOST.say === 'function') return window.CL_HOST.say(mood, en, zh, opts);
         return false;
       },
+      announceMoment: (kind, labelEn, labelZh) => showComebackBanner(kind, labelEn, labelZh),
       suspenseReveal: (labelEn, labelZh, durationMs, onReveal) => {
         const a = ATMO();
         if (a && typeof a.suspenseReveal === 'function') {
@@ -3563,6 +3697,9 @@
           const nightSummary = recordAndGetNightSummary(g, finalPlayers, finalScores);
           const nextPlGame = (ui.playlist && Array.isArray(ui.playlist.games)) ? ui.playlist.games[ui.playlist.index + 1] : null;
           const res = ART.openVictoryCeremony(Object.assign({
+            slug: g.slug,
+            engine: g.engine,
+            title: gameTitle(g),
             gameName: gameTitle(g),
             players: finalPlayers,
             scores: finalScores,
@@ -3632,21 +3769,32 @@
       }
     };
     const atmo = ATMO();
-    if (!skipCurtain && isSwitchingOrEntering && atmo && typeof atmo.enterStage === 'function') {
-      safeSFX.curtain();
-      try {
-        const world = worldFor(g);
-        atmo.enterStage({
-          title: gameTitle(g),
-          kicker: cueText(g),
-          world,
-          artworkUrl: worldArtUrl(world),
-          onMidpoint: doSwap
-        });
-        return;
-      } catch (_) { /* fallback sync */ }
+    const proceedLaunch = () => {
+      if (!skipCurtain && isSwitchingOrEntering && atmo && typeof atmo.enterStage === 'function') {
+        safeSFX.curtain();
+        try {
+          const world = worldFor(g);
+          atmo.enterStage({
+            title: gameTitle(g),
+            kicker: cueText(g),
+            world,
+            artworkUrl: worldArtUrl(world),
+            onMidpoint: doSwap
+          });
+          return;
+        } catch (_) { /* fallback sync */ }
+      }
+      doSwap();
+    };
+    if ((!ENGINES[g.engine] || !Object.keys(DECKS).length) && window.CL_LOADER && typeof window.CL_LOADER.ensureForGame === 'function') {
+      showToast(t(`Loading ${g.name}…`, `正在加载 ${gameTitle(g)}…`));
+      Promise.resolve(window.CL_LOADER.ensureForGame(g)).then(() => {
+        if (typeof window.__CL_MERGE_DECKS__ === 'function') window.__CL_MERGE_DECKS__();
+        proceedLaunch();
+      }, proceedLaunch);
+      return;
     }
-    doSwap();
+    proceedLaunch();
   }
 
   function requestLeaveGame() { if (ui.stageInteracted) openOverlay({ type: 'leave' }); else { ui.playlist = null; ui.dailyGauntlet = false; exitToHub(); } }
@@ -3738,6 +3886,11 @@
       if (e.key === 'f' || e.key === 'F') { e.preventDefault(); ui.focusMode = !ui.focusMode; const st = document.getElementById('stageView'); if (st) st.classList.toggle('is-focus-mode', ui.focusMode); renderStageChrome(ui.currentGame); return; }
       if (e.key === 't' || e.key === 'T') { e.preventDefault(); toggleTvMode(); renderStageChrome(ui.currentGame); return; }
       if (e.key === 'h' || e.key === 'H') { e.preventDefault(); closeTableMenu(); safeSFX.tap(); openRulesDrawer(); return; }
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault(); closeTableMenu(); safeSFX.tap();
+        if (ART.printTabletopKit && typeof ART.printTabletopKit === 'function') ART.printTabletopKit(ui.currentGame, window.__CL_ACTIVE_PRINT_PAYLOAD__ || null);
+        return;
+      }
       if (e.key === '?') { e.preventDefault(); closeTableMenu(); safeSFX.tap(); openOverlay({ type: 'tutorial', game: ui.currentGame, step: 0, returnToStage: true }); return; }
     }
   });
@@ -3821,8 +3974,15 @@
         }
         return;
       }
-      if (gameParam) {
+    if (gameParam) {
         const g = GAMES.find(x => x.slug === gameParam);
+        if (g) { launchGame(g, false, { skipCurtain: true }); return; }
+      }
+      // Recognize direct SEO game pathname routes (e.g. /word-mole, /daily-stars, /quiz-showdown)
+      const pathParts = String(location.pathname || '').replace(/^\/+|\/+$/g, '').split('/');
+      if (pathParts.length === 1 && pathParts[0] && pathParts[0] !== 'index.html' && pathParts[0] !== 'play-100.html') {
+        const seoSlug = resolveSlug(pathParts[0]);
+        const g = GAMES.find(x => x.slug === seoSlug);
         if (g) { launchGame(g, false, { skipCurtain: true }); return; }
       }
     } catch (_) { /* ignore malformed URL */ }
@@ -3830,6 +3990,7 @@
   }
   window.addEventListener('hashchange', () => handleDeepLinkHash(location.hash));
 
+  ensureA11yNodes();
   injectLayoutCss();
   if (ATMO() && ATMO().setTheme) { try { ATMO().setTheme(state.theme); } catch (_) { /* optional */ } }
   bindLiveEvents();

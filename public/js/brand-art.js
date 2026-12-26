@@ -3049,6 +3049,112 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     CouchLobby 14.0 — Client-Side Printable Tabletop Broadsheet Kit
+     ------------------------------------------------------------------------ */
+  function printTabletopKit(game, payload) {
+    var g = game || {};
+    var p = (payload && typeof payload === 'object') ? payload : {};
+    var isZh = getLang() === 'zh';
+    var tr = function (en, zh) { return isZh ? zh : en; };
+    var slug = String(g.slug || p.slug || '').toLowerCase();
+    var title = escAttr(g.name || p.title || tr('CouchLobby Tabletop Kit', 'CouchLobby 打印桌游套件'));
+    var type = p.type || (slug === 'agent-grid' ? 'agent-grid' : (slug === 'word-mole' ? 'word-mole' : ((slug.indexOf('daily-') === 0 || g.engine === 'E09') ? 'daily' : 'ledger')));
+
+    try {
+      if (typeof document === 'undefined' || !document.body) {
+        return { ok: false, id: 'clPrintSheet', type: type };
+      }
+      var sheet = document.getElementById('clPrintSheet');
+      if (!sheet) {
+        sheet = document.createElement('div');
+        sheet.id = 'clPrintSheet';
+        document.body.appendChild(sheet);
+      }
+      sheet.setAttribute('data-print-ready', '1');
+      sheet.setAttribute('data-print-type', type);
+
+      var dateStr = new Date().toISOString().slice(0, 10);
+      var bodyHtml = '';
+
+      if (type === 'agent-grid' && Array.isArray(p.words) && p.words.length > 0) {
+        var words = p.words.slice(0, 25);
+        var roles = Array.isArray(p.roles) ? p.roles : [];
+        bodyHtml =
+          '<h2>' + tr('Cut-Out 5×5 Tabletop Grid', '5×5 剪裁词卡方阵') + '</h2>' +
+          '<div class="cl-print-grid-5x5">' +
+            words.map(function (w) {
+              return '<div class="cl-print-cut-cell">' + escAttr(String(w || '')) + '</div>';
+            }).join('') +
+          '</div>' +
+          '<div class="cl-print-page-break"></div>' +
+          '<h2>' + tr('Spymaster Secret Key Slip (Fold & Keep Hidden)', '队长机密密钥条（请折起隐藏）') + '</h2>' +
+          '<p class="cl-print-sub">' + tr('First turn:', '先手队伍：') + ' ' + escAttr(String(p.turn || 'blue').toUpperCase()) + '</p>' +
+          '<div class="cl-print-key-5x5">' +
+            words.map(function (w, idx) {
+              var r = String(roles[idx] || 'neutral');
+              var sym = r === 'blue' ? '▲ B' : (r === 'red' ? '◆ R' : (r === 'assassin' || r === 'trap' ? '✕ X' : '● —'));
+              return '<div class="cl-print-key-cell cl-print-role--' + escAttr(r) + '"><strong>' + sym + '</strong><span>' + escAttr(String(w || '')) + '</span></div>';
+            }).join('') +
+          '</div>';
+      } else if (type === 'word-mole') {
+        var count = Math.max(3, Math.min(12, parseInt(p.count, 10) || 6));
+        var cat = escAttr(p.category || tr('Mystery Category', '神秘主题'));
+        var slips = [];
+        for (var i = 0; i < count; i++) {
+          slips.push(
+            '<div class="cl-print-slip">' +
+              '<div class="cl-print-slip-hdr">' + tr('SEAT ', '席位 ') + (i + 1) + ' · ' + cat + '</div>' +
+              '<div class="cl-print-slip-word">' + tr('Write / Reveal Secret Word Here', '请在此写下或盖章秘密词条') + '</div>' +
+              '<div class="cl-print-slip-foot">' + tr('Keep face down · Fold along dashed line', '请背面朝上放置 · 沿虚线折叠') + '</div>' +
+            '</div>'
+          );
+        }
+        bodyHtml =
+          '<h2>' + tr('Cut-Out Secret Role Slips', '剪裁秘密身份纸条') + '</h2>' +
+          '<div class="cl-print-slips-grid">' + slips.join('') + '</div>';
+      } else if (type === 'daily') {
+        var meta = p.gridMeta || {};
+        var size = Math.max(4, Math.min(9, parseInt(meta.size, 10) || 5));
+        var cells = [];
+        for (var c = 0; c < size * size; c++) {
+          cells.push('<div class="cl-print-puzzle-cell"></div>');
+        }
+        bodyHtml =
+          '<h2>' + tr('Morning Chronicle Printable Sheet', '晨报可打印益智纸本') + '</h2>' +
+          '<p class="cl-print-sub">' + tr('Edition #', '期号 #') + escAttr(String(p.dayIdx != null ? p.dayIdx : 1)) + ' · ' + dateStr + '</p>' +
+          '<div class="cl-print-puzzle-grid" style="grid-template-columns:repeat(' + size + ',1fr)">' + cells.join('') + '</div>' +
+          '<div class="cl-print-notes">' + tr('Start Time: ________   Finish Time: ________   Mistakes: ____', '开始时间：________   完成时间：________   失误：____') + '</div>';
+      } else {
+        var ledgerRows = '';
+        for (var lr = 1; lr <= 8; lr++) {
+          ledgerRows += '<tr><td>' + lr + '</td><td>__________________</td><td>_____</td><td>_____</td><td>_____</td><td>_____</td></tr>';
+        }
+        bodyHtml =
+          '<h2>' + tr('Party Prompts & Official Score Ledger', '派对记分册与回合记录') + '</h2>' +
+          '<table class="cl-print-ledger"><thead><tr><th>#</th><th>' + tr('Player', '玩家') + '</th><th>R1</th><th>R2</th><th>R3</th><th>' + tr('Total', '总分') + '</th></tr></thead><tbody>' + ledgerRows + '</tbody></table>';
+      }
+
+      sheet.innerHTML =
+        '<div class="cl-print-frame">' +
+          '<header class="cl-print-masthead">' +
+            '<span>EST. 2026</span>' +
+            '<h1>THE COUCHLOBBY GAZETTE · ' + title + '</h1>' +
+            '<span>' + dateStr + '</span>' +
+          '</header>' +
+          bodyHtml +
+          '<footer class="cl-print-footer">' + tr('CouchLobby · 100 Original Browser Party & Daily Games · Zero Downloads', 'CouchLobby · 100 款原创浏览器派对与每日益智游戏 · 零下载即开即玩') + '</footer>' +
+        '</div>';
+
+      try {
+        if (typeof global.print === 'function') global.print();
+      } catch (e) { /* safe headless fallback */ }
+      return { ok: true, id: 'clPrintSheet', type: type };
+    } catch (e) {
+      return { ok: false, id: 'clPrintSheet', type: type };
+    }
+  }
+
   function renderVictorySlidesHtml(opts) {
     var o = opts || {};
     var isZh = (o.lang || getLang()) === 'zh';
@@ -3143,6 +3249,44 @@
     var hasChallengeBtn = Boolean(o.challengeUrl || typeof o.onChallenge === 'function');
     var hasVoteNextBtn = typeof o.onVoteNext === 'function';
 
+    var analystData = null;
+    if (global.CL_V10 && typeof global.CL_V10.analyzeMatch === 'function') {
+      analystData = global.CL_V10.analyzeMatch({
+        slug: o.slug,
+        title: o.gameName,
+        engine: o.engine,
+        elapsedSec: o.elapsedSec != null ? o.elapsedSec : o.seconds,
+        parSec: o.parSec,
+        mistakes: o.mistakes,
+        guesses: o.guesses,
+        streak: o.streak != null ? o.streak : o.streakCount,
+        caughtMole: o.caughtMole,
+        bluffFools: o.bluffFools,
+        dialOffDeg: o.dialOffDeg,
+        herdHit: o.herdHit,
+        winnerName: o.winnerName,
+        dailyGrid: o.dailyGrid || o.emojiGrid,
+        score: o.score,
+        won: o.won
+      });
+    }
+    var analystHtml = analystData
+      ? (
+        '<div class="cl-barnaby-analyst-card">' +
+          '<div class="cl-analyst-owl" aria-hidden="true">' + hostMascotSvg('celebrate', { size: 46, title: 'Barnaby' }) + '</div>' +
+          '<div class="cl-analyst-body">' +
+            '<div class="cl-analyst-top">' +
+              '<span class="cl-analyst-score cl-mono">' + escAttr(String(analystData.skillScore)) + '/99</span>' +
+              '<span class="cl-analyst-pct">' + escAttr(isZh ? analystData.speedPct.replace('Top ', '前 ') : analystData.speedPct) + '</span>' +
+              '<span class="cl-analyst-badge">' + escAttr(isZh ? analystData.badgeZh : analystData.badgeEn) + '</span>' +
+            '</div>' +
+            '<div class="cl-analyst-sig">' + escAttr(isZh ? ('招牌操作：' + analystData.signatureZh) : ('Signature: ' + analystData.signatureEn)) + '</div>' +
+            '<div class="cl-analyst-quip">' + escAttr(isZh ? analystData.quipZh : analystData.quipEn) + '</div>' +
+          '</div>' +
+        '</div>'
+      )
+      : '';
+
     return (
       '<div class="cl-story-modal" role="dialog" aria-modal="true" aria-label="' + gameName + '">' +
         '<button type="button" class="cl-sheet-close" data-story-close="1" aria-label="' + tr('Close', '关闭') + '">' + UI_ICONS.close + '</button>' +
@@ -3170,9 +3314,12 @@
           '<section class="cl-story-slide" data-slide-idx="2">' +
             '<div class="cl-story-kicker">' + tr('Standings & Keepsake', '榜单与战报卡') + '</div>' +
             '<h3 class="cl-story-subhead">' + tr('Share Tonight’s Result', '保存今夜荣光') + '</h3>' +
+            analystHtml +
             standingsHtml +
             '<div class="cl-story-actions">' +
-              '<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-story-download="1">' + UI_ICONS.award + '<span>' + tr('Download Brag Card PNG', '下载荣光战报图') + '</span></button>' +
+              '<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-story-download="1">' + UI_ICONS.award + '<span>' + tr('Download Gazette PNG', '下载号外战报图') + '</span></button>' +
+              '<button type="button" class="cl-btn cl-btn-ghost" id="btnViralShare" data-story-viral="1">' + UI_ICONS.share + '<span>' + tr('Copy Spoiler-Free Share', '复制无剧透战报') + '</span></button>' +
+              '<button type="button" class="cl-btn cl-btn-ghost" id="btnPrintKit" data-story-print="1">' + UI_ICONS.copy + '<span>' + tr('Print Kit', '打印套件') + '</span></button>' +
               (hasChallengeBtn
                 ? '<button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-story-challenge="1"><span>⚔ ' + tr('Send Challenge Link', '一键下战书') + '</span></button>'
                 : '') +
@@ -3271,6 +3418,45 @@
         downloadBragCard(o);
         var sp = btn.querySelector('span');
         if (sp) sp.textContent = isZh ? '已保存荣光图!' : 'Brag Card Saved!';
+        return;
+      }
+      if (btn.hasAttribute('data-story-viral')) {
+        SFX.tap();
+        var viralText = (global.CL_V10 && typeof global.CL_V10.formatViralShare === 'function')
+          ? global.CL_V10.formatViralShare({
+              lang: isZh ? 'zh' : 'en',
+              title: o.gameName,
+              subtitle: o.subtitle,
+              slug: o.slug,
+              engine: o.engine,
+              dailyGrid: o.dailyGrid || o.emojiGrid,
+              statValue: o.statValue,
+              statLabel: o.statLabel,
+              elapsedSec: o.elapsedSec != null ? o.elapsedSec : o.seconds,
+              parSec: o.parSec,
+              mistakes: o.mistakes,
+              guesses: o.guesses,
+              streak: o.streak != null ? o.streak : o.streakCount,
+              caughtMole: o.caughtMole,
+              bluffFools: o.bluffFools,
+              dialOffDeg: o.dialOffDeg,
+              herdHit: o.herdHit,
+              won: o.won,
+              challengeUrl: o.challengeUrl || ''
+            })
+          : (o.shareText || ('CouchLobby · ' + (o.gameName || 'Game Night')));
+        try {
+          if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+            Promise.resolve(global.navigator.clipboard.writeText(viralText)).catch(function () {});
+          }
+        } catch (e) {}
+        var spV = btn.querySelector('span');
+        if (spV) spV.textContent = isZh ? '无剧透战报已复制!' : 'Viral Share Copied!';
+        return;
+      }
+      if (btn.hasAttribute('data-story-print')) {
+        SFX.stamp();
+        printTabletopKit(o.game || { slug: o.slug, name: o.gameName, engine: o.engine }, o.printPayload || global.__CL_ACTIVE_PRINT_PAYLOAD__ || null);
         return;
       }
       if (btn.hasAttribute('data-story-copy')) {
@@ -3484,6 +3670,7 @@
     getHouseRuleSchema: getHouseRuleSchema,
     getDefaultHouseRules: getDefaultHouseRules,
     downloadBragCard: downloadBragCard,
+    printTabletopKit: printTabletopKit,
     wrapCanvasLines: wrapCanvasLines,
     renderVictorySlidesHtml: renderVictorySlidesHtml,
     openVictoryCeremony: openVictoryCeremony,

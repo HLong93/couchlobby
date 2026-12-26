@@ -72,6 +72,9 @@
           }
         } catch (_) {}
       },
+      onDispose(fn) {
+        if (typeof fn === 'function') unsubs.push(fn);
+      },
       dispose() {
         intervals.forEach((id) => window.clearInterval(id));
         intervals.clear();
@@ -605,7 +608,26 @@
     let lastCtrlSendAt = 0;
     let pendingCtrlTimer = null;
     let pendingCtrlPayload = null;
-    let lastVictoryMeta = { headline: '', dailyGrid: null, score: undefined };
+    let lastVictoryMeta = { headline: '', dailyGrid: null, score: undefined, mistakes: 0, guesses: 0 };
+
+    function setPrintPayload(dayIdxVal, gridMeta) {
+      try {
+        if (typeof window !== 'undefined') {
+          window.__CL_ACTIVE_PRINT_PAYLOAD__ = {
+            type: 'daily',
+            slug: slugKey,
+            title: (game && game.name) || slugKey,
+            dayIdx: Math.max(0, Number(dayIdxVal) || 0),
+            gridMeta: gridMeta || {},
+          };
+        }
+      } catch (_) {}
+    }
+    clean.onDispose(() => {
+      try {
+        if (typeof window !== 'undefined') window.__CL_ACTIVE_PRINT_PAYLOAD__ = null;
+      } catch (_) {}
+    });
 
     function sortStandings(arr) {
       return arr.slice().sort((a, b) => {
@@ -1092,15 +1114,29 @@
       const o = opts || {};
       const gridArr = Array.isArray(o.dailyGrid)
         ? o.dailyGrid
-        : (typeof o.emojiGrid === 'string' && o.emojiGrid.trim() ? o.emojiGrid.trim().split('\n') : undefined);
+        : (typeof o.emojiGrid === 'string' && o.emojiGrid.trim() ? o.emojiGrid.trim().split('\n') : lastVictoryMeta.dailyGrid || undefined);
+      const mistakesNum = Math.max(0, Math.round(Number(o.mistakes != null ? o.mistakes : lastVictoryMeta.mistakes) || 0));
+      const guessesNum = Math.max(0, Math.round(Number(o.guesses != null ? o.guesses : lastVictoryMeta.guesses) || 0));
+      const dailyCnt = getDailySolvedCount();
       lastVictoryMeta = {
         headline: o.headline || lastVictoryMeta.headline,
         dailyGrid: gridArr || lastVictoryMeta.dailyGrid,
         score: o.score !== undefined ? o.score : lastVictoryMeta.score,
+        mistakes: mistakesNum,
+        guesses: guessesNum,
       };
       const chUrl = buildChallengeUrl(ctx, game, { day: o.day || currentDayNum, seconds: elapsedSec, score: o.score });
       return victory(ctx, Object.assign({
+        slug: slugKey,
+        title: (game && game.name) || slugKey,
         gameName: game.name,
+        engine: 'E09',
+        elapsedSec,
+        seconds: elapsedSec,
+        parSec,
+        mistakes: mistakesNum,
+        guesses: guessesNum,
+        stats: { seconds: elapsedSec, score: o.score, mistakes: mistakesNum, guesses: guessesNum },
         statLabel: t('Solve Time', '通关用时'),
         statValue: fmtClock(elapsedSec),
         awardTitle: elapsedSec <= parSec ? t('Under-Par Sprinter', '低于标准速通') : t('Morning Solver', '晨报解谜人'),
@@ -1108,7 +1144,7 @@
         world: 'morning-paper',
         theme: 'paper',
         dailyGrid: gridArr,
-        dailyCount: getDailySolvedCount(),
+        dailyCount: dailyCnt,
       }, o));
     }
 
@@ -1116,13 +1152,24 @@
       dailyWon = true;
       currentDayNum = Number(dayNum || 1);
       if (elapsedSec > 0) savePersonalBest(slug || slugKey, elapsedSec);
-      if (extraMeta) {
-        lastVictoryMeta = Object.assign({}, lastVictoryMeta, extraMeta, { score: extraScore });
-      }
+      const metaObj = Object.assign({}, lastVictoryMeta, extraMeta || {}, {
+        score: extraScore !== undefined ? extraScore : (extraMeta && extraMeta.score !== undefined ? extraMeta.score : lastVictoryMeta.score),
+        slug: slug || slugKey,
+        engine: 'E09',
+        elapsedSec,
+        parSec,
+        dailyCount: getDailySolvedCount(),
+      });
+      lastVictoryMeta = metaObj;
       atmoBurst(ctx, null, 'gold');
       sfx(ctx, 'crowdCheer', 'win');
       if (elapsedSec > 0 && elapsedSec <= parSec) {
         hostQuip(ctx, 'celebrate', `Under-par Morning Chronicle solve! ${fmtClock(elapsedSec)}!`, `低于标准用时通关晨报！${fmtClock(elapsedSec)}！`);
+        try {
+          if (typeof ctx.announceMoment === 'function') {
+            ctx.announceMoment('streak', `Under-Par Solve · ${fmtClock(elapsedSec)}`, `低于标准速通 · ${fmtClock(elapsedSec)}`);
+          }
+        } catch (_) {}
       }
       try {
         if (typeof ctx.markDailySolved === 'function') ctx.markDailySolved(slug, dayNum, elapsedSec, shareText);
@@ -1131,6 +1178,16 @@
         duelVerdictSent = true;
         try { ctx.showDuelVerdict(activeCh, { seconds: elapsedSec, score: extraScore }); } catch (_) {}
       }
+      return {
+        slug: slug || slugKey,
+        engine: 'E09',
+        elapsedSec,
+        parSec,
+        mistakes: Math.max(0, Math.round(Number(metaObj.mistakes) || 0)),
+        guesses: Math.max(0, Math.round(Number(metaObj.guesses) || 0)),
+        dailyGrid: metaObj.dailyGrid || null,
+        dailyCount: getDailySolvedCount(),
+      };
     }
 
     function victoryCardHtml(title, meta, shareText, copyId) {
@@ -1222,6 +1279,7 @@
         else { raceDayIdx = dayIdx; currentDayNum = dayIdx + 1; }
         target = targets[dayIdx].toUpperCase();
         rows = []; curr = ''; status = 'play'; msg = ''; keyState = {}; lastFlipRow = -1;
+        setPrintPayload(dayIdx, { variant: 'daily_five', rows: 6, cols: 5, hintFirst: target[0] });
         render();
         reportRaceProgress({ pct: 0, stepLabel: '0/6', solved: false, mistakes: 0 }, true);
       }
@@ -1307,14 +1365,17 @@
           const gridRows = fiveEmojiRows();
           const sh = fiveShareText();
           const hl = t(`Solved in ${rows.length}/6!`, `第 ${rows.length}/6 次命中！`);
-          markSolved('daily-five', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
-          reportRaceProgress({ pct: 100, stepLabel: `${rows.length}/6`, solved: true, mistakes: Math.max(0, rows.length - 1) }, true);
+          const mCount = Math.max(0, rows.length - 1);
+          markSolved('daily-five', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes: mCount, guesses: rows.length });
+          reportRaceProgress({ pct: 100, stepLabel: `${rows.length}/6`, solved: true, mistakes: mCount }, true);
           msg = t(`Solved in ${rows.length}/6! The word is ${target}.`, `第 ${rows.length}/6 次猜中 ${target}！`);
           clean.setTimeout(() => openDailyVictory({
             headline: hl,
             dailyGrid: gridRows,
             emojiGrid: gridRows.join('\n'),
             shareText: sh,
+            mistakes: mCount,
+            guesses: rows.length,
           }), 700);
         } else if (rows.length >= 6) {
           status = 'lose'; sfx(ctx, 'buzz');
@@ -1353,6 +1414,7 @@
           absent: 'background:#64748B;color:#FFFFFF;border-color:#64748B;',
         };
         const emptyTile = 'background:#FFFFFF;color:#1B1525;border:1.5px solid rgba(27,21,37,.22);box-shadow:0 2px 6px rgba(27,21,37,.08);';
+        const cbStateSym = { correct: '★', present: '◆', absent: '×' };
         const gridRows = [];
         for (let r = 0; r < 6; r++) {
           const isCur = r === rows.length && status === 'play';
@@ -1363,7 +1425,8 @@
             const flipCls = r === lastFlipRow && st ? ' cl-tile-flip cl-tile-flip-3d' : '';
             const delayMs = c * 90;
             const delayStyle = r === lastFlipRow && st ? `--flip-delay:${delayMs}ms;animation-delay:${delayMs}ms;` : '';
-            cells.push(`<div class="cl-wordle-tile${st ? ' is-' + st : ''}${flipCls}" style="${st ? colors[st] : emptyTile}${delayStyle}">${esc(ch)}</div>`);
+            const cbTag = st ? `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:2px;right:4px;font-size:9px;line-height:1;">${cbStateSym[st]}</span>` : '';
+            cells.push(`<div class="cl-wordle-tile${st ? ' is-' + st : ''}${flipCls}" style="position:relative;${st ? colors[st] : emptyTile}${delayStyle}">${esc(ch)}${cbTag}</div>`);
           }
           gridRows.push(`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">${cells.join('')}</div>`);
         }
@@ -1441,6 +1504,7 @@
       const days = (ctx.decks.dailyGroups && ctx.decks.dailyGroups.length) ? ctx.decks.dailyGroups : [];
       const catColors = ['#FDE68A', '#BBF7D0', '#BFDBFE', '#DDD6FE'];
       const catEmojis = ['🟨', '🟩', '🟦', '🟪'];
+      const tierSyms = ['★', '◆', '▲', '●'];
       let dayIdx = 0, solved = [], pool = [], selected = new Set(), mistakes = 4, msg = '', shakeBoard = false, oneAwayToast = false, guessHistory = [];
 
       function groupsEmojiRows() {
@@ -1467,6 +1531,7 @@
         oneAwayToast = false;
         guessHistory = [];
         msg = t('Find 4 groups of 4 related words!', '找出 4 组每组 4 个有关联的词！');
+        setPrintPayload(dayIdx, { variant: 'daily_groups', words: pool.map((x) => x.w), cols: 4, rows: 4 });
         render();
         reportRaceProgress({ pct: 0, stepLabel: '0/4', solved: false, mistakes: 0 }, true);
       }
@@ -1492,14 +1557,17 @@
             const gridRows = groupsEmojiRows();
             const sh = groupsShareText();
             const hl = t('All 4 Threads Unraveled!', '四条暗线全部解开！');
-            markSolved('daily-groups', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
-            reportRaceProgress({ pct: 100, stepLabel: '4/4', solved: true, mistakes: 4 - mistakes }, true);
+            const mUsed = 4 - mistakes;
+            markSolved('daily-groups', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes: mUsed, guesses: guessHistory.length });
+            reportRaceProgress({ pct: 100, stepLabel: '4/4', solved: true, mistakes: mUsed }, true);
             msg = t('All 4 groups solved! Brilliant!', '4 组全部找出！太厉害了！');
             clean.setTimeout(() => openDailyVictory({
               headline: hl,
               dailyGrid: gridRows,
               emojiGrid: gridRows.join('\n'),
               shareText: sh,
+              mistakes: mUsed,
+              guesses: guessHistory.length,
             }), 750);
           } else {
             reportRaceProgress({ pct: Math.round((solved.length / 4) * 100), stepLabel: `${solved.length}/4`, solved: false, mistakes: 4 - mistakes }, false);
@@ -1544,7 +1612,7 @@
             : `<div class="cl-status-banner" style="margin-bottom:12px;">${esc(msg)}</div>`}
           <div style="display:grid;gap:7px;max-width:540px;width:100%;margin:0 auto 10px;">
             ${solved.map((cat) => `<div class="cl-group-solved${cat.fresh ? ' cl-wave-flip' : ''}" style="background:${cat.color};color:#1B1525;border:1.5px solid rgba(27,21,37,.16);border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 14px rgba(27,21,37,.12);">
-              <div style="font-weight:900;font-size:13px;text-transform:uppercase;letter-spacing:.04em;">${esc(cat.name)}</div>
+              <div style="font-weight:900;font-size:13px;text-transform:uppercase;letter-spacing:.04em;"><span class="cl-cb-sym" aria-hidden="true" style="margin-right:5px;">${tierSyms[(cat.ci != null ? cat.ci : 0) % 4]}</span>${esc(cat.name)}</div>
               <div style="font-size:12px;font-weight:700;margin-top:2px;">${cat.words.map(esc).join(' · ')}</div>
             </div>`).join('')}
           </div>
@@ -1570,10 +1638,10 @@
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Difficulty Tiers', '难度色阶')}</div>
             <div style="display:grid;gap:7px;font-size:12px;font-weight:700;">
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#FDE68A;"></span><span>${t('Straightforward', '轻松')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#BBF7D0;"></span><span>${t('Clever', '巧妙')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#BFDBFE;"></span><span>${t('Tricky', '进阶')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#DDD6FE;"></span><span>${t('Devious', '烧脑')}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#FDE68A;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#1B1525;"><span class="cl-cb-sym" aria-hidden="true">★</span></span><span>${t('Straightforward', '轻松')}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#BBF7D0;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#1B1525;"><span class="cl-cb-sym" aria-hidden="true">◆</span></span><span>${t('Clever', '巧妙')}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#BFDBFE;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#1B1525;"><span class="cl-cb-sym" aria-hidden="true">▲</span></span><span>${t('Tricky', '进阶')}</span></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#DDD6FE;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#1B1525;"><span class="cl-cb-sym" aria-hidden="true">●</span></span><span>${t('Devious', '烧脑')}</span></div>
             </div>
           </div>
         `;
@@ -1612,6 +1680,7 @@
     if (v === 'daily_stars') {
       const days = (ctx.decks.dailyStars && ctx.decks.dailyStars.length) ? ctx.decks.dailyStars : [];
       const regPal = ['#FDE68A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#DDD6FE', '#FED7AA'];
+      const regSyms = ['★', '◆', '▲', '●', '■', '✦'];
       const crossSvg = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="#3F3647" stroke-width="2.6" stroke-linecap="round"/></svg>';
       let dayIdx = 0, marks, mode = 'cycle', won = false, undoStack = [], lastPlacedKey = '', draggingCross = false, conflictHits = 0;
 
@@ -1629,6 +1698,7 @@
         const sz = days[dayIdx].size || 6;
         marks = Array.from({ length: sz }, () => Array(sz).fill(0));
         won = false; undoStack = []; lastPlacedKey = ''; draggingCross = false; conflictHits = 0;
+        setPrintPayload(dayIdx, { variant: 'daily_stars', size: sz, regions: days[dayIdx].regions });
         render();
         reportRaceProgress({ pct: 0, stepLabel: `0/${sz}`, solved: false, mistakes: 0 }, true);
       }
@@ -1668,7 +1738,8 @@
           const want = m === 1 ? '1' : (m === 2 ? '2' : '0');
           if (cell.dataset.mv !== want) {
             cell.dataset.mv = want;
-            cell.innerHTML = m === 1 ? `<span class="${k === newStarKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : (m === 2 ? crossSvg : '');
+            const regBadge = `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:2px;left:3px;font-size:10px;line-height:1;pointer-events:none;">${regSyms[p.regions[r][c] % 6]}</span>`;
+            cell.innerHTML = regBadge + (m === 1 ? `<span class="${k === newStarKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : (m === 2 ? crossSvg : ''));
           }
         }
         const statusEl = areaEl.querySelector('#dsStatus');
@@ -1701,7 +1772,7 @@
           const gridRows = starsEmojiRows();
           const sh = `CouchLobby Daily Stars #${dayIdx + 1} ⭐ ${fmtClock(elapsedSec)}`;
           const hl = t('Zero-Conflict Star Solve!', '零冲突星阵通关！');
-          markSolved('daily-stars', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
+          markSolved('daily-stars', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes: conflictHits, guesses: undoStack.length });
           reportRaceProgress({ pct: 100, stepLabel: `${sz}/${sz}`, solved: true, mistakes: conflictHits }, true);
           render();
           clean.setTimeout(() => openDailyVictory({
@@ -1709,6 +1780,8 @@
             dailyGrid: gridRows,
             emojiGrid: gridRows.join('\n'),
             shareText: sh,
+            mistakes: conflictHits,
+            guesses: undoStack.length,
           }), 750);
         } else {
           reportRaceProgress({ pct: Math.min(95, Math.round((validStars / sz) * 100)), stepLabel: `${validStars}/${sz}`, solved: false, mistakes: conflictHits }, false);
@@ -1762,7 +1835,8 @@
                 `border-bottom:${bBottom ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
                 `border-left:${bLeft ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
               ].join(';');
-              return `<button type="button" class="cl-star-cell ${bCls}" data-sr="${r}" data-sc="${c}" data-mv="${m}" style="display:inline-flex;align-items:center;justify-content:center;border-radius:0;${bStyle};${isBad ? 'outline:2.5px solid #DC2626;outline-offset:-3px;' : ''}background:${isBad ? '#FEE2E2' : regPal[rg % 6]};color:${isBad ? '#B91C1C' : '#1B1525'};font-weight:900;cursor:pointer;padding:0;box-sizing:border-box;">${m === 1 ? `<span class="${`${r}-${c}` === lastPlacedKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : m === 2 ? crossSvg : ''}</button>`;
+              const regBadge = `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:2px;left:3px;font-size:10px;line-height:1;pointer-events:none;">${regSyms[rg % 6]}</span>`;
+              return `<button type="button" class="cl-star-cell ${bCls}" data-sr="${r}" data-sc="${c}" data-mv="${m}" style="position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:0;${bStyle};${isBad ? 'outline:2.5px solid #DC2626;outline-offset:-3px;' : ''}background:${isBad ? '#FEE2E2' : regPal[rg % 6]};color:${isBad ? '#B91C1C' : '#1B1525'};font-weight:900;cursor:pointer;padding:0;box-sizing:border-box;">${regBadge}${m === 1 ? `<span class="${`${r}-${c}` === lastPlacedKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : m === 2 ? crossSvg : ''}</button>`;
             })).join('')}
           </div>
           <div class="cl-star-tools" style="display:flex;justify-content:center;gap:6px;flex-wrap:nowrap;">
@@ -1882,6 +1956,7 @@
         path = [[start.r, start.c]];
         won = false; mistakes = 0;
         msg = t('Tap adjacent cells to visit all 25 tiles hitting numbered clues in order!', '从 1 出发点击相邻格走满 25 格并按序经过数字！');
+        setPrintPayload(dayIdx, { variant: 'daily_path', size: days[dayIdx].size || 5, clues: days[dayIdx].clues || [] });
         render();
         const total = (days[dayIdx].size || 5) ** 2;
         reportRaceProgress({ pct: Math.round((1 / total) * 100), stepLabel: `1/${total}`, solved: false, mistakes: 0 }, true);
@@ -1966,10 +2041,11 @@
                   const gridRows = pathEmojiRows(p);
                   const sh = `CouchLobby Daily Path #${dayIdx + 1} · ${total}/${total} · ${fmtClock(elapsedSec)}`;
                   const hl = t('Full 25/25 Ink Line!', '25/25 一笔连通达成！');
-                  markSolved('daily-path', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
+                  markSolved('daily-path', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes, guesses: path.length });
                   reportRaceProgress({ pct: 100, stepLabel: `${total}/${total}`, solved: true, mistakes }, true);
                   msg = t('Path complete! Well done!', '路径完成！');
                   burst(ctx, areaEl);
+                  clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh, mistakes, guesses: path.length }), 700);
                 } else {
                   reportRaceProgress({ pct: Math.round((path.length / total) * 100), stepLabel: `${path.length}/${total}`, solved: false, mistakes }, false);
                 }
@@ -2014,10 +2090,10 @@
             const gridRows = pathEmojiRows(p);
             const sh = `CouchLobby Daily Path #${dayIdx + 1} · ${total}/${total} · ${fmtClock(elapsedSec)}`;
             const hl = t('Full 25/25 Ink Line!', '25/25 一笔连通达成！');
-            markSolved('daily-path', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
+            markSolved('daily-path', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes, guesses: path.length });
             reportRaceProgress({ pct: 100, stepLabel: `${total}/${total}`, solved: true, mistakes }, true);
             msg = t('Complete 25/25 path! Brilliant!', '25/25 全格路径达成！');
-            clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh }), 700);
+            clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh, mistakes, guesses: path.length }), 700);
           } else {
             msg = '';
             reportRaceProgress({ pct: Math.round((path.length / total) * 100), stepLabel: `${path.length}/${total}`, solved: false, mistakes }, false);
@@ -2063,6 +2139,7 @@
         used = (days[dayIdx].numbers || []).map(() => false);
         expr = ''; showSol = false; won = false; tries = 0;
         msg = t('Use each number at most once with + − × ÷ to hit the exact target!', '每个数字最多用一次，通过四则运算命中目标数！');
+        setPrintPayload(dayIdx, { variant: 'daily_target', target: days[dayIdx].target, numbers: (days[dayIdx].numbers || []).slice() });
         render();
         reportRaceProgress({ pct: 0, stepLabel: '0/6', solved: false, mistakes: 0 }, true);
       }
@@ -2150,10 +2227,10 @@
             const gridRows = targetEmojiRows();
             const sh = `CouchLobby Daily Target #${dayIdx + 1} · ${p.target} = ${expr} · ${fmtClock(elapsedSec)}`;
             const hl = t(`Exact Hit: ${p.target}!`, `精准命中 ${p.target}！`);
-            markSolved('daily-target', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
+            markSolved('daily-target', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes: tries, guesses: tries + 1 });
             reportRaceProgress({ pct: 100, stepLabel: `${usedCnt}/${p.numbers.length}`, solved: true, mistakes: tries }, true);
             msg = t(`EXACT HIT! ${p.target}! +5 pts`, `精准命中 ${p.target}！+5 分！`);
-            clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh }), 700);
+            clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh, mistakes: tries, guesses: tries + 1 }), 700);
           } else {
             tries++;
             sfx(ctx, 'error');
@@ -2191,6 +2268,7 @@
         outer = p.letters.filter((ch) => ch !== p.center);
         word = ''; found = []; showAll = false; misses = 0;
         msg = t(`Build 4+ letter words using center "${p.center}"!`, `用中心字母「${p.center}」拼出 4 字母以上单词！`);
+        setPrintPayload(dayIdx, { variant: 'daily_hive', center: p.center, letters: (p.letters || []).slice() });
         render();
         reportRaceProgress({ pct: 0, stepLabel: `0/${(p.validWords || []).length || 1}`, solved: false, mistakes: 0 }, true);
       }
@@ -2227,13 +2305,15 @@
             const gridRows = hiveEmojiRows(p);
             const sh = `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${total} words · ${fmtClock(elapsedSec)}`;
             const hl = t(`Pangram: ${w}!`, `全字母词：${w}！`);
-            markSolved('daily-hive', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
+            markSolved('daily-hive', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes: misses, guesses: found.length + misses });
             reportRaceProgress({ pct: 100, stepLabel: `${found.length}/${total}`, solved: true, mistakes: misses }, true);
             clean.setTimeout(() => openDailyVictory({
               headline: hl,
               dailyGrid: gridRows,
               emojiGrid: gridRows.join('\n'),
               shareText: sh,
+              mistakes: misses,
+              guesses: found.length + misses,
             }), 700);
           } else {
             reportRaceProgress({ pct, stepLabel: `${found.length}/${total}`, solved: false, mistakes: misses }, false);
@@ -2340,6 +2420,7 @@
         curR = 0; curC = 0; dir = 'across';
         won = false; checked = false; checkMisses = 0;
         msg = t('Fill the 5×5 grid — tap an active square to flip Across/Down!', '填满 5×5 字格 — 再次点击当前格可切换横/竖方向！');
+        setPrintPayload(dayIdx, { variant: 'daily_mini', size: sz, acrossClues: (days[dayIdx].acrossClues || []).slice(), downClues: (days[dayIdx].downClues || []).slice() });
         render();
         reportRaceProgress({ pct: 0, stepLabel: `0/${sz * sz}`, solved: false, mistakes: 0 }, true);
       }
@@ -2357,7 +2438,7 @@
           const gridRows = Array.from({ length: sz }, () => '🟩'.repeat(sz));
           const sh = `CouchLobby Daily Mini #${dayIdx + 1} · 25/25 · ${fmtClock(elapsedSec)}`;
           const hl = t('Mini Crossword Solved!', '填字游戏满分通关！');
-          markSolved('daily-mini', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows });
+          markSolved('daily-mini', dayIdx + 1, sh, undefined, { headline: hl, dailyGrid: gridRows, mistakes: checkMisses, guesses: checkMisses + 1 });
           reportRaceProgress({ pct: 100, stepLabel: `${sz * sz}/${sz * sz}`, solved: true, mistakes: checkMisses }, true);
           msg = t('Mini crossword complete! 25/25!', '填字完成！25/25 全对！');
           clean.setTimeout(() => openDailyVictory({
@@ -2365,6 +2446,8 @@
             dailyGrid: gridRows,
             emojiGrid: gridRows.join('\n'),
             shareText: sh,
+            mistakes: checkMisses,
+            guesses: checkMisses + 1,
           }), 700);
         } else {
           checkMisses++;
@@ -2522,6 +2605,7 @@
       else { raceDayIdx = dayIdx; currentDayNum = dayIdx + 1; }
       found = []; score = 0; showTiers = false; dailyWonShown = false; misses = 0;
       msg = t('Name a rarer valid answer to earn more points! (Common +1, Uncommon +2, Rare +4)', '越冷门越拿高分！（常见 +1 / 少见 +2 / 稀有 +4）');
+      setPrintPayload(dayIdx, { variant: 'daily_rarity', prompt: (days[dayIdx] && days[dayIdx].prompt) || '' });
       render();
       reportRaceProgress({ pct: 0, stepLabel: '0/6', solved: false, mistakes: 0 }, true);
     }
@@ -2552,11 +2636,11 @@
           const gridRows = rarityEmojiRows();
           const sh = `CouchLobby Daily Rarity #${dayIdx + 1} · ${score} pts · ${found.length} picks · ${fmtClock(elapsedSec)}`;
           const hl = t(tier === 'rare' ? `Rare Gem: ${val}!` : `${score} Points Reached!`, tier === 'rare' ? `稀有宝藏：${val}！` : `达成 ${score} 分！`);
-          markSolved('daily-rarity', dayIdx + 1, sh, score, { headline: hl, dailyGrid: gridRows });
+          markSolved('daily-rarity', dayIdx + 1, sh, score, { headline: hl, dailyGrid: gridRows, mistakes: misses, guesses: found.length + misses });
           reportRaceProgress({ pct: 100, stepLabel: `${score}/6`, solved: true, mistakes: misses }, true);
           if (!dailyWonShown) {
             dailyWonShown = true;
-            clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh, score }), 750);
+            clean.setTimeout(() => openDailyVictory({ headline: hl, dailyGrid: gridRows, emojiGrid: gridRows.join('\n'), shareText: sh, score, mistakes: misses, guesses: found.length + misses }), 750);
           }
         } else {
           reportRaceProgress({ pct: Math.min(90, Math.round((score / 6) * 100)), stepLabel: `${score}/6`, solved: false, mistakes: misses }, false);

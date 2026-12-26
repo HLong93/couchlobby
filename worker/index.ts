@@ -1,9 +1,12 @@
-// Cloudflare Worker entry point for CouchLobby Live Rooms, SSR Guides, SEO endpoints, and SPA fallback.
-// Zero external npm dependencies. Zero CDN calls.
+// Cloudflare Worker entry point for CouchLobby 14.0:
+// Live Rooms (DO relay), Edge SSR SEO injection, Dynamic 1200x630 /og/*.svg cards,
+// 100 /<slug>/rules pages, 16 /collections/* hubs, /guides/*, /about, /pricing, /privacy, /terms, /ads.txt.
+// Zero external npm dependencies. Zero CDN calls. Zero banned trademarks.
 
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
+import type { GameDefinition } from "../src/types.ts";
 
 export { PartyRoomDO };
 
@@ -24,6 +27,14 @@ interface GuideEntry {
   approxWords?: number;
 }
 
+interface CollectionDef {
+  slug: string;
+  title: string;
+  kicker: string;
+  description: string;
+  filter: (g: GameDefinition) => boolean;
+}
+
 interface WorkerEnv {
   PARTY_ROOM: {
     idFromName(name: string): unknown;
@@ -39,6 +50,51 @@ const GUIDES: GuideEntry[] = Array.isArray((guidesData as { guides?: GuideEntry[
   ? (guidesData as { guides: GuideEntry[] }).guides
   : [];
 
+const SLUG_ALIASES: Record<string, string> = { "quiz-showdown": "relay-trivia" };
+
+const LIVE_SYNC_SET = new Set<string>([
+  "word-mole", "place-sleuth", "night-village", "odd-question-out",
+  "wit-duel", "bluffopedia", "most-likely-deck", "split-dilemma", "hot-take-court",
+  "mind-dial", "majority-mind", "closer-year", "blind-top-ten",
+  "relay-trivia", "flash-buzzer",
+  "agent-grid", "single-clue-coop", "forbidden-words", "forehead-act",
+  "daily-five", "daily-groups", "daily-stars", "daily-path",
+  "daily-target", "daily-hive", "daily-rarity", "daily-mini",
+  "choice-wheel",
+]);
+
+const ENGINE_LABELS: Record<string, { kicker: string; accent: string }> = {
+  E01: { kicker: "SOCIAL DEDUCTION", accent: "#5CE0A8" },
+  E02: { kicker: "COMEDY & CROWD VOTE", accent: "#FF8A7A" },
+  E03: { kicker: "SKETCH & DRAWING", accent: "#A5B4FC" },
+  E04: { kicker: "SPECTRUM & HERD MIND", accent: "#4FE3CE" },
+  E05: { kicker: "BUZZER & SPEED TRIVIA", accent: "#FF707A" },
+  E06: { kicker: "TEAM WORD GRIDS", accent: "#F6C860" },
+  E07: { kicker: "CARDS & DICE", accent: "#FB8DA0" },
+  E08: { kicker: "STRATEGY BOARDS", accent: "#5CE0B2" },
+  E09: { kicker: "MORNING CHRONICLE DAILY", accent: "#C97D10" },
+  E10: { kicker: "HOST & ICEBREAKERS", accent: "#FFA566" },
+};
+
+const COLLECTIONS: CollectionDef[] = [
+  { slug: "two-player-games", title: "Best 2-Player Browser Games", kicker: "DUO DUELS", description: "Cozy head-to-head word clues, dial reads, and strategy boards built for two players on one couch or two phones.", filter: (g) => g.minPlayers <= 2 && g.maxPlayers >= 2 },
+  { slug: "discord-games", title: "Free Browser Games for Voice Calls", kicker: "VOICE CHANNELS", description: "Zero-download deduction, bluffing, and word grids designed for lively voice-chat nights with friends.", filter: (g) => LIVE_SYNC_SET.has(g.slug) || g.engine === "E01" || g.engine === "E02" || g.engine === "E06" },
+  { slug: "zoom-office-icebreakers", title: "5-Minute Team Video-Call Icebreakers", kicker: "REMOTE TEAMS", description: "PG workplace-safe prompts, consensus dials, and speed rounds that warm up distributed teams in minutes.", filter: (g) => g.modes.includes("room_code") && (g.engine === "E02" || g.engine === "E04" || g.engine === "E05" || g.engine === "E10") },
+  { slug: "one-phone-pass-and-play", title: "One-Phone Pass-and-Play Party Games", kicker: "SINGLE DEVICE", description: "No Wi-Fi needed: pass one phone around the table with sealed hold-to-peek cards and crisp turns.", filter: (g) => g.modes.includes("pass_and_play") },
+  { slug: "tv-couch-party-games", title: "Living-Room TV Couch Party Games", kicker: "10-FOOT CINEMA", description: "Cast the room to your TV while phones act as secret word cards, buzzers, and voting paddles.", filter: (g) => LIVE_SYNC_SET.has(g.slug) || g.engine === "E01" || g.engine === "E02" || g.engine === "E04" || g.engine === "E05" },
+  { slug: "large-group-games", title: "Large Group Party Games (8–16+ Players)", kicker: "BIG CROWDS", description: "High-energy voting, crowd polls, and audience-enabled games built for reunions, clubs, and big rooms.", filter: (g) => g.maxPlayers >= 10 },
+  { slug: "free-daily-puzzles", title: "8 Free Daily Brain Puzzles", kicker: "MORNING CHRONICLE", description: "Fresh daily word, logic, grouping, path, hive, math, trivia, and mini-grid puzzles with live race mode.", filter: (g) => g.engine === "E09" },
+  { slug: "social-deduction-games", title: "Free Social Deduction & Bluffing Games", kicker: "PILLAR I · E01", description: "Hidden words, secret roles, village dawn reveals, and sly alibi checks for sharp-eyed circles.", filter: (g) => g.engine === "E01" },
+  { slug: "word-association-games", title: "Clever Word Association & Team Clue Games", kicker: "PILLAR IV · E06", description: "Spymaster grids, single-clue co-op, rapid word sprints, and forbidden-word rounds.", filter: (g) => g.engine === "E06" },
+  { slug: "family-game-night", title: "Family-Safe PG Game Night Favorites", kicker: "ALL AGES", description: "100% clean, witty, multigenerational browser games ready for grandparents, teens, and kids.", filter: (g) => g.batch === "P0" || g.engine === "E03" || g.engine === "E08" || g.engine === "E09" },
+  { slug: "couples-games", title: "Cozy Couples Night Games & Mind Reads", kicker: "DATE NIGHT", description: "Playful spectrum dials, quick logic duels, and conversation sparks crafted for two.", filter: (g) => g.minPlayers <= 2 && (g.engine === "E04" || g.engine === "E08" || g.engine === "E09" || g.engine === "E10") },
+  { slug: "classroom-games", title: "Classroom & Workshop Browser Games", kicker: "SCHOOL SAFE", description: "Zero-install, zero-signup PG games teachers run in ten seconds on a projector or smartboard.", filter: (g) => g.engine === "E05" || g.engine === "E06" || g.engine === "E09" || g.engine === "E10" },
+  { slug: "holiday-party-games", title: "Holiday & Dinner Party Crowd Pleasers", kicker: "HOST PICKS", description: "Big-laugh prompts, rapid guessing, and easy one-round icebreakers for festive tables.", filter: (g) => g.engine === "E02" || g.engine === "E03" || g.engine === "E04" || g.engine === "E10" },
+  { slug: "road-trip-games", title: "Offline-Ready Road Trip & Waiting-Room Games", kicker: "ZERO DOWNLOAD", description: "Fast verbal prompts, dice tables, and single-device rounds that keep everyone engaged anywhere.", filter: (g) => g.modes.includes("pass_and_play") && g.engine !== "E03" },
+  { slug: "quick-5-minute-games", title: "Quick 5-Minute Spark Games", kicker: "FAST ROUNDS", description: "Jump straight into buzzers, quick sketches, and snap polls when you only have five minutes.", filter: (g) => g.engine === "E05" || g.engine === "E09" || g.engine === "E10" || g.batch === "P0" },
+  { slug: "live-multiplayer-games", title: "Live Multi-Device Synced Party Games", kicker: "LIVE ROOMS", description: "Every game featuring real-time WebSocket phone controllers, secret card isolation, and TV sync.", filter: (g) => LIVE_SYNC_SET.has(g.slug) },
+];
+
 function escapeHtml(raw: unknown): string {
   return String(raw ?? "")
     .replace(/&/g, "&amp;")
@@ -52,21 +108,42 @@ function escapeXml(raw: unknown): string {
   return escapeHtml(raw);
 }
 
-function renderSectionBody(body: string): string {
-  const escaped = escapeHtml(body);
-  return escaped.replace(/\[\/([a-z0-9-]+)\]\(\/([a-z0-9-]+)\)/g, (_, label: string, slug: string) => {
-    return `<a class="cl-inline-link" href="/?play=${encodeURIComponent(slug)}">/${escapeHtml(label)}</a>`;
-  });
-}
-
 function safeJsonLd(obj: unknown): string {
   return JSON.stringify(obj).replace(/<\//g, "<\\/");
 }
 
-function guideLayout(title: string, description: string, canonical: string, jsonLd: unknown[], bodyHtml: string): string {
-  const ldTags = jsonLd
-    .map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`)
-    .join("\n");
+function resolveGame(slug: string): GameDefinition | undefined {
+  const s = String(slug ?? "").trim().toLowerCase();
+  const canonical = SLUG_ALIASES[s] ?? s;
+  return getGameBySlug(canonical);
+}
+
+function formatPlayersEn(g: GameDefinition): string {
+  if (g.minPlayers === g.maxPlayers) return `${g.minPlayers} player${g.minPlayers === 1 ? "" : "s"}`;
+  return `${g.minPlayers}–${g.maxPlayers} players`;
+}
+
+function formatDurationEn(g: GameDefinition): string {
+  const m = String(g.durationLabel ?? "").match(/(\d+(?:[–-]\d+)?)/);
+  return m ? `${m[1]} min` : "5–10 min";
+}
+
+function renderSectionBody(body: string): string {
+  const escaped = escapeHtml(body);
+  return escaped.replace(/\[\/([a-z0-9-]+)\]\(\/([a-z0-9-]+)\)/g, (_, label: string, slug: string) => {
+    return `<a class="cl-inline-link" href="/${encodeURIComponent(slug)}">/${escapeHtml(label)}</a>`;
+  });
+}
+
+function pageLayout(
+  title: string,
+  description: string,
+  canonical: string,
+  ogImage: string,
+  jsonLd: unknown[],
+  bodyHtml: string
+): string {
+  const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -77,32 +154,43 @@ function guideLayout(title: string, description: string, canonical: string, json
 <link rel="canonical" href="${escapeHtml(canonical)}" />
 <meta property="og:title" content="${escapeHtml(title)}" />
 <meta property="og:description" content="${escapeHtml(description)}" />
-<meta property="og:type" content="article" />
+<meta property="og:type" content="website" />
 <meta property="og:url" content="${escapeHtml(canonical)}" />
+<meta property="og:image" content="${escapeHtml(ogImage)}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="${escapeHtml(title)}" />
+<meta name="twitter:description" content="${escapeHtml(description)}" />
+<meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
 <style>
-  :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#B83B2A;--accent-ink:#FFF9F5;--gold:#B8862B;}
-  @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#E05D4B;--accent-ink:#160F12;--gold:#E8B95B;}}
+  :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
+  @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.65;}
-  .wrap{max-width:860px;margin:0 auto;padding:24px 18px 64px;}
+  .wrap{max-width:920px;margin:0 auto;padding:24px 18px 64px;}
   header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 22px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
   .brand{font-family:Georgia,"Iowan Old Style",serif;font-weight:700;font-size:1.3rem;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:8px;}
   .brand-star{color:var(--gold);}
   .nav-links{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
-  .nav-links a{color:var(--muted);text-decoration:none;font-size:.92rem;font-weight:600;}
+  .nav-links a{color:var(--muted);text-decoration:none;font-size:.9rem;font-weight:600;}
   .nav-links a:hover{color:var(--ink);}
-  .cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px;font-size:.94rem;}
-  .cta-sm{padding:7px 14px;font-size:.85rem;}
-  h1{font-family:Georgia,"Iowan Old Style",serif;font-size:clamp(1.75rem,3.6vw,2.45rem);line-height:1.18;margin:26px 0 12px;}
-  h2{font-family:Georgia,"Iowan Old Style",serif;font-size:1.3rem;margin:28px 0 8px;}
+  .cta,.nav-links a.cta,.nav-links a.cta:hover,header a.cta,a.cta:hover{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px;font-size:.94rem;}
+  .cta-sm,.nav-links a.cta-sm{padding:7px 14px;font-size:.85rem;}
+  .cta-ghost,.nav-links a.cta-ghost,.nav-links a.cta-ghost:hover,header a.cta-ghost,a.cta-ghost:hover{background:transparent;color:var(--ink);border:1px solid var(--line);}
+  .kicker{font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:800;margin-top:22px;}
+  h1{font-family:Georgia,"Iowan Old Style",serif;font-size:clamp(1.75rem,3.6vw,2.45rem);line-height:1.18;margin:10px 0 12px;}
+  h2{font-family:Georgia,"Iowan Old Style",serif;font-size:1.3rem;margin:28px 0 10px;}
   p{margin:0 0 14px;}
-  .lead{font-size:1.08rem;color:var(--muted);margin-bottom:24px;}
-  .card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:20px 0;}
+  ul,ol{margin:0 0 16px;padding-left:22px;}
+  li{margin-bottom:6px;}
+  .lead{font-size:1.06rem;color:var(--muted);margin-bottom:22px;}
+  .card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:20px 0;}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit;}
   .card:hover{border-color:var(--accent);}
   .card-title{font-family:Georgia,"Iowan Old Style",serif;font-weight:700;font-size:1.05rem;line-height:1.25;}
-  .card-meta{font-size:.82rem;color:var(--muted);}
+  .card-meta{font-size:.84rem;color:var(--muted);}
+  .card-popular{border:2px solid var(--gold);}
+  .price{font-family:Georgia,"Iowan Old Style",serif;font-size:2rem;font-weight:700;margin:4px 0;}
   .game-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 24px;}
   .chip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:.88rem;font-weight:600;color:var(--ink);text-decoration:none;}
   .chip:hover{border-color:var(--accent);}
@@ -110,7 +198,10 @@ ${ldTags}
   .cta-box{margin-top:34px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;}
   .crumb{font-size:.84rem;color:var(--muted);margin-top:16px;}
   .crumb a{color:var(--muted);text-decoration:none;}
+  .meta-row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 20px;font-size:.86rem;color:var(--muted);font-weight:600;}
   footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
+  footer a:hover{color:var(--ink);}
 </style>
 </head>
 <body>
@@ -118,19 +209,373 @@ ${ldTags}
   <header>
     <a class="brand" href="/"><span class="brand-star">&#10022;</span>CouchLobby</a>
     <nav class="nav-links">
-      <a href="/guides">Party Guides</a>
-      <a href="/?tab=daily">Daily Puzzles</a>
+      <a href="/collections">Collections</a>
+      <a href="/guides">Guides</a>
+      <a href="/pricing">Host Pass</a>
       <a class="cta cta-sm" href="/">Open Lobby</a>
     </nav>
   </header>
   ${bodyHtml}
   <footer>
-    <span>CouchLobby — 100 Free Original Browser Party Games</span>
-    <span>No download &middot; No forced signup &middot; Family-safe PG decks</span>
+    <div>
+      <a href="/collections">Collections</a>
+      <a href="/guides">Guides</a>
+      <a href="/about">About</a>
+      <a href="/pricing">Host Pass</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </div>
+    <span>CouchLobby &middot; 100 Free Original Browser Party Games</span>
   </footer>
 </div>
 </body>
 </html>`;
+}
+
+function renderOgSvg(origin: string, slug: string): string {
+  const isHome = slug === "home" || slug === "";
+  const game = isHome ? undefined : resolveGame(slug);
+  const isDaily = game?.engine === "E09";
+  const engineMeta = game ? (ENGINE_LABELS[game.engine] ?? { kicker: "PARTY GAME", accent: "#F4C35C" }) : { kicker: "GRAND GAME SALON", accent: "#F4C35C" };
+
+  const titleRaw = game ? game.name : "CouchLobby — 100 Free Party Games";
+  const subRaw = game
+    ? `${formatPlayersEn(game)}  ·  ${formatDurationEn(game)}  ·  Zero Downloads`
+    : "Zero Downloads · Play on Phones & TV · 8 Daily Puzzles";
+  const kickerRaw = game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
+
+  const titleSize = titleRaw.length > 26 ? 54 : titleRaw.length > 18 ? 64 : 74;
+  const bg1 = isDaily ? "#FAF4E8" : "#140F1E";
+  const bg2 = isDaily ? "#EFE4CE" : "#251A38";
+  const ink = isDaily ? "#1B1410" : "#F8F2E6";
+  const muted = isDaily ? "#5A4D41" : "#CFC3D9";
+  const border = isDaily ? "#C99A3B" : "#E8B95B";
+  const accent = isDaily ? "#B83B2A" : engineMeta.accent;
+
+  const cleanOrigin = origin.replace(/^https?:\/\//i, "");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${escapeXml(titleRaw)}">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${bg1}"/>
+      <stop offset="100%" stop-color="${bg2}"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="84%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="${accent}" stop-opacity="${isDaily ? "0.14" : "0.22"}"/>
+      <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect x="28" y="28" width="1144" height="574" rx="26" fill="none" stroke="${border}" stroke-opacity="0.65" stroke-width="2.5"/>
+  <rect x="42" y="42" width="1116" height="546" rx="18" fill="none" stroke="${border}" stroke-opacity="0.28" stroke-width="1.2"/>
+
+  <!-- Brand -->
+  <g transform="translate(86,96)">
+    <path d="M16,0 L19.5,10.5 L30,14 L19.5,17.5 L16,28 L12.5,17.5 L2,14 L12.5,10.5 Z" fill="#F4C35C"/>
+    <text x="44" y="23" font-family="Georgia, serif" font-size="30" font-weight="700" fill="${ink}">CouchLobby</text>
+  </g>
+
+  <!-- Kicker Pill -->
+  <g transform="translate(86,192)">
+    <rect width="${Math.max(210, kickerRaw.length * 13 + 38)}" height="42" rx="21" fill="${accent}" fill-opacity="${isDaily ? "0.12" : "0.2"}" stroke="${accent}" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text x="20" y="27" font-family="system-ui, sans-serif" font-size="18" font-weight="800" letter-spacing="2" fill="${accent}">${escapeXml(kickerRaw)}</text>
+  </g>
+
+  <!-- Main Title -->
+  <text x="86" y="330" font-family="Georgia, serif" font-size="${titleSize}" font-weight="700" fill="${ink}">${escapeXml(titleRaw)}</text>
+  <text x="86" y="394" font-family="system-ui, sans-serif" font-size="28" font-weight="600" fill="${muted}">${escapeXml(subRaw)}</text>
+
+  <!-- Bottom CTA bar -->
+  <g transform="translate(86,478)">
+    <rect width="340" height="64" rx="32" fill="${isDaily ? "#B83B2A" : "#E8B95B"}"/>
+    <text x="170" y="41" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="${isDaily ? "#FFF9F5" : "#181122"}">Play Free Instantly &#8594;</text>
+    <text x="372" y="40" font-family="system-ui, sans-serif" font-size="22" font-weight="600" fill="${muted}">${escapeXml(cleanOrigin)}</text>
+  </g>
+
+  <!-- Stylized Barnaby Brass Owl Crest -->
+  <g transform="translate(915,175)">
+    <circle cx="105" cy="135" r="118" fill="${border}" fill-opacity="0.1"/>
+    <ellipse cx="105" cy="150" rx="76" ry="86" fill="#D99B2E" stroke="#7A4C08" stroke-width="4"/>
+    <ellipse cx="105" cy="176" rx="48" ry="50" fill="#F8E2A6" fill-opacity="0.9"/>
+    <polygon points="56,78 44,34 86,62" fill="#C9881E" stroke="#7A4C08" stroke-width="3.5" stroke-linejoin="round"/>
+    <polygon points="154,78 166,34 124,62" fill="#C9881E" stroke="#7A4C08" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="78" cy="116" r="24" fill="#FFFDF8" stroke="#1B1226" stroke-width="5"/>
+    <circle cx="132" cy="116" r="24" fill="#FFFDF8" stroke="#1B1226" stroke-width="5"/>
+    <circle cx="78" cy="116" r="9" fill="#1B1226"/>
+    <circle cx="132" cy="116" r="9" fill="#1B1226"/>
+    <circle cx="82" cy="112" r="3" fill="#FFF"/>
+    <circle cx="136" cy="112" r="3" fill="#FFF"/>
+    <polygon points="105,130 92,148 118,148" fill="#8C540B"/>
+    <polygon points="84,218 105,228 84,238" fill="#A82127"/>
+    <polygon points="126,218 105,228 126,238" fill="#A82127"/>
+    <circle cx="105" cy="228" r="7" fill="#7D1419"/>
+  </g>
+</svg>`;
+}
+
+function injectAppSeo(html: string, origin: string, game?: GameDefinition): string {
+  const isHome = !game;
+  const slug = game ? game.slug : "home";
+  const canonical = isHome ? `${origin}/` : `${origin}/${encodeURIComponent(game.slug)}`;
+  const title = isHome
+    ? "CouchLobby — 100 Free Browser Party Games & Daily Puzzles"
+    : (game.seoTitle || `${game.name} — Free Online Party Game | CouchLobby`);
+  const description = isHome
+    ? "Play 100 original, family-safe browser party games and 8 daily brain puzzles with live multi-device room sync, TV mode, and zero downloads."
+    : (game.seoDescription || game.tagline || `Play ${game.name} free in your browser.`);
+  const ogImage = `${origin}/og/${encodeURIComponent(slug)}.svg`;
+
+  const jsonLdBlocks: unknown[] = isHome
+    ? [
+        { "@context": "https://schema.org", "@type": "WebSite", name: "CouchLobby", url: `${origin}/`, description },
+        { "@context": "https://schema.org", "@type": "Organization", name: "CouchLobby", url: `${origin}/`, logo: `${origin}/og/home.svg` },
+        {
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          name: "CouchLobby 100 Free Browser Party Games",
+          numberOfItems: GAMES_REGISTRY.length,
+          itemListElement: GAMES_REGISTRY.slice(0, 25).map((g, idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            name: g.name,
+            url: `${origin}/${encodeURIComponent(g.slug)}`,
+          })),
+        },
+      ]
+    : [
+        {
+          "@context": "https://schema.org",
+          "@type": "VideoGame",
+          name: game.name,
+          description,
+          url: canonical,
+          image: ogImage,
+          gamePlatform: "Web Browser",
+          applicationCategory: "Game",
+          operatingSystem: "Any",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          numberOfPlayers: { "@type": "QuantitativeValue", minValue: game.minPlayers, maxValue: game.maxPlayers },
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "CouchLobby", item: `${origin}/` },
+            { "@type": "ListItem", position: 2, name: game.name, item: canonical },
+          ],
+        },
+        ...(Array.isArray(game.faqs) && game.faqs.length > 0
+          ? [{
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              mainEntity: game.faqs.map((f) => ({
+                "@type": "Question",
+                name: f.q,
+                acceptedAnswer: { "@type": "Answer", text: f.a },
+              })),
+            }]
+          : []),
+      ];
+
+  const metaTags = [
+    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+    `<meta property="og:type" content="${isHome ? "website" : "article"}" />`,
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+    `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`,
+    ...jsonLdBlocks.map((b) => `<script type="application/ld+json">${safeJsonLd(b)}</script>`),
+  ].join("\n");
+
+  const related = game
+    ? GAMES_REGISTRY.filter((g) => g.engine === game.engine && g.slug !== game.slug).slice(0, 8)
+    : [];
+
+  const noscriptHtml = isHome
+    ? `<noscript class="cl-seo-noscript"><main><h1>CouchLobby — 100 Free Browser Party Games</h1><p>${escapeHtml(description)}</p><nav><a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></main></noscript>`
+    : `<noscript class="cl-seo-noscript"><main><h1>${escapeHtml(game.name)}</h1><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</main></noscript>`;
+
+  let out = html;
+  // Remove existing canonical / OG / Twitter tags we are replacing to avoid dupes
+  out = out.replace(/<link[^>]+rel=["']canonical["'][^>]*>\s*/gi, "");
+  out = out.replace(/<meta[^>]+property=["']og:[^"']+["'][^>]*>\s*/gi, "");
+  out = out.replace(/<meta[^>]+name=["']twitter:[^"']+["'][^>]*>\s*/gi, "");
+  out = out.replace(/<noscript[^>]+class=["']cl-seo-noscript["'][^>]*>[\s\S]*?<\/noscript>\s*/gi, "");
+
+  if (/<title>[\s\S]*?<\/title>/i.test(out)) {
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+  } else {
+    out = out.replace(/<head([^>]*)>/i, `<head$1>\n<title>${escapeHtml(title)}</title>`);
+  }
+
+  if (/<meta[^>]+name=["']description["'][^>]*>/i.test(out)) {
+    out = out.replace(/<meta[^>]+name=["']description["'][^>]*>/i, `<meta name="description" content="${escapeHtml(description)}" />`);
+  } else {
+    out = out.replace(/<\/head>/i, `<meta name="description" content="${escapeHtml(description)}" />\n</head>`);
+  }
+
+  out = out.replace(/<\/head>/i, `${metaTags}\n</head>`);
+  out = out.replace(/<body([^>]*)>/i, `<body$1>\n${noscriptHtml}`);
+  return out;
+}
+
+function renderGameRulesPage(origin: string, game: GameDefinition): string {
+  const canonical = `${origin}/${encodeURIComponent(game.slug)}/rules`;
+  const ogImage = `${origin}/og/${encodeURIComponent(game.slug)}.svg`;
+  const meta = ENGINE_LABELS[game.engine] ?? { kicker: "PARTY GAME", accent: "#F4C35C" };
+  const related = GAMES_REGISTRY.filter((g) => g.engine === game.engine && g.slug !== game.slug).slice(0, 8);
+
+  const jsonLd: unknown[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: `How to Play ${game.name}`,
+      description: game.tagline,
+      step: (game.howToPlay ?? []).map((text, idx) => ({
+        "@type": "HowToStep",
+        position: idx + 1,
+        text,
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "CouchLobby", item: `${origin}/` },
+        { "@type": "ListItem", position: 2, name: game.name, item: `${origin}/${encodeURIComponent(game.slug)}` },
+        { "@type": "ListItem", position: 3, name: "Rules", item: canonical },
+      ],
+    },
+    ...(Array.isArray(game.faqs) && game.faqs.length > 0
+      ? [{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: game.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }]
+      : []),
+  ];
+
+  const body = `
+    <div class="crumb"><a href="/">CouchLobby</a> &rsaquo; <a href="/${encodeURIComponent(game.slug)}">${escapeHtml(game.name)}</a> &rsaquo; Official Rules</div>
+    <div class="kicker">${escapeHtml(meta.kicker)}</div>
+    <h1>How to Play ${escapeHtml(game.name)}</h1>
+    <p class="lead">${escapeHtml(game.tagline)}</p>
+    <div class="meta-row">
+      <span>${escapeHtml(formatPlayersEn(game))}</span>
+      <span>&middot;</span>
+      <span>${escapeHtml(formatDurationEn(game))}</span>
+      <span>&middot;</span>
+      <span>Family-safe PG deck</span>
+    </div>
+    <p style="display:flex;gap:12px;flex-wrap:wrap;">
+      <a class="cta" href="/${encodeURIComponent(game.slug)}">Play ${escapeHtml(game.name)} Free Now &rarr;</a>
+      <a class="cta cta-ghost" href="/${encodeURIComponent(game.slug)}">Open &amp; Print Tabletop Kit</a>
+    </p>
+    <h2>Step-by-Step Rules</h2>
+    <ol>${(game.howToPlay ?? []).map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+    ${game.exampleRound ? `<h2>Example Round</h2><p><strong>Setup:</strong> ${escapeHtml(game.exampleRound.setup)}</p><ul>${(game.exampleRound.samplePrompts ?? []).map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul><p><strong>Outcome:</strong> ${escapeHtml(game.exampleRound.outcome)}</p>` : ""}
+    ${game.tips?.length ? `<h2>Host &amp; Strategy Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+    ${game.faqs?.length ? `<h2>Frequently Asked Questions</h2>${game.faqs.map((f) => `<p><strong>${escapeHtml(f.q)}</strong><br/>${escapeHtml(f.a)}</p>`).join("")}` : ""}
+    ${related.length ? `<h2>Related ${escapeHtml(meta.kicker.toLowerCase())} games</h2><div class="game-chips">${related.map((r) => `<a class="chip" href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)} &rarr;</a>`).join("")}</div>` : ""}`;
+
+  return pageLayout(`${game.name} Rules & How to Play | CouchLobby`, game.seoDescription || game.tagline, canonical, ogImage, jsonLd, body);
+}
+
+function renderCollectionsIndex(origin: string): string {
+  const canonical = `${origin}/collections`;
+  const cards = COLLECTIONS.map((c) => {
+    const count = GAMES_REGISTRY.filter(c.filter).length;
+    return `<a class="card" href="/collections/${encodeURIComponent(c.slug)}">
+      <div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">${escapeHtml(c.kicker)}</div>
+      <div class="card-title">${escapeHtml(c.title)}</div>
+      <div class="card-meta">${escapeHtml(c.description)}</div>
+      <div class="card-meta" style="margin-top:auto;font-weight:700;">${count} games &rarr;</div>
+    </a>`;
+  }).join("\n");
+
+  const jsonLd = [
+    { "@context": "https://schema.org", "@type": "CollectionPage", name: "CouchLobby Game Collections", url: canonical },
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      itemListElement: COLLECTIONS.map((c, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: c.title,
+        url: `${origin}/collections/${c.slug}`,
+      })),
+    },
+  ];
+  return pageLayout(
+    "Party Game Collections — 16 Curated Lineups | CouchLobby",
+    "Browse 16 curated browser party game collections for couples, voice calls, remote teams, classrooms, TV nights, and large groups.",
+    canonical,
+    `${origin}/og/home.svg`,
+    jsonLd,
+    `<div class="kicker">CURATED LINEUPS</div><h1>Party Game Collections</h1><p class="lead">Pick the occasion and jump straight into free, zero-download games tuned for your crowd size.</p><div class="card-grid">${cards}</div>`
+  );
+}
+
+function renderCollectionDetail(origin: string, col: CollectionDef): string {
+  const canonical = `${origin}/collections/${col.slug}`;
+  const games = GAMES_REGISTRY.filter(col.filter).slice(0, 32);
+  const cards = games.map((g) => `<div class="card">
+      <div class="card-title">${escapeHtml(g.name)}</div>
+      <div class="card-meta">${escapeHtml(formatPlayersEn(g))} &middot; ${escapeHtml(formatDurationEn(g))}</div>
+      <div class="card-meta">${escapeHtml(g.tagline)}</div>
+      <div style="margin-top:auto;display:flex;gap:10px;flex-wrap:wrap;padding-top:6px;">
+        <a class="cta cta-sm" href="/${encodeURIComponent(g.slug)}">Play</a>
+        <a class="cta cta-sm cta-ghost" href="/${encodeURIComponent(g.slug)}/rules">Rules</a>
+      </div>
+    </div>`).join("\n");
+
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: col.title,
+      description: col.description,
+      numberOfItems: games.length,
+      itemListElement: games.map((g, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: g.name,
+        url: `${origin}/${encodeURIComponent(g.slug)}`,
+      })),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "CouchLobby", item: `${origin}/` },
+        { "@type": "ListItem", position: 2, name: "Collections", item: `${origin}/collections` },
+        { "@type": "ListItem", position: 3, name: col.title, item: canonical },
+      ],
+    },
+  ];
+
+  return pageLayout(
+    `${col.title} | CouchLobby`,
+    col.description,
+    canonical,
+    `${origin}/og/home.svg`,
+    jsonLd,
+    `<div class="crumb"><a href="/">CouchLobby</a> &rsaquo; <a href="/collections">Collections</a> &rsaquo; ${escapeHtml(col.title)}</div>
+     <div class="kicker">${escapeHtml(col.kicker)}</div>
+     <h1>${escapeHtml(col.title)}</h1>
+     <p class="lead">${escapeHtml(col.description)}</p>
+     <div class="card-grid">${cards}</div>`
+  );
 }
 
 function renderGuidesIndex(origin: string): string {
@@ -145,13 +590,7 @@ function renderGuidesIndex(origin: string): string {
   }).join("\n");
 
   const jsonLd = [
-    {
-      "@context": "https://schema.org",
-      "@type": "CollectionPage",
-      name: "CouchLobby Party Hosting Guides",
-      url: canonical,
-      description: "Curated playbooks for browser party nights, remote team icebreakers, family gatherings, and quick two-player duels.",
-    },
+    { "@context": "https://schema.org", "@type": "CollectionPage", name: "CouchLobby Party Hosting Guides", url: canonical },
     {
       "@context": "https://schema.org",
       "@type": "ItemList",
@@ -164,52 +603,29 @@ function renderGuidesIndex(origin: string): string {
     },
   ];
 
-  const body = `
-    <h1>Party Hosting Guides &amp; Playbooks</h1>
-    <p class="lead">Fast, family-safe lineups built around 100 free browser party games. Share one 4-letter room code and play on every phone with zero downloads.</p>
-    <div class="card-grid">${cards}</div>
-    <div class="cta-box">
-      <div>
-        <strong style="font-size:1.05rem;">Ready to kick off tonight&rsquo;s lineup?</strong>
-        <div class="card-meta">Open a free room code for up to 16 players plus unlimited audience spectators.</div>
-      </div>
-      <a class="cta" href="/">Launch CouchLobby &rarr;</a>
-    </div>`;
-
-  return guideLayout(
+  return pageLayout(
     "Party Game Hosting Guides — CouchLobby",
     "15 free party game hosting guides covering browser game nights, video calls, classrooms, and family gatherings.",
     canonical,
+    `${origin}/og/home.svg`,
     jsonLd,
-    body
+    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><div class="card-grid">${cards}</div>`
   );
 }
 
 function renderGuideDetail(origin: string, guide: GuideEntry): string {
   const canonical = `${origin}/guides/${guide.slug}`;
-  const gameChips = (guide.recommendedGameSlugs ?? [])
-    .map((slug) => {
-      const def = getGameBySlug(slug);
-      const label = def ? def.name : slug.replace(/-/g, " ");
-      return `<a class="chip" href="/?play=${encodeURIComponent(slug)}">${escapeHtml(label)} &rarr;</a>`;
-    })
-    .join("\n");
-
-  const sectionsHtml = (guide.sections ?? [])
-    .map(
-      (s) => `<section><h2>${escapeHtml(s.heading)}</h2><p>${renderSectionBody(s.body)}</p></section>`
-    )
-    .join("\n");
+  const gameChips = (guide.recommendedGameSlugs ?? []).map((slug) => {
+    const def = resolveGame(slug);
+    const label = def ? def.name : slug.replace(/-/g, " ");
+    return `<a class="chip" href="/${encodeURIComponent(slug)}">${escapeHtml(label)} &rarr;</a>`;
+  }).join("\n");
+  const sectionsHtml = (guide.sections ?? []).map((s) => `<section><h2>${escapeHtml(s.heading)}</h2><p>${renderSectionBody(s.body)}</p></section>`).join("\n");
+  const firstSlug = guide.recommendedGameSlugs?.[0] ?? "";
+  const launchHref = firstSlug ? `/${encodeURIComponent(firstSlug)}` : "/";
 
   const jsonLd = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      headline: guide.title,
-      description: guide.metaDescription,
-      mainEntityOfPage: canonical,
-      publisher: { "@type": "Organization", name: "CouchLobby", url: origin },
-    },
+    { "@context": "https://schema.org", "@type": "Article", headline: guide.title, description: guide.metaDescription, mainEntityOfPage: canonical, publisher: { "@type": "Organization", name: "CouchLobby", url: origin } },
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
@@ -221,29 +637,85 @@ function renderGuideDetail(origin: string, guide: GuideEntry): string {
     },
   ];
 
-  const firstSlug = guide.recommendedGameSlugs?.[0] ?? "";
-  const launchHref = firstSlug ? `/?play=${encodeURIComponent(firstSlug)}` : "/";
-
-  const body = `
-    <div class="crumb"><a href="/">CouchLobby</a> &rsaquo; <a href="/guides">Guides</a> &rsaquo; ${escapeHtml(guide.title)}</div>
-    <h1>${escapeHtml(guide.title)}</h1>
-    <p class="lead">${escapeHtml(guide.intro)}</p>
-    ${gameChips ? `<div><strong style="font-size:.86rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);">Play these picks right now</strong><div class="game-chips">${gameChips}</div></div>` : ""}
-    ${sectionsHtml}
-    <div class="cta-box">
-      <div>
-        <strong style="font-size:1.05rem;">Host this lineup in 10 seconds</strong>
-        <div class="card-meta">Zero downloads, no accounts, live room sync across phones and TV screens.</div>
-      </div>
-      <a class="cta" href="${launchHref}">Play in CouchLobby &rarr;</a>
-    </div>`;
-
-  return guideLayout(
+  return pageLayout(
     `${guide.title} | CouchLobby`,
     guide.metaDescription,
     canonical,
+    `${origin}/og/home.svg`,
     jsonLd,
-    body
+    `<div class="crumb"><a href="/">CouchLobby</a> &rsaquo; <a href="/guides">Guides</a> &rsaquo; ${escapeHtml(guide.title)}</div>
+     <h1>${escapeHtml(guide.title)}</h1>
+     <p class="lead">${escapeHtml(guide.intro)}</p>
+     ${gameChips ? `<div class="game-chips">${gameChips}</div>` : ""}
+     ${sectionsHtml}
+     <div class="cta-box"><div><strong>Host this lineup in 10 seconds</strong><div class="card-meta">Zero downloads, no accounts, live room sync across phones and TV screens.</div></div><a class="cta" href="${launchHref}">Play in CouchLobby &rarr;</a></div>`
+  );
+}
+
+function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" | "terms"): string {
+  const og = `${origin}/og/home.svg`;
+  if (kind === "about") {
+    return pageLayout(
+      "About CouchLobby — Zero-Download Grand Game Salon",
+      "Learn how CouchLobby delivers 100 original, family-safe browser party games and 8 daily brain puzzles with zero downloads and no forced signup.",
+      `${origin}/about`,
+      og,
+      [{ "@context": "https://schema.org", "@type": "AboutPage", name: "About CouchLobby", url: `${origin}/about` }],
+      `<div class="kicker">OUR SALON</div><h1>About CouchLobby</h1>
+       <p class="lead">CouchLobby is a zero-download browser parlor hosting 100 original party games, 8 daily brain puzzles, and live multi-device room sync.</p>
+       <h2>Built for Real Tables &amp; Real Calls</h2>
+       <p>Great group nights stall when guests have to install apps, verify emails, or sit through ten-minute rule lectures. With CouchLobby, one host shares a 4-letter room code and every phone becomes a private controller—while the living-room TV stays pure spectacle.</p>
+       <h2>Family-Safe &amp; Privacy-First</h2>
+       <p>All default word decks, prompts, and Barnaby the Brass Owl host quips are PG family-safe for living rooms, offices, and classrooms. Core games run cleanly without mandatory accounts or external tracking CDNs.</p>
+       <div class="cta-box"><div><strong>Start playing in ten seconds</strong><div class="card-meta">No download, no signup, up to 16 players free.</div></div><a class="cta" href="/">Open Lobby &rarr;</a></div>`
+    );
+  }
+  if (kind === "pricing") {
+    return pageLayout(
+      "Host Pass Pricing — CouchLobby",
+      "All 100 games and 8 daily puzzles stay free forever. Upgrade optionally with a Weekend Party Pass, Pro Host, or Team & School pass.",
+      `${origin}/pricing`,
+      og,
+      [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
+      `<div class="kicker">TRANSPARENT HOST PASS</div><h1>Free Forever. Upgrade Only When Hosting Big.</h1>
+       <p class="lead">All 100 original games, 8 Morning Chronicle daily puzzles, and live 16-player rooms stay 100% free with zero paywalls.</p>
+       <div class="card-grid">
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ONE-OFF EVENT</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players</li><li>Unlimited audience voting</li><li>Zero hub ad slots</li><li>Custom deck cloud backup</li></ul></div>
+         <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">MOST POPULAR</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Billed annually</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
+       </div>
+       <div class="cta-box"><div><strong>Preview Pro Parlor free inside the lobby</strong><div class="card-meta">Checkout links launch cleanly without interrupting any free game.</div></div><a class="cta" href="/">Open CouchLobby &rarr;</a></div>`
+    );
+  }
+  if (kind === "privacy") {
+    return pageLayout(
+      "Privacy Policy — CouchLobby",
+      "CouchLobby is local-first and privacy-respecting: no forced signup, ephemeral room relays, and transparent browser storage.",
+      `${origin}/privacy`,
+      og,
+      [{ "@context": "https://schema.org", "@type": "WebPage", name: "Privacy Policy", url: `${origin}/privacy` }],
+      `<div class="kicker">PRIVACY</div><h1>Privacy Policy</h1>
+       <p class="lead">We believe game night should never harvest personal contact lists or require an account just to play.</p>
+       <h2>What Stays on Your Device</h2>
+       <p>Your display name, avatar, custom decks, daily streaks, and Party Passport live directly in your browser's local storage. You can export or clear them anytime.</p>
+       <h2>Ephemeral Live Rooms</h2>
+       <p>When you open a 4-letter live room, temporary game state and reconnect tokens are held only to keep devices synchronized and automatically expire after four hours of inactivity.</p>
+       <h2>Third-Party Trackers</h2>
+       <p>CouchLobby ships zero external font CDNs and zero mandatory third-party trackers. Optional ad slots remain collapsed at 0px unless explicitly enabled by an operator.</p>`
+    );
+  }
+  return pageLayout(
+    "Terms of Use — CouchLobby",
+    "Simple, family-safe terms for playing CouchLobby browser party games and hosting live rooms.",
+    `${origin}/terms`,
+    og,
+    [{ "@context": "https://schema.org", "@type": "WebPage", name: "Terms of Use", url: `${origin}/terms` }],
+    `<div class="kicker">TERMS</div><h1>Terms of Use</h1>
+     <p class="lead">Welcome to CouchLobby. By playing or hosting a room, you agree to keep game nights welcoming, respectful, and family-safe.</p>
+     <h2>Acceptable Use</h2>
+     <p>Do not use custom decks, room names, or player display names to harass others, share unlawful content, or disrupt live room services. Hosts may remove disruptive guests at any time.</p>
+     <h2>Original Content</h2>
+     <p>CouchLobby games, visuals, Barnaby the Brass Owl artwork, and original word decks are provided as-is for personal, classroom, and workplace entertainment.</p>`
   );
 }
 
@@ -266,47 +738,44 @@ function renderSitemap(origin: string): string {
   const today = new Date().toISOString().slice(0, 10);
   const urls: Array<{ loc: string; priority: string; freq: string }> = [
     { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
+    { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
+    { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
+    { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
+    { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
+    { loc: `${origin}/terms`, priority: "0.3", freq: "yearly" },
   ];
+  for (const c of COLLECTIONS) {
+    urls.push({ loc: `${origin}/collections/${encodeURIComponent(c.slug)}`, priority: "0.8", freq: "weekly" });
+  }
   for (const g of GUIDES) {
     urls.push({ loc: `${origin}/guides/${encodeURIComponent(g.slug)}`, priority: "0.7", freq: "monthly" });
   }
   for (const game of GAMES_REGISTRY) {
-    urls.push({
-      loc: `${origin}/${encodeURIComponent(game.slug)}`,
-      priority: game.batch === "P0" ? "0.9" : "0.7",
-      freq: "weekly",
-    });
+    urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}`, priority: game.batch === "P0" ? "0.9" : "0.7", freq: "weekly" });
+    urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}/rules`, priority: "0.6", freq: "monthly" });
   }
-  const items = urls
-    .map(
-      (u) =>
-        `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
-    )
-    .join("\n");
+  const items = urls.map((u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join("\n");
   return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-couchlobby-version": "13.0.0",
-    },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
-function htmlResponse(html: string, status = 200): Response {
+function htmlResponse(html: string, status = 200, cache = "public, max-age=300"): Response {
   return new Response(html, {
     status,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "public, max-age=300",
-      "x-couchlobby-version": "13.0.0",
-    },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache },
   });
+}
+
+function isVersionedStatic(pathname: string, url: URL): boolean {
+  if (!url.searchParams.has("v")) return false;
+  return /^\/(js|css|fonts|icons|stage-art)\//i.test(pathname);
 }
 
 export default {
@@ -319,9 +788,10 @@ export default {
       return jsonResponse({
         ok: true,
         service: "couchlobby",
-        version: "13.0.0",
+        version: "14.0.0",
         games: GAMES_REGISTRY.length,
         guides: GUIDES.length,
+        collections: COLLECTIONS.length,
         environment: env.ENVIRONMENT ?? "production",
         ts: Date.now(),
       });
@@ -343,93 +813,116 @@ export default {
     const roomWsMatch = /^\/api\/room\/([A-Za-z0-9]{4})\/ws$/i.exec(pathname);
     if (roomWsMatch) {
       const code = roomWsMatch[1].toUpperCase();
-      if (!validateRoomRoute(code)) {
-        return jsonResponse({ ok: false, error: "Invalid room code." }, 400);
-      }
+      if (!validateRoomRoute(code)) return jsonResponse({ ok: false, error: "Invalid room code." }, 400);
       if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") {
         return new Response("Expected WebSocket upgrade.", { status: 426 });
       }
       const doUrl = new URL(request.url);
       doUrl.searchParams.set("code", code);
-      const stub = env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code));
-      return stub.fetch(new Request(doUrl.toString(), request));
+      return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(doUrl.toString(), request));
     }
 
     const roomInfoMatch = /^\/api\/room\/([A-Za-z0-9]{4})\/info$/i.exec(pathname);
     if (roomInfoMatch) {
       const code = roomInfoMatch[1].toUpperCase();
-      if (!validateRoomRoute(code)) {
-        return jsonResponse({ ok: false, error: "Invalid room code." }, 400);
-      }
-      const stub = env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code));
-      return stub.fetch(new Request(`${origin}/info?code=${code}`, { method: "GET" }));
+      if (!validateRoomRoute(code)) return jsonResponse({ ok: false, error: "Invalid room code." }, 400);
+      return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(`${origin}/info?code=${code}`, { method: "GET" }));
     }
 
     if (pathname === "/robots.txt") {
-      return new Response(renderRobots(origin), {
-        status: 200,
-        headers: { "content-type": "text/plain; charset=utf-8" },
-      });
+      return new Response(renderRobots(origin), { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+
+    if (pathname === "/ads.txt") {
+      return new Response(
+        "# CouchLobby ads.txt — ready for publisher authorization line.\n# Format: <ad-network-domain>, <publisher-id>, DIRECT|RESELLER, <cert-authority-id>\n",
+        { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } }
+      );
     }
 
     if (pathname === "/sitemap.xml") {
-      return new Response(renderSitemap(origin), {
+      return new Response(renderSitemap(origin), { status: 200, headers: { "content-type": "application/xml; charset=utf-8" } });
+    }
+
+    const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
+    if (ogMatch) {
+      return new Response(renderOgSvg(origin, ogMatch[1].toLowerCase()), {
         status: 200,
-        headers: { "content-type": "application/xml; charset=utf-8" },
+        headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
       });
     }
 
-    if (pathname === "/guides") {
-      return htmlResponse(renderGuidesIndex(origin));
+    if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
+    if (pathname === "/pricing" || pathname === "/host-pass") return htmlResponse(renderTrustPage(origin, "pricing"));
+    if (pathname === "/privacy") return htmlResponse(renderTrustPage(origin, "privacy"));
+    if (pathname === "/terms") return htmlResponse(renderTrustPage(origin, "terms"));
+
+    if (pathname === "/collections") return htmlResponse(renderCollectionsIndex(origin));
+    const colMatch = /^\/collections\/([a-z0-9-]+)$/i.exec(pathname);
+    if (colMatch) {
+      const col = COLLECTIONS.find((c) => c.slug === colMatch[1].toLowerCase());
+      if (!col) return htmlResponse(pageLayout("Collection Not Found", "Collection not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Collection not found</h1><p><a class="cta" href="/collections">Browse Collections</a></p>`), 404);
+      return htmlResponse(renderCollectionDetail(origin, col));
     }
 
+    if (pathname === "/guides") return htmlResponse(renderGuidesIndex(origin));
     const guideMatch = /^\/guides\/([a-z0-9-]+)$/i.exec(pathname);
     if (guideMatch) {
       const guide = GUIDES.find((g) => g.slug === guideMatch[1].toLowerCase());
-      if (!guide) {
-        return htmlResponse(
-          guideLayout(
-            "Guide Not Found — CouchLobby",
-            "That guide could not be found.",
-            `${origin}${pathname}`,
-            [],
-            `<h1>Guide not found</h1><p class="lead">Head back to the guide library or jump into a room.</p><p><a class="cta" href="/guides">Browse All Guides</a></p>`
-          ),
-          404
-        );
-      }
+      if (!guide) return htmlResponse(pageLayout("Guide Not Found", "Guide not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Guide not found</h1><p><a class="cta" href="/guides">Browse Guides</a></p>`), 404);
       return htmlResponse(renderGuideDetail(origin, guide));
     }
 
-    // Static assets & SPA app fallback (/, /tv, /join/:code, game routes)
+    const rulesMatch = /^\/([a-z0-9-]+)\/rules$/i.exec(pathname);
+    if (rulesMatch) {
+      const game = resolveGame(rulesMatch[1]);
+      if (!game) return htmlResponse(pageLayout("Rules Not Found", "Game rules not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Rules not found</h1><p><a class="cta" href="/">Open Lobby</a></p>`), 404);
+      return htmlResponse(renderGameRulesPage(origin, game));
+    }
+
+    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
     if (env.ASSETS) {
-      const slugCandidate = pathname.slice(1) === "quiz-showdown" ? "relay-trivia" : pathname.slice(1);
+      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
       const isAppRoute =
         pathname === "/" ||
         pathname === "/tv" ||
         /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(getGameBySlug(slugCandidate));
+        Boolean(matchedGame);
 
       if (!isAppRoute) {
         const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status !== 404) return assetResp;
+        if (assetResp.status !== 404) {
+          if (isVersionedStatic(pathname, url)) {
+            const headers = new Headers(assetResp.headers);
+            headers.set("cache-control", "public, max-age=31536000, immutable");
+            return new Response(assetResp.body, { status: assetResp.status, headers });
+          }
+          return assetResp;
+        }
       }
 
-      const appReq = new Request(new URL("/index.html", origin).toString(), { method: "GET" });
-      const appResp = await env.ASSETS.fetch(appReq);
-      if (appResp.ok) return appResp;
-
-      const indexResp = await env.ASSETS.fetch(new Request(new URL("/", origin).toString(), { method: "GET" }));
-      if (indexResp.ok) return indexResp;
+      let appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
+      if (!appResp.ok) {
+        appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
+      }
+      if (!appResp.ok) {
+        appResp = await env.ASSETS.fetch(new Request(new URL("/", origin).toString(), { method: "GET" }));
+      }
+      if (appResp.ok) {
+        const rawHtml = await appResp.text();
+        const injected = injectAppSeo(rawHtml, origin, matchedGame);
+        return htmlResponse(injected, 200, "public, max-age=120");
+      }
     }
 
     return htmlResponse(
-      guideLayout(
+      pageLayout(
         "CouchLobby — 100 Free Browser Party Games",
         "Zero-download party games with live multi-device room sync, TV mode, audience voting, and daily brain puzzles.",
         `${origin}${pathname}`,
+        `${origin}/og/home.svg`,
         [],
-        `<h1>CouchLobby Live Worker</h1><p class="lead">WebSocket room relay, SEO sitemap, and SSR guides are active. Attach the <code>ASSETS</code> binding to serve <code>play-100.html</code> at this origin.</p><p><a class="cta" href="/guides">Browse Party Guides</a></p>`
+        `<h1>CouchLobby Live Worker</h1><p class="lead">Edge SSR SEO, dynamic OG cards, rules, collections, and WebSocket rooms are active.</p><p><a class="cta" href="/collections">Browse Collections</a></p>`
       ),
       200
     );

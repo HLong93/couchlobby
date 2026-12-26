@@ -1555,6 +1555,334 @@
     writeNightRaw(null);
   }
 
+  /* ------------------------------------------------------------------------
+     V14 Barnaby Post-Game Analyst, Spoiler-Free Share & 3-Tier Host Pass
+     ------------------------------------------------------------------------ */
+  var HOST_PASS_PREVIEW_KEY = 'cl_v14_host_pass_preview_v1';
+
+  var HOST_PASS_TIERS = [
+    {
+      id: 'weekend',
+      nameEn: 'Weekend Party Pass',
+      nameZh: '周末派对通行证',
+      priceEn: '$4.99',
+      priceZh: '$4.99',
+      periodEn: 'One-time · 72 hours',
+      periodZh: '单次 · 72 小时畅享',
+      popular: false,
+      ctaEn: 'Preview Weekend Pass',
+      ctaZh: '体验周末版权益',
+      perksEn: [
+        'Ad-free TV & living-room stage',
+        'Expanded room audience capacity',
+        'Weekend seasonal prompt packs',
+        'Custom Host crest on Gazettes'
+      ],
+      perksZh: [
+        '电视大屏与客厅舞台零广告',
+        '更大房间观众席互动容量',
+        '周末限定主题扩充题包',
+        '号外战报专属主理人印章'
+      ]
+    },
+    {
+      id: 'pro',
+      nameEn: 'Pro Host',
+      nameZh: '专业主理人',
+      priceEn: '$29',
+      priceZh: '$29',
+      periodEn: 'Per year · Cancel anytime',
+      periodZh: '每年 · 随时可取消',
+      popular: true,
+      badgeEn: 'MOST POPULAR',
+      badgeZh: '最受欢迎',
+      ctaEn: 'Preview Pro Parlor',
+      ctaZh: '免费预览专业版',
+      perksEn: [
+        'Zero ads across all 100 games',
+        'Unlimited saved Inside-Joke decks',
+        'All collector foil frames & themes',
+        'Printable tabletop kits unlocked'
+      ],
+      perksZh: [
+        '全部 100 款游戏零广告',
+        '无限保存自定义好友梗包',
+        '解锁全部典藏烫金边框主题',
+        '畅享全套可打印实体桌游套件'
+      ]
+    },
+    {
+      id: 'team',
+      nameEn: 'Team & School',
+      nameZh: '团队与校园版',
+      priceEn: '$49',
+      priceZh: '$49',
+      periodEn: 'Per year · Up to 5 hosts',
+      periodZh: '每年 · 最多 5 位主持',
+      popular: false,
+      ctaEn: 'Preview Team License',
+      ctaZh: '预览团队授权',
+      perksEn: [
+        '50-seat audience & classroom polls',
+        'Icebreaker & workshop templates',
+        'Branded Gazette PDF/PNG headers',
+        'Priority offline printable packs'
+      ],
+      perksZh: [
+        '50 席课堂/团队大屏投票',
+        '破冰与工作坊专属题库模板',
+        '定制号外页眉与打印导出',
+        '优先获取离线打印套装'
+      ]
+    }
+  ];
+
+  function isHostPassPreview() {
+    var val = readStore(HOST_PASS_PREVIEW_KEY);
+    return val === '1' || val === 'true';
+  }
+
+  function setHostPassPreview(enabled) {
+    var flag = Boolean(enabled);
+    writeStore(HOST_PASS_PREVIEW_KEY, flag ? '1' : '0');
+    try {
+      if (global.document && global.document.body && global.document.body.classList) {
+        global.document.body.classList.toggle('is-host-pass-preview', flag);
+      }
+    } catch (e) {}
+    return flag;
+  }
+
+  function analyzeMatch(opts) {
+    var o = opts || {};
+    var elapsed = (typeof o.elapsedSec === 'number' && isFinite(o.elapsedSec) && o.elapsedSec > 0) ? o.elapsedSec : null;
+    var par = (typeof o.parSec === 'number' && isFinite(o.parSec) && o.parSec > 0) ? o.parSec : 90;
+    var mistakes = (typeof o.mistakes === 'number' && isFinite(o.mistakes) && o.mistakes >= 0) ? o.mistakes : 0;
+    var guesses = (typeof o.guesses === 'number' && isFinite(o.guesses) && o.guesses > 0) ? o.guesses : null;
+    var streak = (typeof o.streak === 'number' && isFinite(o.streak) && o.streak >= 0) ? o.streak : 0;
+    var bluffFools = (typeof o.bluffFools === 'number' && isFinite(o.bluffFools) && o.bluffFools >= 0) ? o.bluffFools : 0;
+    var dialOff = (typeof o.dialOffDeg === 'number' && isFinite(o.dialOffDeg) && o.dialOffDeg >= 0) ? o.dialOffDeg : null;
+
+    var skill = 74;
+    if (elapsed !== null) {
+      var ratio = elapsed / par;
+      if (ratio <= 0.45) skill += 16;
+      else if (ratio <= 0.75) skill += 11;
+      else if (ratio <= 1.0) skill += 6;
+      else if (ratio <= 1.5) skill += 1;
+      else skill -= 5;
+    }
+    if (mistakes === 0) skill += 8;
+    else skill -= Math.min(18, mistakes * 4);
+    if (guesses !== null) {
+      if (guesses <= 2) skill += 10;
+      else if (guesses <= 3) skill += 6;
+      else if (guesses <= 4) skill += 3;
+    }
+    if (streak > 0) skill += Math.min(9, streak * 2);
+    if (o.caughtMole) skill += 9;
+    if (bluffFools > 0) skill += Math.min(10, bluffFools * 4);
+    if (o.herdHit) skill += 6;
+    if (dialOff !== null) {
+      if (dialOff <= 3) skill += 13;
+      else if (dialOff <= 10) skill += 8;
+      else if (dialOff <= 20) skill += 3;
+    }
+    if (o.won) skill += 4;
+    skill = Math.max(50, Math.min(99, Math.round(skill)));
+
+    var topPct = Math.max(2, Math.min(48, Math.round(101 - skill)));
+    var speedPct = 'Top ' + topPct + '%';
+
+    var badgeEn = 'Sharp Player';
+    var badgeZh = '锋芒初露';
+    if (skill >= 94) { badgeEn = 'Parlor Prodigy'; badgeZh = '客厅传奇'; }
+    else if (skill >= 88) { badgeEn = 'Grand Tactician'; badgeZh = '殿堂策士'; }
+    else if (skill >= 80) { badgeEn = 'Silver Fox'; badgeZh = '银狐高手'; }
+    else if (skill >= 70) { badgeEn = 'Crowd Favorite'; badgeZh = '人气焦点'; }
+
+    var signatureEn = 'Clutch Finish';
+    var signatureZh = '稳健收官';
+    var quipEn = 'Clean parlor work. Ready for a rematch?';
+    var quipZh = '漂亮的客厅对局，敢不敢再来一局？';
+
+    if (o.caughtMole) {
+      signatureEn = 'Mole Detector';
+      signatureZh = '鹰眼识卧底';
+      quipEn = 'Spotted the bluff before the wax even cooled.';
+      quipZh = '红蜡还没凉透，你就把卧底揪出来了。';
+    } else if (dialOff !== null && dialOff <= 5) {
+      signatureEn = 'Laser Calibration';
+      signatureZh = '精准刻度眼';
+      quipEn = 'That needle practically bowed to your clue.';
+      quipZh = '那根指针几乎是被你的线索吸过去的。';
+    } else if (bluffFools >= 2) {
+      signatureEn = 'Smooth Talker';
+      signatureZh = '造梗大师';
+      quipEn = 'You fooled ' + bluffFools + ' players with a straight face.';
+      quipZh = '面不改色骗到了 ' + bluffFools + ' 位好友。';
+    } else if (elapsed !== null && elapsed <= par * 0.65 && mistakes === 0) {
+      signatureEn = 'Lightning Flawless';
+      signatureZh = '闪电零失误';
+      quipEn = 'Fast enough to wrinkle the morning press.';
+      quipZh = '快到连晨报油墨都没来得及干透。';
+    } else if (mistakes === 0 && (guesses !== null || o.dailyGrid)) {
+      signatureEn = 'Clean Sheet';
+      signatureZh = '满分洁癖局';
+      quipEn = 'Not a single smudge on the broadsheet.';
+      quipZh = '整张晨报干干净净，毫无涂改痕迹。';
+    } else if (streak >= 3) {
+      signatureEn = streak + 'x Hot Streak';
+      signatureZh = streak + ' 连击发烫';
+      quipEn = 'Somebody open a window — this table is on fire.';
+      quipZh = '快开窗通风，这桌手感烫得冒烟了。';
+    } else if (o.herdHit) {
+      signatureEn = 'Herd Whisperer';
+      signatureZh = '默契读心王';
+      quipEn = 'Great minds clearly share one sofa.';
+      quipZh = '心有灵犀，简直共用一个客厅脑回路。';
+    }
+
+    return {
+      skillScore: skill,
+      speedPct: speedPct,
+      badgeEn: badgeEn,
+      badgeZh: badgeZh,
+      signatureEn: signatureEn,
+      signatureZh: signatureZh,
+      quipEn: quipEn,
+      quipZh: quipZh
+    };
+  }
+
+  function formatViralShare(opts) {
+    var o = opts || {};
+    var isZh = o.lang === 'zh';
+    var title = sanitizeText(o.title || o.gameName || 'CouchLobby', 60) || 'CouchLobby';
+    var analysis = o.analysis || analyzeMatch(o);
+    var gridRows = [];
+    if (Array.isArray(o.dailyGrid) && o.dailyGrid.length > 0) {
+      gridRows = o.dailyGrid.slice(0, 6).map(function (r) { return String(r || '').slice(0, 16); }).filter(Boolean);
+    } else if (typeof o.dailyGrid === 'string' && o.dailyGrid.trim()) {
+      gridRows = o.dailyGrid.trim().split(/\r?\n/).slice(0, 6);
+    }
+
+    var lines = [];
+    if (isZh) {
+      lines.push('CouchLobby · ' + title + (o.subtitle ? ' (' + sanitizeText(o.subtitle, 28) + ')' : ''));
+      if (gridRows.length > 0) {
+        lines.push(gridRows.join('\n'));
+      } else if (o.statValue != null) {
+        lines.push('战绩：' + sanitizeText(String(o.statValue), 24) + (o.statLabel ? ' ' + sanitizeText(o.statLabel, 24) : ''));
+      } else {
+        lines.push('零剧透战报已出炉！');
+      }
+      lines.push('技巧 ' + analysis.skillScore + '/99 · ' + analysis.speedPct.replace('Top ', '前 ') + ' · ' + analysis.signatureZh);
+      var linkZh = o.challengeUrl || o.roomUrl || o.url || '';
+      if (linkZh) lines.push('来战：' + String(linkZh));
+      return lines.join('\n');
+    }
+
+    lines.push('CouchLobby · ' + title + (o.subtitle ? ' (' + sanitizeText(o.subtitle, 28) + ')' : ''));
+    if (gridRows.length > 0) {
+      lines.push(gridRows.join('\n'));
+    } else if (o.statValue != null) {
+      lines.push('Result: ' + sanitizeText(String(o.statValue), 24) + (o.statLabel ? ' ' + sanitizeText(o.statLabel, 24) : ''));
+    } else {
+      lines.push('Spoiler-free tabletop scorecard!');
+    }
+    lines.push('Skill ' + analysis.skillScore + '/99 · ' + analysis.speedPct + ' · ' + analysis.signatureEn);
+    var linkEn = o.challengeUrl || o.roomUrl || o.url || '';
+    if (linkEn) lines.push('Play: ' + String(linkEn));
+    return lines.join('\n');
+  }
+
+  function escHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function openHostPassModal(opts) {
+    var o = opts || {};
+    var isZh = (o.lang || (global.CL_STATE && global.CL_STATE.lang)) === 'zh';
+    var tr = function (en, zh) { return isZh ? zh : en; };
+    if (typeof global.document === 'undefined') {
+      return { close: function () {} };
+    }
+    var prev = global.document.querySelector('.cl-hp-backdrop');
+    if (prev) prev.remove();
+
+    var activePreview = isHostPassPreview();
+    var backdrop = global.document.createElement('div');
+    backdrop.className = 'cl-modal-backdrop cl-hp-backdrop';
+    backdrop.innerHTML =
+      '<div class="cl-modal-card cl-host-pass-modal" role="dialog" aria-modal="true" aria-label="' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '">' +
+        '<button type="button" class="cl-sheet-close" data-hp-close="1" aria-label="' + tr('Close', '关闭') + '">✕</button>' +
+        '<div class="cl-hp-kicker">' + tr('SUPPORTER ATELIER · OPTIONAL UPGRADE', '工坊赞助计划 · 纯自愿升级') + '</div>' +
+        '<h2 class="cl-hp-title">' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '</h2>' +
+        '<p class="cl-hp-promise">' + tr('Core 100 games & 8 dailies stay 100% free forever — zero popups, zero pay-to-win.', '全部 100 款核心游戏与 8 款每日谜题永久免费——零弹窗、零氪金优势。') + '</p>' +
+        '<div class="cl-hp-grid">' +
+          HOST_PASS_TIERS.map(function (tier) {
+            var perks = isZh ? tier.perksZh : tier.perksEn;
+            return (
+              '<div class="cl-hp-card' + (tier.popular ? ' is-popular' : '') + '">' +
+                (tier.popular ? '<span class="cl-hp-badge">' + escHtml(isZh ? tier.badgeZh : tier.badgeEn) + '</span>' : '') +
+                '<h3 class="cl-hp-name">' + escHtml(isZh ? tier.nameZh : tier.nameEn) + '</h3>' +
+                '<div class="cl-hp-price">' + escHtml(isZh ? tier.priceZh : tier.priceEn) + '</div>' +
+                '<div class="cl-hp-period">' + escHtml(isZh ? tier.periodZh : tier.periodEn) + '</div>' +
+                '<ul class="cl-hp-perks">' + perks.map(function (p) { return '<li>' + escHtml(p) + '</li>'; }).join('') + '</ul>' +
+                '<button type="button" class="cl-btn ' + (tier.popular ? 'cl-btn-gold' : 'cl-btn-ghost') + '" data-hp-preview="1">' +
+                  escHtml(activePreview ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : (isZh ? tier.ctaZh : tier.ctaEn)) +
+                '</button>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>' +
+        '<div class="cl-hp-footer">' +
+          '<button type="button" class="cl-btn cl-btn-sm ' + (activePreview ? 'cl-btn-primary' : 'cl-btn-ghost') + '" data-hp-toggle="1">' +
+            (activePreview
+              ? tr('Disable Pro Parlor Preview', '关闭专业版免费本地预览')
+              : tr('Preview Pro Parlor (Free Local Preview)', '免费本地预览专业版客厅')) +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    global.document.body.appendChild(backdrop);
+
+    function close() {
+      global.document.removeEventListener('keydown', onKey);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      if (typeof o.onClose === 'function') o.onClose(isHostPassPreview());
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+    }
+    global.document.addEventListener('keydown', onKey);
+    backdrop.addEventListener('click', function (ev) {
+      if (ev.target === backdrop) { close(); return; }
+      var btn = ev.target.closest('button');
+      if (!btn) return;
+      if (btn.hasAttribute('data-hp-close')) { close(); return; }
+      if (btn.hasAttribute('data-hp-preview') || btn.hasAttribute('data-hp-toggle')) {
+        var next = btn.hasAttribute('data-hp-preview') ? true : !isHostPassPreview();
+        setHostPassPreview(next);
+        if (typeof o.onToggle === 'function') o.onToggle(next);
+        var tg = backdrop.querySelector('[data-hp-toggle]');
+        if (tg) {
+          tg.textContent = next
+            ? tr('Disable Pro Parlor Preview', '关闭专业版免费本地预览')
+            : tr('Preview Pro Parlor (Free Local Preview)', '免费本地预览专业版客厅');
+          tg.className = 'cl-btn cl-btn-sm ' + (next ? 'cl-btn-primary' : 'cl-btn-ghost');
+        }
+        var pbtns = backdrop.querySelectorAll('[data-hp-preview]');
+        for (var i = 0; i < pbtns.length; i++) {
+          pbtns[i].textContent = next ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : (isZh ? HOST_PASS_TIERS[i].ctaZh : HOST_PASS_TIERS[i].ctaEn);
+        }
+      }
+    });
+    return { close: close };
+  }
+
   global.CL_V10 = {
     encodePayload: encodePayload,
     decodePayload: decodePayload,
@@ -1568,6 +1896,12 @@
     startNightSession: startNightSession,
     recordNightAct: recordNightAct,
     getNightSummary: getNightSummary,
-    clearNightSession: clearNightSession
+    clearNightSession: clearNightSession,
+    analyzeMatch: analyzeMatch,
+    formatViralShare: formatViralShare,
+    HOST_PASS_TIERS: HOST_PASS_TIERS,
+    isHostPassPreview: isHostPassPreview,
+    setHostPassPreview: setHostPassPreview,
+    openHostPassModal: openHostPassModal
   };
 })(typeof window !== 'undefined' ? window : globalThis);

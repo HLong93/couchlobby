@@ -747,10 +747,24 @@
       const myId = liveMyId(ctx);
       let spyArmed = false;
       let agTeamStreak = 0;
+      let agBestStreak = 0;
+      let agMistakes = 0;
+      let agStartedAt = Date.now();
       let agSeq = 0;
       let remotePub = null;
       let remotePriv = null;
       let state;
+      const CB_SYM = { blue: '▲', red: '◆', neutral: '●', trap: '✕' };
+      function syncPrintPayload() {
+        try {
+          if (typeof window !== 'undefined' && state && Array.isArray(state.words)) {
+            window.__CL_ACTIVE_PRINT_PAYLOAD__ = { type: 'agent-grid', words: state.words.slice(), roles: state.roles.slice(), turn: state.turn };
+          }
+        } catch (_) {}
+      }
+      function clearPrintPayload() {
+        try { if (typeof window !== 'undefined' && window.__CL_ACTIVE_PRINT_PAYLOAD__ && window.__CL_ACTIVE_PRINT_PAYLOAD__.type === 'agent-grid') window.__CL_ACTIVE_PRINT_PAYLOAD__ = null; } catch (_) {}
+      }
 
       function publicSnapshot() {
         const revealedRoles = state.roles.map((r, i) => (state.revealed[i] || state.winner) ? r : null);
@@ -784,6 +798,9 @@
         agClockLeft = turnClockMax;
         spyArmed = false;
         agTeamStreak = 0;
+        agBestStreak = 0;
+        agMistakes = 0;
+        agStartedAt = Date.now();
         if (!asyncUsed && incomingAsync) {
           asyncUsed = true;
           const bs = incomingAsync.boardState;
@@ -900,11 +917,16 @@
           recMatch(ctx, game, { won: false, score: 0 });
           pushLiveSync();
           clean.setTimeout(() => victory(ctx, {
-            gameName: game.name,
+            slug: game.slug, engine: 'E06', gameName: game.name,
             headline: state.winner === 'blue' ? t('Blue Team Wins on a Trap!', '蓝队险胜！') : t('Red Team Wins on a Trap!', '红队险胜！'),
             statLabel: t('Agents Left', '剩余特工'),
             statValue: `${counts().blue} vs ${counts().red}`,
             awardTitle: t('Shadow Sweeper', '暗影避险官'),
+            turnsUsed: state.clueHistory.length || 1,
+            mistakes: agMistakes + 1,
+            streak: agBestStreak,
+            elapsedSec: Math.max(1, Math.round((Date.now() - agStartedAt) / 1000)),
+            winnerName: state.winner === 'blue' ? t('Blue Team', '蓝队') : t('Red Team', '红队'),
           }), 1600);
         } else {
           const c = counts();
@@ -920,11 +942,16 @@
             recMatch(ctx, game, { won: true, score: 5 });
             pushLiveSync();
             clean.setTimeout(() => victory(ctx, {
-              gameName: game.name,
+              slug: game.slug, engine: 'E06', gameName: game.name,
               headline: t('Blue Team Cleared the Grid!', '蓝队清空全部特工！'),
               statLabel: t('Blue / Red Left', '蓝/红剩余'),
               statValue: `0 / ${c.red}`,
               awardTitle: t('Master Spymaster', '王牌情报官'),
+              turnsUsed: state.clueHistory.length || 1,
+              mistakes: agMistakes,
+              streak: agBestStreak,
+              elapsedSec: Math.max(1, Math.round((Date.now() - agStartedAt) / 1000)),
+              winnerName: t('Blue Team', '蓝队'),
             }), 900);
           } else if (c.red === 0) {
             state.winner = 'red';
@@ -938,14 +965,20 @@
             recMatch(ctx, game, { won: false, score: 0 });
             pushLiveSync();
             clean.setTimeout(() => victory(ctx, {
-              gameName: game.name,
+              slug: game.slug, engine: 'E06', gameName: game.name,
               headline: t('Red Team Cleared the Grid!', '红队清空全部特工！'),
               statLabel: t('Red / Blue Left', '红/蓝剩余'),
               statValue: `0 / ${c.blue}`,
               awardTitle: t('Master Spymaster', '王牌情报官'),
+              turnsUsed: state.clueHistory.length || 1,
+              mistakes: agMistakes,
+              streak: agBestStreak,
+              elapsedSec: Math.max(1, Math.round((Date.now() - agStartedAt) / 1000)),
+              winnerName: t('Red Team', '红队'),
             }), 900);
           } else if (role !== state.turn) {
             agTeamStreak = 0;
+            agMistakes++;
             const enemyHit = role === 'blue' || role === 'red';
             state.turn = state.turn === 'blue' ? 'red' : 'blue';
             state.activeClue = null;
@@ -956,6 +989,7 @@
             else hostQuip(ctx, 'idle', 'Bystander! Turn passes.', '翻到路人，换队行动。');
           } else {
             agTeamStreak++;
+            if (agTeamStreak > agBestStreak) agBestStreak = agTeamStreak;
             atmoBurst(ctx, sourceEl || areaEl, 'gold');
             sfx(ctx, 'correct', 'tap');
             if (agTeamStreak >= 2) hostQuip(ctx, 'hype', `${agTeamStreak} in a row — agents on fire!`, `连中 ${agTeamStreak} 张，情报大爆发！`);
@@ -998,7 +1032,7 @@
               : (isSpy && privRole
                 ? `background:#F6EDD8;color:#1A1410;border:1.5px solid rgba(184,138,56,.46);border-top:5px solid ${spyDot[privRole]};`
                 : 'background:#F6EDD8;color:#1A1410;border:1.5px solid rgba(184,138,56,.44);');
-            return `<button type="button" class="cl-agent-card cl-spy-card${rev ? ' is-revealed' : ''}" data-ri="${i}" style="font-weight:800;border-radius:11px;min-height:52px;${inline}"${rev || pub.winner || !canSend || isSpy ? ' disabled' : ''}><span>${esc(w)}</span>${showRole && !rev && isSpy ? `<span style="position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:${spyDot[showRole]};"></span>` : ''}</button>`;
+            return `<button type="button" class="cl-agent-card cl-spy-card${rev ? ' is-revealed' : ''}" data-ri="${i}" style="font-weight:800;border-radius:11px;min-height:52px;${inline}"${rev || pub.winner || !canSend || isSpy ? ' disabled' : ''}><span>${esc(w)}</span>${showRole && rev ? `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:5px;right:6px;font-size:10px;font-weight:900;">${CB_SYM[showRole] || '●'}</span>` : ''}${showRole && !rev && isSpy ? `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:4px;left:5px;font-size:10px;font-weight:900;color:${spyDot[showRole]};">${CB_SYM[showRole] || '●'}</span><span style="position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:${spyDot[showRole]};"></span>` : ''}</button>`;
           }).join('')}
         </div>`;
         if (roleMode === 'tv') {
@@ -1071,7 +1105,7 @@
           renderRemoteView();
         });
         renderRemoteView();
-        return () => clean.dispose();
+        return () => { clearPrintPayload(); clean.dispose(); };
       }
       if (isLiveHost) {
         clean.onLive('controller_input', (msg) => {
@@ -1095,6 +1129,7 @@
       }
 
       function render() {
+        syncPrintPayload();
         const { blue, red } = counts();
         const statusText = state.winner
           ? (state.lostTrap
@@ -1146,10 +1181,10 @@
                   : 'background:#F6EDD8;color:#1A1410;border:1.5px solid rgba(184,138,56,.44);box-shadow:0 6px 14px -6px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.88);');
               const dot = (!rev && state.spyKey)
                 ? (r === 'trap'
-                  ? `<span aria-label="${t('Trap', '陷阱')}" style="position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:#14101B;border:1.5px solid #FBBF24;color:#FBBF24;font-size:10px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;">✕</span>`
-                  : `<span style="position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:${spyDot[r]};opacity:.95;"></span>`)
+                  ? `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:5px;left:6px;font-size:10px;font-weight:900;color:#B45309;">${CB_SYM.trap}</span><span aria-label="${t('Trap', '陷阱')}" style="position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:#14101B;border:1.5px solid #FBBF24;color:#FBBF24;font-size:10px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;">✕</span>`
+                  : `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:5px;left:6px;font-size:10px;font-weight:900;color:${spyDot[r]};">${CB_SYM[r] || '●'}</span><span style="position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:${spyDot[r]};opacity:.95;"></span>`)
                 : (rev
-                  ? `<span style="position:absolute;top:6px;right:7px;font-size:10px;font-weight:900;opacity:.82;">${r === 'blue' ? '◆' : r === 'red' ? '★' : r === 'trap' ? '✕' : '○'}</span>`
+                  ? `<span class="cl-cb-sym" aria-hidden="true" style="position:absolute;top:6px;left:7px;font-size:10px;font-weight:900;opacity:.92;">${CB_SYM[r] || '●'}</span><span style="position:absolute;top:6px;right:7px;font-size:10px;font-weight:900;opacity:.82;">${r === 'blue' ? '◆' : r === 'red' ? '★' : r === 'trap' ? '✕' : '○'}</span>`
                   : '');
               return `<button type="button" class="cl-agent-card cl-spy-card${cls}" data-i="${i}" style="position:relative;font-weight:800;letter-spacing:.03em;border-radius:14px;${inline}"${rev || state.winner ? ' disabled' : ''}>${rev ? '' : brassTicks}${dot}<span>${esc(w)}</span></button>`;
             }).join('')}
@@ -1309,7 +1344,7 @@
         });
       }
       newBoard();
-      return () => clean.dispose();
+      return () => { clearPrintPayload(); clean.dispose(); };
     }
 
     // -----------------------------------------------------------------------
@@ -2189,7 +2224,9 @@
             uqPhase = 'reveal'; hidden = false;
             if (guess.toUpperCase() === secret.toUpperCase()) {
               teamScore++; status = t(`Team win! "${secret}" matched! +3 pts`, `团队胜利！猜中「${secret}」！+3 分`);
+              const survCnt = analyzedClues().filter((x) => !x.clashed).length;
               sfx(ctx, 'crowdCheer', 'win'); award(ctx, 0, 3); burst(ctx, areaEl);
+              finishRound(ctx, { slug: game.slug, engine: 'E06', survivingClues: survCnt, streak: teamScore, mistakes: clues.length - survCnt });
               hostQuip(ctx, 'celebrate', 'Unique clues nailed it!', '绝妙线索一击命中！');
             } else {
               status = t(`Missed! The secret word was "${secret}".`, `差一点！正确答案是「${secret}」。`);
@@ -2282,8 +2319,10 @@
           hidden = false; uqPhase = 'reveal';
           if (g === secret.toUpperCase()) {
             teamScore++;
+            const survCnt = analyzedClues().filter((x) => !x.clashed).length;
             status = t(`Team win! "${secret}" matched! +3 pts`, `团队胜利！猜中「${secret}」！+3 分`);
             sfx(ctx, 'crowdCheer', 'win'); award(ctx, 0, 3); burst(ctx, areaEl);
+            finishRound(ctx, { slug: game.slug, engine: 'E06', survivingClues: survCnt, streak: teamScore, mistakes: clues.length - survCnt });
           } else {
             status = t(`Missed! The secret word was "${secret}".`, `差一点！正确答案是「${secret}」。`);
             sfx(ctx, 'error');
@@ -5490,12 +5529,15 @@
         const cwRecap = areaEl.querySelector('#cwRecap');
         if (cwRecap) {
           cwRecap.onclick = () => victory(ctx, {
-            gameName: game.name,
+            slug: game.slug, engine: 'E10', gameName: game.name,
             headline: winner,
             statLabel: t('Slices Spun', '总转动次数'),
             statValue: String(history.length),
             awardTitle: t('Wheel of Fate', '命运之选'),
             highlights: history.slice(0, 4).map((w, i) => `#${i + 1} ${w}`),
+            turnsUsed: history.length,
+            streak: history.length,
+            winnerName: winner,
           });
         }
         const bulkBtn = areaEl.querySelector('#cwBulkToggle');

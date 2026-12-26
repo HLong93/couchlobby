@@ -660,6 +660,84 @@
         printGazette: "Print Gazette",
       },
     },
+
+    v14: {
+      howItWorks: {
+        kicker: "Zero Setup · Ten Seconds to Curtain",
+        title: "One screen gathers the room. Every phone plays along.",
+        step1Title: "Open on TV or Phone",
+        step1Sub: "Launch any of 100 original games straight from the browser — nothing to install.",
+        step2Title: "Scan the 4-Letter Code",
+        step2Sub: "Friends scan the brass table QR and drop right into your room with no account.",
+        step3Title: "Phones Become Secret Controllers",
+        step3Sub: "Private words, buzzers, and ballots stay sealed on each phone while the TV puts on the show.",
+        hostPassCta: "Explore Host Pass",
+      },
+      welcome: {
+        greeting: "Welcome back, {name}.",
+        streakGlow: "{count}-day streak glowing",
+        resumeCta: "Resume Last Table",
+        quickDailyCta: "Today's Chronicle",
+      },
+      analyst: {
+        title: "Barnaby's Table Report",
+        skill: "Skill",
+        speed: "Speed",
+        signatureMove: "Signature Move",
+        copyShare: "Copy Spoiler-Free Share",
+        copied: "Copied!",
+        printKit: "Print Tabletop Kit",
+        comebackAlert: "Comeback Alert",
+        hotStreak: "Hot Streak",
+      },
+      hostPass: {
+        title: "CouchLobby Host Pass",
+        sub: "Every game and daily stays free. Upgrade only when you want custom branding, grand rooms, and print kits.",
+        freePromise: "All 100 core games & 8 daily puzzles remain 100% free forever — zero ads on the table.",
+        popularTag: "Most Popular",
+        previewOn: "Preview Pro Parlor (Active)",
+        previewOff: "Preview Pro Parlor (Free Local Preview)",
+        closeBtn: "Back to Parlor",
+        tiers: {
+          weekend: {
+            name: "Weekend Party Pass",
+            price: "$4.99",
+            cadence: "72 hours · one-time",
+            perks: [
+              "Up to 24 live room seats + audience gallery",
+              "Custom room vanity code & printable party kits",
+              "Grand Night Gazette high-res export packs",
+            ],
+          },
+          pro: {
+            name: "Pro Host",
+            price: "$29/yr",
+            cadence: "Billed annually",
+            perks: [
+              "Everything in Weekend Pass, all year long",
+              "Unlimited custom inside-joke decks & cloud sync",
+              "Heirloom avatar frames & seasonal velvet themes",
+            ],
+          },
+          team: {
+            name: "Team & School",
+            price: "$49/yr",
+            cadence: "Up to 50 seats",
+            perks: [
+              "Classroom & company icebreaker presets",
+              "Safe-for-work moderation & host lock controls",
+              "Priority printable PDF activity booklets",
+            ],
+          },
+        },
+      },
+      a11y: {
+        skipToGames: "Skip to games",
+        colorblindLabel: "Colorblind & High Contrast",
+        symbolsOn: "Symbols On",
+        symbolsOff: "Symbols Off",
+      },
+    },
   };
 
   const zh = {
@@ -1310,6 +1388,84 @@
         personalBest: "个人最佳",
         challengeFriend: "下战书给好友",
         printGazette: "印制晨报号外",
+      },
+    },
+
+    v14: {
+      howItWorks: {
+        kicker: "零门槛 · 十秒拉开大幕",
+        title: "一块主屏聚起客厅，每部手机化身手柄。",
+        step1Title: "电视或手机直接打开",
+        step1Sub: "100 款原创游戏浏览器即开即玩，无需下载任何应用。",
+        step2Title: "扫码输入四位房号",
+        step2Sub: "好友扫一下黄铜桌牌二维码即可入座，免注册零门槛。",
+        step3Title: "手机化身私密手柄",
+        step3Sub: "暗词、抢答键与选票私密锁在个人手机，大屏负责把演出拉满。",
+        hostPassCta: "了解主持通行证",
+      },
+      welcome: {
+        greeting: "欢迎回到牌桌，{name}。",
+        streakGlow: "已连续点亮 {count} 天",
+        resumeCta: "继续上一桌",
+        quickDailyCta: "打开今日晨报",
+      },
+      analyst: {
+        title: "巴纳比牌桌简报",
+        skill: "技巧评分",
+        speed: "手速百分位",
+        signatureMove: "高光代表作",
+        copyShare: "复制无剧透战绩",
+        copied: "已复制！",
+        printKit: "打印实体桌游包",
+        comebackAlert: "逆转警报",
+        hotStreak: "连胜高能",
+      },
+      hostPass: {
+        title: "CouchLobby 主持通行证",
+        sub: "全部核心游戏与每日挑战永久免费。仅在需要超大房间、定制题库与典藏打印包时再升级。",
+        freePromise: "全部 100 款核心游戏与 8 款每日谜题永久免费——牌桌上绝不插播烦人广告。",
+        popularTag: "最受欢迎",
+        previewOn: "预览专业沙龙（已开启）",
+        previewOff: "预览专业沙龙（本地免费体验）",
+        closeBtn: "返回沙龙",
+        tiers: {
+          weekend: {
+            name: "周末派对通票",
+            price: "$4.99",
+            cadence: "72 小时 · 单次买断",
+            perks: [
+              "最高 24 人实时同局外加观战席",
+              "自定义房间短码与实体派对打印包",
+              "整晚盛典号外高清导出套装",
+            ],
+          },
+          pro: {
+            name: "专业主持人",
+            price: "$29/年",
+            cadence: "按年订阅",
+            perks: [
+              "全年畅享周末通票全部权益",
+              "无限自定义老友梗题库与便携同步",
+              "典藏头像框与四季丝绒主题",
+            ],
+          },
+          team: {
+            name: "团队与课堂版",
+            price: "$49/年",
+            cadence: "最高 50 人同场",
+            perks: [
+              "课堂与企业团建专属破冰预设",
+              "全年龄安全审核与房主锁定控制",
+              "高清单页活动打印手册套件",
+            ],
+          },
+        },
+      },
+      a11y: {
+        skipToGames: "跳至游戏列表",
+        colorblindLabel: "色觉友好与高对比度",
+        symbolsOn: "符号已开启",
+        symbolsOff: "符号已关闭",
       },
     },
   };

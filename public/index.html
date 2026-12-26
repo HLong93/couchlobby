@@ -6,8 +6,9 @@
 <meta name="description" content="CouchLobby — 100 original browser party games and daily puzzles. Turn any room into game night.">
 <title>CouchLobby — Turn any room into game night</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23181123'/%3E%3Crect x='11' y='21' width='42' height='26' rx='10' fill='%23F4C35C'/%3E%3Ccircle cx='24' cy='34' r='4' fill='%23120C1B'/%3E%3Ccircle cx='40' cy='34' r='4' fill='%23120C1B'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/css/fonts.css">
-<link rel="stylesheet" href="/css/design-system.css">
+<link rel="preload" as="image" href="/stage-art/hero_lounge.webp" fetchpriority="high">
+<link rel="stylesheet" href="/css/fonts.css?v=14">
+<link rel="stylesheet" href="/css/design-system.css?v=14">
 </head>
 <body>
 <header class="cl-topbar" id="clTopbar"></header>
@@ -41,18 +42,25 @@
 <div id="clOverlayRoot"></div>
 <div id="clToast" class="cl-toast" role="status" aria-live="polite"></div>
 
-<script src="/js/data-games.js"></script>
-<script src="/js/data-decks-1.js"></script>
-<script src="/js/data-decks-2.js"></script>
-<script src="/js/data-mount.js"></script>
-<script src="/js/voice-copy.js"></script>
-<script src="/js/v11-atmosphere.js"></script>
-<script src="/js/v10-passport.js"></script>
-<script src="/js/v10-live-room.js"></script>
-<script src="/js/brand-art.js"></script>
-<script src="/js/ui-engines-social.js"></script>
-<script src="/js/ui-engines-tabletop.js"></script>
-<script src="/js/ui-engines-daily.js"></script>
-<script src="/js/lobby.js"></script>
+<script>
+window.__CL_LAZY_MANIFEST__ = {
+  v: '14',
+  decks: ['/js/data-decks-1.js?v=14', '/js/data-decks-2.js?v=14'],
+  engines: {
+    social: '/js/ui-engines-social.js?v=14',
+    tabletop: '/js/ui-engines-tabletop.js?v=14',
+    daily: '/js/ui-engines-daily.js?v=14'
+  }
+};
+</script>
+<script src="/js/data-games.js?v=14"></script>
+<script src="/js/data-mount.js?v=14"></script>
+<script src="/js/voice-copy.js?v=14"></script>
+<script src="/js/v11-atmosphere.js?v=14"></script>
+<script src="/js/v10-passport.js?v=14"></script>
+<script src="/js/v10-live-room.js?v=14"></script>
+<script src="/js/brand-art.js?v=14"></script>
+<script src="/js/v14-lazy-loader.js?v=14"></script>
+<script src="/js/lobby.js?v=14"></script>
 </body>
 </html>
