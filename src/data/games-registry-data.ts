@@ -2838,27 +2838,27 @@ export default {
       "durationLabel": "5–10分",
       "batch": "P0",
       "seoKeyword": "category word game online",
-      "seoTitle": "Category Sprint — Free Online Category Word Game Online | CouchLobby",
-      "seoDescription": "Play Category Sprint free in your browser with no download. Spin a letter, reveal the category, and shout unique answers before the timer snaps. Built for 2–12 players (5–10 min).",
-      "tagline": "Spin a letter, reveal the category, and shout unique answers before the timer snaps.",
+      "seoTitle": "Category Sprint — Free Category Word Game | CouchLobby",
+      "seoDescription": "Play Category Sprint, a free category word game for 2–12 players. Draw a letter, reveal the category and call out matching words before time runs out.",
+      "tagline": "Match the letter and category out loud before time runs out.",
       "howToPlay": [
-        "Host creates a Category Sprint lobby and shares the 4-letter code or QR link with players.",
-        "Every phone turns into a responsive buzzer, timer pad, or quick-entry card instantly.",
-        "First valid buzz locks the room automatically—no arguments about who shouted first.",
-        "Track streaks, award bonus points, and export or reset scores between sets."
+        "Gather 2–12 players around one screen to play this categories game online.",
+        "Start a round and draw a letter. That’s the first letter of every answer.",
+        "Reveal the category. As the timer counts down, call out words that fit both the letter and the category.",
+        "Listen to the other players so you don’t repeat an answer. Stop when time runs out."
       ],
       "tips": [
-        "Enable early-buzz cooldowns when playing competitive trivia nights.",
-        "Put the host view on a TV or shared monitor so everyone watches the live lock light."
+        "In this category word game, a word counts only if it fits the category, starts with the drawn letter and hasn’t already been said this round.",
+        "When the round ends, settle any disputed answers together, then draw a fresh letter and reveal the next category."
       ],
       "exampleRound": {
-        "setup": "A trivia host runs Category Sprint for two teams on phones.",
+        "setup": "Suppose the letter is A and the category is Fruits.",
         "samplePrompts": [
-          "Category: 'Capital Cities in Europe'",
-          "Player A buzzes in 0.42s",
-          "Judge awards +100 and resets the buzzer"
+          "Apple — valid. It’s a fruit, starts with A and hasn’t been said yet.",
+          "Apple again — duplicate. Someone already said it this round.",
+          "Banana — wrong first letter. It’s a fruit, but it starts with B."
         ],
-        "outcome": "Teams stay engaged across rapid-fire rounds with zero lag disputes."
+        "outcome": "Only the first Apple counts. Apricot would be another valid answer if nobody has said it yet."
       },
       "faqs": [
         {
