@@ -412,7 +412,7 @@ export default {
         if (assetResp.status !== 404) return assetResp;
       }
 
-      const appReq = new Request(new URL("/play-100.html", origin).toString(), { method: "GET" });
+      const appReq = new Request(new URL("/index.html", origin).toString(), { method: "GET" });
       const appResp = await env.ASSETS.fetch(appReq);
       if (appResp.ok) return appResp;
 
