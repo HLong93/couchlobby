@@ -3,6 +3,7 @@
 100 original browser party games, 8 free daily puzzles, SSR hosting guides, and live multi-device WebSocket rooms powered by Cloudflare Workers & Durable Objects.
 > **CouchLobby V12:** JSON and HTML responses now expose the `x-couchlobby-version: 12.0.0` header.
 > **CouchLobby V13:** JSON and HTML responses now expose the `x-couchlobby-version: 13.0.0` header.
+> **CouchLobby V14:** JSON and HTML responses now expose the `x-couchlobby-version: 14.0.0` header.
 
 ## Deployment
 
