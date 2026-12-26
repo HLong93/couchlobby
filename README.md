@@ -19,3 +19,4 @@ With Wrangler authenticated to your Cloudflare account, run these commands from 
 npm run build
 npx wrangler deploy
 ```
+> **CouchLobby V15.0.0：** 100 款游戏真通关级排雷重构、17,394 词 PG 英文词典 `/js/data-dict.js?v=15`、扩容题库与 44 款实时联机游戏。
