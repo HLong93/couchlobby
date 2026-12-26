@@ -166,12 +166,31 @@ function renderGuidesIndex(origin: string): string {
 
   const body = `
     <h1>Party Hosting Guides &amp; Playbooks</h1>
-    <p class="lead">Fast, family-safe lineups built around 100 free browser party games. Share one 4-letter room code and play on every phone with zero downloads.</p>
+    <p class="lead">Sharing one phone, bringing your own phones or meeting on a call? Pick the setup that fits your group and start a free browser game. No downloads needed.</p>
+    <section>
+      <h2>One phone to pass around</h2>
+      <p>Try <a class="cl-inline-link" href="/?play=word-mole">Word Mole</a> with 3–12 players. Choose pass-and-play and set up the players on one phone. No room code is needed.</p>
+      <p>Take turns looking at your own secret card. Hide it before passing the phone on. Once everyone has seen a card, give one clue each without saying your word. Who got the odd word out?</p>
+      <a class="chip" href="/guides/pass-and-play-phone-games">More games for one phone &rarr;</a>
+    </section>
+    <section>
+      <h2>A phone each, no TV</h2>
+      <p>Pick <a class="cl-inline-link" href="/?play=word-mole">Word Mole</a> for 3–12 players if everyone wants to keep their card on their own screen. Each player needs a phone with an internet connection.</p>
+      <p>One player creates a room and reads out the four-letter code. Everyone else enters that code in the lobby to join. Once everyone is in, the host starts the round. Check your own card, then take turns giving clues around the table.</p>
+      <a class="chip" href="/guides/party-games-without-tv">More games without a TV &rarr;</a>
+    </section>
+    <section>
+      <h2>Playing together on a remote call</h2>
+      <p>Try <a class="cl-inline-link" href="/?play=wit-duel">Wit Duel</a> with 3–12 players. Everyone needs a browser on a phone or computer. Use a separate voice or video call to talk; CouchLobby handles the game.</p>
+      <p>The host creates a room and posts the room link in the call chat. Everyone else opens the link to join. Once the group is in, the host starts the round. Write a funny answer to the first prompt, then vote for your favorite.</p>
+      <a class="chip" href="/guides/games-to-play-on-discord-call">More games for a Discord call &rarr;</a>
+    </section>
+    <h2>All party hosting guides</h2>
     <div class="card-grid">${cards}</div>
     <div class="cta-box">
       <div>
         <strong style="font-size:1.05rem;">Ready to kick off tonight&rsquo;s lineup?</strong>
-        <div class="card-meta">Open a free room code for up to 16 players plus unlimited audience spectators.</div>
+        <div class="card-meta">Choose a game to share on one device or invite friends to a room.</div>
       </div>
       <a class="cta" href="/">Launch CouchLobby &rarr;</a>
     </div>`;
