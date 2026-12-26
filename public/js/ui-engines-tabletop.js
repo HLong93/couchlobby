@@ -1,7 +1,7 @@
-/* CouchLobby — Tabletop & Solo Engines (E06–E10, 44 Games)
+/* CouchLobby — Tabletop & Party Engines (E06–E08, E10, 36 Games; E09 in ui-engines-daily.js)
  * Zero external CDN dependencies. 100% PG family-safe.
  * Zero third-party trademarks. Every visible label uses ctx.t(en, zh).
- * Attaches window.CL_ENGINES['E06'..'E10'].
+ * Attaches window.CL_ENGINES['E06'], 'E07', 'E08', 'E10'.
  */
 (function () {
   'use strict';
@@ -1002,12 +1002,23 @@
           }).join('')}
         </div>`;
         if (roleMode === 'tv') {
+          const isBlue = pub.turn === 'blue';
+          const tvBg = pub.winner ? '#FEF3C7' : (isBlue ? 'linear-gradient(90deg,#132E47,#1E4D7B)' : 'linear-gradient(90deg,#4A171A,#8A2424)');
+          const tvInk = pub.winner ? '#1B1525' : '#F8FAFC';
           const tvStatus = pub.winner
             ? t(`${pub.winner === 'blue' ? 'Blue' : 'Red'} Team wins!`, `${pub.winner === 'blue' ? '蓝队' : '红队'}获胜！`)
-            : t(`${pub.turn === 'blue' ? 'Blue' : 'Red'} Team's turn`, `轮到${pub.turn === 'blue' ? '蓝队' : '红队'}`);
+            : t(`${isBlue ? 'Blue' : 'Red'} Team's Turn`, `轮到${isBlue ? '蓝队' : '红队'}行动`);
+          const ticker = (pub.clueHistory || []).length
+            ? `<div style="display:flex;gap:8px;overflow-x:auto;padding:8px 10px;margin-top:10px;border-radius:12px;background:rgba(9,24,19,0.78);border:1px solid rgba(212,168,83,0.34);">${pub.clueHistory.slice(0, 6).map((h) => `<span class="cl-pill" style="background:${h.team === 'blue' ? '#132E47' : '#4A171A'};color:${h.team === 'blue' ? '#BFDBFE' : '#FECACA'};border:1px solid ${h.team === 'blue' ? '#60A5FA' : '#F87171'};white-space:nowrap;">${h.team === 'blue' ? t('BLUE', '蓝') : t('RED', '红')} · ${esc(h.word)} (${h.count})</span>`).join('')}</div>`
+            : '';
           areaEl.innerHTML = `<div style="max-width:1180px;margin:0 auto;width:100%;">
-            <div class="cl-status-banner" style="margin-bottom:10px;background:rgba(9,24,19,0.78);color:#F7F0E4;border:1px solid rgba(212,168,83,0.42);font-size:18px;font-weight:800;">${esc(tvStatus)} · ${t('Blue', '蓝')} ${pub.blueLeft} | ${t('Red', '红')} ${pub.redLeft}${pub.activeClue ? ` · ✦ ${esc(pub.activeClue.word)} · ${pub.activeClue.count}` : ''}</div>
+            <div class="cl-status-banner" style="margin-bottom:10px;background:${tvBg};color:${tvInk};border:2px solid #D4A853;font-size:20px;font-weight:900;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <span>✦ ${esc(tvStatus)}</span>
+              <span>${t('Blue', '蓝')} ${pub.blueLeft} &nbsp;|&nbsp; ${t('Red', '红')} ${pub.redLeft}</span>
+              ${pub.activeClue ? `<span style="color:#FDE68A;">${esc(pub.activeClue.word)} · ${pub.activeClue.count}</span>` : ''}
+            </div>
             ${gridHtml}
+            ${ticker}
           </div>`;
           return;
         }
@@ -1163,6 +1174,7 @@
             <div style="display:grid;gap:8px;">
               ${turnClockMax > 0 ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:rgba(9,24,19,0.82);border:1px solid rgba(212,168,83,0.42);color:#F7F0E4;font-size:12px;font-weight:800;"><span>${t('Turn Clock', '回合倒计时')}</span><span id="agTurnClockPill" style="font-variant-numeric:tabular-nums;color:${agClockLeft <= 15 ? '#FCA5A5' : '#FBE4A2'};">${fmtTime(agClockLeft)}</span></div>` : ''}
               <button class="cl-btn cl-btn-sm${state.spyKey ? ' cl-btn-primary' : spyArmed ? ' cl-btn-danger' : ''}" id="agSpyBtn" style="width:100%;justify-content:center;${state.spyKey || spyArmed ? '' : 'background:rgba(247,240,228,0.12);color:#F7F0E4;border:1px solid rgba(212,168,83,0.46);'}">${ico(ctx, state.spyKey ? 'eyeOff' : 'eye')} ${spyLbl}</button>
+              ${isLiveHost && !state.winner ? `<button class="cl-btn cl-btn-sm cl-btn-gold" id="agAutoSpy" style="width:100%;justify-content:center;">${t('Auto-Assign Spymasters', '一键分配双队长')}</button>` : ''}
               ${aiHintsOn ? `<button class="cl-btn cl-btn-sm cl-btn-gold" id="agAiClue" style="width:100%;justify-content:center;"${state.winner ? ' disabled' : ''}>✦ ${t('AI Spymaster Clue', 'AI 队长给线索')}</button>` : ''}
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <button class="cl-btn cl-btn-sm" id="agEndTurn" style="background:rgba(247,240,228,0.12);color:#F7F0E4;border:1px solid rgba(212,168,83,0.42);"${state.winner ? ' disabled' : ''}>${t('End Turn', '结束回合')}</button>
@@ -1203,6 +1215,20 @@
           }
           spyArmed = false; state.spyKey = true; sfx(ctx, 'flip'); render();
         };
+        const autoSpyBtn = areaEl.querySelector('#agAutoSpy');
+        if (autoSpyBtn) {
+          autoSpyBtn.onclick = () => {
+            const seats = livePlayersList(ctx).filter((p) => p && p.id && p.id !== myId && p.role !== 'tv' && p.role !== 'audience');
+            const pool = seats.length >= 2 ? ctx.shuffle(seats.slice()) : livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+            if (!pool.length) return;
+            state.blueSpyId = pool[0].id;
+            state.redSpyId = pool[1] ? pool[1].id : pool[0].id;
+            state.clueWarn = t(`Spymasters set: Blue ${pool[0].name}${pool[1] ? `, Red ${pool[1].name}` : ''}`, `已分配队长：蓝队 ${pool[0].name}${pool[1] ? `，红队 ${pool[1].name}` : ''}`);
+            sfx(ctx, 'press', 'tap');
+            hostQuip(ctx, 'hype', 'Spymasters assigned — eyes on your phones!', '双队队长就位，请看各自手机！');
+            pushLiveSync(); render();
+          };
+        }
         areaEl.querySelector('#agEndTurn').onclick = () => {
           state.turn = state.turn === 'blue' ? 'red' : 'blue';
           state.activeClue = null; state.guessesLeft = 0; state.clueWarn = '';
@@ -1297,7 +1323,33 @@
       const deck = ctx.shuffle(rawForbidden.map((c) => (ctx.lang === 'zh' && c.wordZh)
         ? { word: c.wordZh, forbidden: Array.isArray(c.forbiddenZh) && c.forbiddenZh.length ? c.forbiddenZh : c.forbidden }
         : c));
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      const myId = liveMyId(ctx);
       let idx = 0, timeLeft = 60, running = false, timerId = null, team = 0, teamPts = [0, 0], log = [];
+      let giverId = null, monitorId = null, fwSeq = 0, remPub = null, remPriv = null;
+
+      function assignRoles() {
+        const seats = livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+        const remote = seats.filter((p) => p.id !== myId);
+        const pool = remote.length ? remote : seats;
+        if (pool.length) {
+          giverId = pool[0].id;
+          monitorId = pool[1] ? pool[1].id : (seats.find((p) => p.id !== pool[0].id)?.id || pool[0].id);
+        }
+      }
+      function pushFwSync() {
+        if (!isLiveHost) return;
+        if (!giverId) assignRoles();
+        const card = deck[idx % deck.length];
+        const pub = { phase: running ? 'play' : 'ready', timeLeft, running, team, teamPts, log: log.slice(0, 8), giverId, monitorId };
+        const priv = {};
+        if (giverId) priv[giverId] = { role: 'giver', word: card.word, forbidden: card.forbidden };
+        if (monitorId) priv[monitorId] = { role: 'monitor', word: card.word, forbidden: card.forbidden };
+        try { live.broadcastStage(game.slug || 'forbidden-words', pub, priv); } catch (_) {}
+      }
       function stopTimer() { if (timerId) { clean.clearInterval(timerId); timerId = null; } running = false; }
       function startTimer() {
         if (running || timeLeft <= 0) return;
@@ -1305,22 +1357,74 @@
         timerId = clean.setInterval(() => {
           timeLeft--;
           if (timeLeft <= 5 && timeLeft > 0) sfx(ctx, 'tick');
-          if (timeLeft <= 0) {
-            stopTimer();
-            sfx(ctx, 'buzz');
-            award(ctx, team, Math.max(0, teamPts[team]));
-          }
-          render();
+          if (timeLeft <= 0) { stopTimer(); sfx(ctx, 'buzz'); award(ctx, team, Math.max(0, teamPts[team])); }
+          pushFwSync(); render();
         }, 1000);
-        render();
+        pushFwSync(); render();
       }
       function nextCard(outcome) {
         const card = deck[idx % deck.length];
         if (outcome === 'hit') { teamPts[team]++; log.unshift({ w: card.word, ok: 'hit' }); sfx(ctx, 'correct', 'tap'); }
-        if (outcome === 'buzz') { teamPts[team]--; log.unshift({ w: card.word, ok: 'buzz' }); sfx(ctx, 'buzzer', 'error'); }
+        if (outcome === 'buzz') {
+          teamPts[team]--; log.unshift({ w: card.word, ok: 'buzz' });
+          sfx(ctx, 'buzzer', 'error'); atmoShake(ctx, 8, 260);
+          hostQuip(ctx, 'roast', 'FORBIDDEN WORD! Busted!', '说出禁用词！直接抓包！');
+        }
         if (outcome === 'skip') { log.unshift({ w: card.word, ok: 'skip' }); sfx(ctx, 'cardSlap', 'flip'); }
         idx++;
-        render();
+        pushFwSync(); render();
+      }
+      function renderFwRemote() {
+        const p = remPub || { timeLeft: 60, team: 0, teamPts: [0, 0], log: [] };
+        const pr = remPriv;
+        if (roleMode === 'tv') {
+          areaEl.innerHTML = `<div style="max-width:960px;margin:0 auto;text-align:center;">
+            <div class="cl-stopwatch-big" style="font-size:84px;color:${p.timeLeft <= 10 ? '#F87171' : '#FDE68A'};">${fmtTime(p.timeLeft)}</div>
+            <div class="cl-tower-score" style="max-width:440px;margin:16px auto;">
+              <div class="cl-tower-box${p.team === 0 ? ' is-turn' : ''}" style="background:#DBEAFE;color:#1E3A8A;"><div style="font-size:12px;font-weight:800;">${t('Team A', 'A队')}</div><div class="cl-tower-num">${p.teamPts[0]}</div></div>
+              <div class="cl-tower-box${p.team === 1 ? ' is-turn' : ''}" style="background:#FEE2E2;color:#7F1D1D;"><div style="font-size:12px;font-weight:800;">${t('Team B', 'B队')}</div><div class="cl-tower-num">${p.teamPts[1]}</div></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">${(p.log || []).map((x) => `<span class="cl-pill" style="background:${x.ok === 'hit' ? '#DCFCE7' : x.ok === 'buzz' ? '#FEE2E2' : '#EFE7D8'};color:#1B1525;">${esc(x.w)} · ${x.ok === 'hit' ? '+1' : x.ok === 'buzz' ? '−1' : 'SKIP'}</span>`).join('')}</div>
+          </div>`;
+          return;
+        }
+        const isMon = pr && pr.role === 'monitor';
+        const isGiv = pr && pr.role === 'giver';
+        areaEl.innerHTML = `<div class="cl-phone-ctrl">
+          ${liveShell(live, { title: game.name, role: roleMode, t })}
+          <div style="display:flex;justify-content:space-between;font-weight:900;margin-bottom:8px;"><span>${fmtTime(p.timeLeft)}</span><span>A ${p.teamPts[0]} : ${p.teamPts[1]} B</span></div>
+          ${(isMon || isGiv) ? `<div class="cl-taboo-card" style="background:#FFF;color:#1B1525;border-radius:18px;overflow:hidden;margin-bottom:12px;">
+            <div style="background:#9A1F24;color:#FFF;padding:16px;text-align:center;font-family:var(--font-display,Georgia,serif);font-size:28px;font-weight:900;">${esc(pr.word)}</div>
+            <div style="padding:12px;display:grid;gap:6px;text-align:center;">${(pr.forbidden || []).map((f) => `<div style="padding:7px;background:#F5EFE4;border-radius:9px;font-weight:800;">${esc(f)}</div>`).join('')}</div>
+          </div>` : `<div class="cl-panel" style="text-align:center;padding:30px 18px;font-weight:800;">${t('Listen to the clue-giver and shout your guess!', '听队友描述，抢答猜词！')}</div>`}
+          ${isMon ? `<button type="button" class="cl-monitor-buzz-dome" id="fwRemBuzz" style="width:100%;min-height:86px;border-radius:20px;border:0;background:#DC2626;color:#FFF;font-size:22px;font-weight:900;cursor:pointer;">${t('FORBIDDEN! BUZZ', '犯规！按铃')}</button>` : ''}
+          ${isGiv ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button type="button" class="cl-btn cl-btn-lg" id="fwRemSkip">${t('Skip', '跳过')}</button><button type="button" class="cl-btn cl-btn-lg" id="fwRemHit" style="background:#166534;color:#FFF;">${t('Got It!', '猜中！')}</button></div>` : ''}
+        </div>`;
+        const b = areaEl.querySelector('#fwRemBuzz');
+        if (b) b.onclick = () => { live.sendControllerInput(game.slug || 'forbidden-words', 'buzz_forbidden', {}); haptic(ctx, [30, 20, 40]); };
+        const s = areaEl.querySelector('#fwRemSkip');
+        if (s) s.onclick = () => live.sendControllerInput(game.slug || 'forbidden-words', 'card_act', { outcome: 'skip' });
+        const h = areaEl.querySelector('#fwRemHit');
+        if (h) h.onclick = () => live.sendControllerInput(game.slug || 'forbidden-words', 'card_act', { outcome: 'hit' });
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'forbidden-words');
+        if (c && c.state) { remPub = c.state; remPriv = c.privateState || null; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'forbidden-words') || (typeof m.seq === 'number' && m.seq < fwSeq)) return;
+          fwSeq = m.seq || fwSeq; remPub = m.state; remPriv = m.privateState || null; renderFwRemote();
+        });
+        renderFwRemote();
+        return () => clean.dispose();
+      }
+      if (isLiveHost) {
+        assignRoles();
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'forbidden-words')) return;
+          if (m.action === 'buzz_forbidden') nextCard('buzz');
+          else if (m.action === 'card_act' && m.payload && (m.payload.outcome === 'hit' || m.payload.outcome === 'skip')) nextCard(m.payload.outcome);
+        });
+        pushFwSync();
       }
       function render() {
         const card = deck[idx % deck.length];
@@ -1397,8 +1501,62 @@
     if (v === 'forehead_deck') {
       const fhBase = deckListOf(ctx, 'charades', 'charadesZh', []);
       const pool = ctx.shuffle([...fhBase, ...agentPool.slice(0, 40)]);
-      let idx = 0, timeLeft = 60, running = false, timerId = null, hits = 0, passes = 0, history = [], flashCls = '';
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      let idx = 0, timeLeft = 60, running = false, timerId = null, hits = 0, passes = 0, history = [], flashCls = '', fhSeq = 0, remPub = null;
+      function pushFhSync() {
+        if (!isLiveHost) return;
+        try { live.broadcastStage(game.slug || 'forehead-act', { word: pool[idx % pool.length] || 'CAMPFIRE', timeLeft, running, hits, passes, history: history.slice(0, 10) }); } catch (_) {}
+      }
       function stop() { if (timerId) { clean.clearInterval(timerId); timerId = null; } running = false; }
+      function actFh(ok) {
+        const w = pool[idx % pool.length] || 'CAMPFIRE';
+        if (ok) { hits++; history.unshift({ w, ok: true }); flashCls = 'cl-flash-got'; sfx(ctx, 'correct', 'win'); award(ctx, 0, 1); }
+        else { passes++; history.unshift({ w, ok: false }); flashCls = 'cl-flash-pass'; sfx(ctx, 'cardSlap', 'flip'); }
+        idx++; pushFhSync(); render();
+      }
+      function renderFhRemote() {
+        const p = remPub || { word: '—', timeLeft: 60, hits: 0, passes: 0, history: [] };
+        if (roleMode === 'tv') {
+          areaEl.innerHTML = `<div style="max-width:960px;margin:0 auto;text-align:center;">
+            <div class="cl-stopwatch-big" style="font-size:80px;color:${p.timeLeft <= 10 ? '#F87171' : '#FDE68A'};">${fmtTime(p.timeLeft)}</div>
+            <div class="cl-prompt-card" style="padding:36px 24px;margin:16px auto;font-family:var(--font-display,Georgia,serif);font-size:52px;font-weight:900;">${esc(p.word)}</div>
+            <div style="font-size:24px;font-weight:900;">✓ ${p.hits} &nbsp;|&nbsp; — ${p.passes}</div>
+          </div>`;
+          return;
+        }
+        areaEl.innerHTML = `<div class="cl-phone-ctrl">
+          ${liveShell(live, { title: game.name, role: roleMode, t })}
+          <div class="cl-forehead-billboard" style="display:grid;grid-template-rows:1fr 1fr;gap:12px;min-height:66vh;">
+            <button type="button" id="fhRemGot" style="border-radius:20px;border:0;background:#15803D;color:#FFF;font-size:32px;font-weight:900;cursor:pointer;">${t('GOT IT ✓', '猜中 ✓')}</button>
+            <button type="button" id="fhRemPass" style="border-radius:20px;border:0;background:#B45309;color:#FFF;font-size:32px;font-weight:900;cursor:pointer;">${t('PASS →', '跳过 →')}</button>
+          </div>
+          <div style="text-align:center;font-weight:900;margin-top:8px;">${fmtTime(p.timeLeft)} · ✓ ${p.hits}</div>
+        </div>`;
+        const gBtn = areaEl.querySelector('#fhRemGot');
+        if (gBtn) gBtn.onclick = () => { live.sendControllerInput(game.slug || 'forehead-act', 'headband_act', { ok: true }); haptic(ctx, 16); };
+        const pBtn = areaEl.querySelector('#fhRemPass');
+        if (pBtn) pBtn.onclick = () => { live.sendControllerInput(game.slug || 'forehead-act', 'headband_act', { ok: false }); haptic(ctx, 10); };
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'forehead-act');
+        if (c && c.state) remPub = c.state;
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'forehead-act') || (typeof m.seq === 'number' && m.seq < fhSeq)) return;
+          fhSeq = m.seq || fhSeq; remPub = m.state; renderFhRemote();
+        });
+        renderFhRemote();
+        return () => clean.dispose();
+      }
+      if (isLiveHost) {
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'forehead-act')) return;
+          if (m.action === 'headband_act') actFh(!!(m.payload && m.payload.ok));
+        });
+        pushFhSync();
+      }
       function render() {
         const w = pool[idx % pool.length] || 'CAMPFIRE';
         const mainHtml = `
@@ -1447,8 +1605,8 @@
           render();
         };
         areaEl.querySelector('#fhReset').onclick = () => { stop(); timeLeft = 60; hits = 0; passes = 0; history = []; flashCls = ''; idx++; render(); };
-        const doPass = () => { passes++; history.unshift({ w, ok: false }); flashCls = 'cl-flash-pass'; idx++; sfx(ctx, 'cardSlap', 'flip'); render(); };
-        const doGot = () => { hits++; history.unshift({ w, ok: true }); flashCls = 'cl-flash-got'; idx++; sfx(ctx, 'correct', 'win'); award(ctx, 0, 1); render(); };
+        const doPass = () => actFh(false);
+        const doGot = () => actFh(true);
         areaEl.querySelector('#fhPass').onclick = doPass;
         areaEl.querySelector('#fhGot').onclick = doGot;
         const fhCard = areaEl.querySelector('#fhCard');
@@ -1924,12 +2082,129 @@
     // 6. unique_one_clue — Single Clue Co-op with Duplicate Detection
     // -----------------------------------------------------------------------
     if (v === 'unique_one_clue') {
-      let secret = ctx.pick(agentPool), hidden = false, clues = [], guess = '', status = '';
+      const live = liveOf(ctx);
+      const roleMode = liveRole(ctx);
+      const isLiveHost = roleMode === 'host' && !!live;
+      const isLiveRemote = (roleMode === 'controller' || roleMode === 'audience' || roleMode === 'tv') && !!live;
+      let secret = ctx.pick(agentPool), hidden = false, clues = [], guess = '', status = '', teamScore = 0;
+      let guesserId = null, clueById = {}, uqPhase = 'clue', uqSeq = 0, remPub = null, remPriv = null;
+      const stemOf = (s) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9\u4e00-\u9fff]/g, '').replace(/(ch|sh|x|z|ss)es$/, '$1').replace(/(ings|ing|ed|s)$/, '');
+
+      const myId = liveMyId(ctx);
+      function assignGuesser() {
+        const seats = livePlayersList(ctx).filter((p) => p && p.id && p.role !== 'tv' && p.role !== 'audience');
+        const remote = seats.filter((p) => p.id !== myId);
+        if (remote.length) guesserId = remote[0].id;
+        else if (seats.length) guesserId = seats[0].id;
+      }
+      function analyzedClues() {
+        const freq = {};
+        clues.forEach((c) => { const st = stemOf(c); freq[st] = (freq[st] || 0) + 1; });
+        return clues.map((c) => ({ text: c, clashed: freq[stemOf(c)] > 1 }));
+      }
+      function pushUqSync() {
+        if (!isLiveHost) return;
+        if (!guesserId) assignGuesser();
+        const items = analyzedClues();
+        const pub = {
+          phase: uqPhase,
+          guesserId,
+          teamScore,
+          status,
+          clues: uqPhase === 'clue' ? items.map((x, i) => ({ text: '•••', clashed: false, idx: i })) : items,
+          surviving: uqPhase === 'clue' ? [] : items.filter((x) => !x.clashed).map((x) => x.text),
+          secret: uqPhase === 'reveal' ? secret : null,
+          submittedCount: clues.length,
+        };
+        const priv = {};
+        livePlayersList(ctx).forEach((p) => {
+          if (!p || !p.id || p.role === 'tv' || p.role === 'audience') return;
+          priv[p.id] = p.id === guesserId ? { isGuesser: true, word: null } : { isGuesser: false, word: secret };
+        });
+        try { live.broadcastStage(game.slug || 'single-clue-coop', pub, priv); } catch (_) {}
+      }
+      function renderUqRemote() {
+        const p = remPub || { phase: 'clue', clues: [], surviving: [], teamScore: 0 };
+        const pr = remPriv;
+        if (roleMode === 'tv') {
+          areaEl.innerHTML = `<div style="max-width:960px;margin:0 auto;text-align:center;">
+            <div class="cl-status-banner" style="font-size:20px;font-weight:900;margin-bottom:14px;">${p.secret ? esc(p.secret) : t(`${p.submittedCount || 0} Clues Locked`, `已锁定 ${p.submittedCount || 0} 条线索`)} · ${t('Score', '总分')} ${p.teamScore || 0}</div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+              ${(p.clues || []).map((c) => `<span class="cl-pill${c.clashed ? ' cl-clue-clash-strike' : ''}" style="font-size:24px;padding:12px 20px;${c.clashed ? 'background:#FEE2E2;color:#7F1D1D;text-decoration:line-through;border:2px solid #DC2626;' : 'background:#DCFCE7;color:#14532D;border:2px solid #166534;'}">${esc(c.text)}</span>`).join('')}
+            </div>
+          </div>`;
+          return;
+        }
+        const isG = pr && pr.isGuesser;
+        areaEl.innerHTML = `<div class="cl-phone-ctrl">
+          ${liveShell(live, { title: game.name, role: roleMode, t })}
+          ${isG
+            ? `<div class="cl-panel" style="text-align:center;padding:24px 16px;">
+                <div style="font-weight:900;margin-bottom:10px;">${t('YOU ARE THE GUESSER', '你是猜词人')}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px;">${(p.surviving || []).length ? p.surviving.map((w) => `<span class="cl-pill" style="background:#DCFCE7;color:#14532D;font-size:18px;">${esc(w)}</span>`).join('') : t('Waiting for unique clues…', '等待队友提交线索…')}</div>
+                ${p.phase === 'guess' ? `<div style="display:flex;gap:6px;"><input class="cl-input" id="uqRemGuess" placeholder="${t('Your guess…', '输入答案…')}" style="flex:1;"><button type="button" class="cl-btn cl-btn-primary" id="uqRemGo">${t('Guess', '提交')}</button></div>` : ''}
+              </div>`
+            : `<div class="cl-panel" style="text-align:center;padding:22px 16px;">
+                <div style="font-size:11px;font-weight:900;opacity:.75;">${t('SECRET WORD', '秘密词')}</div>
+                <div style="font-family:var(--font-display,Georgia,serif);font-size:32px;font-weight:900;margin:8px 0 14px;">${esc((pr && pr.word) || '•••')}</div>
+                <div style="display:flex;gap:6px;"><input class="cl-input" id="uqRemClue" placeholder="${t('One-word clue…', '单词线索…')}" style="flex:1;"><button type="button" class="cl-btn cl-btn-primary" id="uqRemSend">${t('Lock', '锁定')}</button></div>
+              </div>`}
+        </div>`;
+        const sb = areaEl.querySelector('#uqRemSend');
+        if (sb) sb.onclick = () => {
+          const val = (areaEl.querySelector('#uqRemClue')?.value || '').trim().split(/\s+/)[0];
+          if (val) { live.sendControllerInput(game.slug || 'single-clue-coop', 'submit_clue', { clue: val }); sfx(ctx, 'tap'); }
+        };
+        const gb = areaEl.querySelector('#uqRemGo');
+        if (gb) gb.onclick = () => {
+          const val = (areaEl.querySelector('#uqRemGuess')?.value || '').trim();
+          if (val) live.sendControllerInput(game.slug || 'single-clue-coop', 'submit_guess', { guess: val });
+        };
+      }
+      if (isLiveRemote) {
+        const c = live.getLastStageSync && live.getLastStageSync(game.slug || 'single-clue-coop');
+        if (c && c.state) { remPub = c.state; remPriv = c.privateState || null; }
+        clean.onLive('stage_sync', (m) => {
+          if (!m || m.gameId !== (game.slug || 'single-clue-coop') || (typeof m.seq === 'number' && m.seq < uqSeq)) return;
+          uqSeq = m.seq || uqSeq; remPub = m.state; remPriv = m.privateState || null; renderUqRemote();
+        });
+        renderUqRemote();
+        return () => clean.dispose();
+      }
+      if (isLiveHost) {
+        assignGuesser();
+        clean.onLive('controller_input', (m) => {
+          if (!m || m.gameId !== (game.slug || 'single-clue-coop')) return;
+          if (m.action === 'submit_clue' && m.payload && m.payload.clue) {
+            const val = String(m.payload.clue).trim().split(/\s+/)[0];
+            if (!val) return;
+            clueById[m.fromId] = val;
+            clues = Object.values(clueById);
+            const hasClash = analyzedClues().some((x) => x.clashed);
+            if (hasClash) sfx(ctx, 'clashStrike', 'buzz');
+            else sfx(ctx, 'tap');
+            pushUqSync(); render();
+          } else if (m.action === 'submit_guess' && m.payload && m.payload.guess) {
+            guess = String(m.payload.guess).trim();
+            uqPhase = 'reveal'; hidden = false;
+            if (guess.toUpperCase() === secret.toUpperCase()) {
+              teamScore++; status = t(`Team win! "${secret}" matched! +3 pts`, `团队胜利！猜中「${secret}」！+3 分`);
+              sfx(ctx, 'crowdCheer', 'win'); award(ctx, 0, 3); burst(ctx, areaEl);
+              hostQuip(ctx, 'celebrate', 'Unique clues nailed it!', '绝妙线索一击命中！');
+            } else {
+              status = t(`Missed! The secret word was "${secret}".`, `差一点！正确答案是「${secret}」。`);
+              sfx(ctx, 'error');
+              hostQuip(ctx, 'roast', 'Blame the duplicate clues!', '都怪撞车线索！');
+            }
+            pushUqSync(); render();
+          }
+        });
+        pushUqSync();
+      }
       function render() {
-        const counts = {};
-        clues.forEach((c) => { const k = c.toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
-        const uniqueCount = clues.filter((c) => counts[c.toLowerCase()] === 1).length;
-        const dupCount = clues.length - uniqueCount;
+        const items = analyzedClues();
+        const uniqueCount = items.filter((x) => !x.clashed).length;
+        const dupCount = items.length - uniqueCount;
         const mainHtml = `
           <div class="cl-prompt-card" style="text-align:center;margin:0 0 16px;width:100%;max-width:100%;padding:28px 24px;background:radial-gradient(ellipse at 50% 0%,rgba(212,164,66,.16),transparent 65%),#FFFFFF;border:1.5px solid rgba(27,21,37,.14);">
             <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;opacity:.68;">${t('Secret Target Word', '秘密目标词')}</div>
@@ -1944,13 +2219,11 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
               <input class="cl-input" id="uqClueIn" placeholder="${t('Add a single-word clue...', '添加一个单字线索...')}" style="flex:1;min-width:180px;">
               <button class="cl-btn cl-btn-primary" id="uqAdd">${t('Add Clue', '加入线索')}</button>
+              ${isLiveHost && uqPhase === 'clue' && clues.length ? `<button class="cl-btn cl-btn-gold cl-btn-sm" id="uqReveal">${t('Send to Guesser', '发送给猜词人')}</button>` : ''}
               <button class="cl-btn cl-btn-ghost cl-btn-sm" id="uqClearC">${t('Clear', '清空')}</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              ${clues.length ? clues.map((c) => {
-                const dup = counts[c.toLowerCase()] > 1;
-                return `<span class="cl-pill" style="${dup ? 'background:#FEE2E2;color:#7F1D1D;text-decoration:line-through;border-color:#B82925;' : 'background:#DCFCE7;color:#14532D;border-color:#166534;'}">${esc(c)}${dup ? ' (' + t('DUP', '重复') + ')' : ''}</span>`;
-              }).join('') : `<span style="opacity:.62;font-size:13px;">${t('No clues submitted yet.', '还没有提交线索。')}</span>`}
+              ${items.length ? items.map((x) => `<span class="cl-pill${x.clashed ? ' cl-clue-clash-strike' : ''}" style="${x.clashed ? 'background:#FEE2E2;color:#7F1D1D;text-decoration:line-through;border-color:#B82925;' : 'background:#DCFCE7;color:#14532D;border-color:#166534;'}">${esc(x.text)}${x.clashed ? ' (' + t('DUP', '重复') + ')' : ''}</span>`).join('') : `<span style="opacity:.62;font-size:13px;">${t('No clues submitted yet.', '还没有提交线索。')}</span>`}
             </div>
           </div>
           <div class="cl-panel" style="width:100%;background:#FFFFFF;border:1.5px solid rgba(27,21,37,.12);">
@@ -1991,24 +2264,33 @@
           const val = (areaEl.querySelector('#uqClueIn').value || '').trim().split(/\s+/)[0];
           if (!val) return;
           clues.push(val);
-          sfx(ctx, 'tap');
-          render();
+          if (analyzedClues().some((x) => x.clashed)) sfx(ctx, 'clashStrike', 'buzz');
+          else sfx(ctx, 'tap');
+          pushUqSync(); render();
         };
-        areaEl.querySelector('#uqClearC').onclick = () => { clues = []; render(); };
+        areaEl.querySelector('#uqClearC').onclick = () => { clues = []; clueById = {}; uqPhase = 'clue'; pushUqSync(); render(); };
+        const revBtn = areaEl.querySelector('#uqReveal');
+        if (revBtn) revBtn.onclick = () => {
+          uqPhase = 'guess';
+          if (analyzedClues().some((x) => x.clashed)) sfx(ctx, 'clashStrike', 'buzz');
+          else sfx(ctx, 'press', 'tap');
+          pushUqSync(); render();
+        };
         areaEl.querySelector('#uqGuess').oninput = (e) => { guess = e.target.value; };
         areaEl.querySelector('#uqCheck').onclick = () => {
           const g = guess.trim().toUpperCase();
-          hidden = false;
+          hidden = false; uqPhase = 'reveal';
           if (g === secret.toUpperCase()) {
+            teamScore++;
             status = t(`Team win! "${secret}" matched! +3 pts`, `团队胜利！猜中「${secret}」！+3 分`);
-            sfx(ctx, 'win'); award(ctx, 0, 3); burst(ctx, areaEl);
+            sfx(ctx, 'crowdCheer', 'win'); award(ctx, 0, 3); burst(ctx, areaEl);
           } else {
             status = t(`Missed! The secret word was "${secret}".`, `差一点！正确答案是「${secret}」。`);
             sfx(ctx, 'error');
           }
-          render();
+          pushUqSync(); render();
         };
-        areaEl.querySelector('#uqNew').onclick = () => { secret = ctx.pick(agentPool); hidden = false; clues = []; guess = ''; status = ''; render(); };
+        areaEl.querySelector('#uqNew').onclick = () => { secret = ctx.pick(agentPool); hidden = false; clues = []; clueById = {}; guess = ''; status = ''; uqPhase = 'clue'; pushUqSync(); render(); };
       }
       render();
       return () => clean.dispose();
@@ -4881,1366 +5163,7 @@
     return () => clean.dispose();
   };
 
-  // =========================================================================
-  // E09 — DAILY SOLO LOGIC PUZZLES (8 variants with Day Selector)
-  // =========================================================================
-
-  window.CL_ENGINES['E09'] = function (areaEl, game, ctx) {
-    const clean = createCleanup();
-    const v = (game.engineConfig && game.engineConfig.variant) || 'daily_five';
-    const t = ctx.t;
-    const esc = ctx.esc;
-
-    // Live tabular stopwatch shared across all 8 E09 Daily Puzzles (in-place DOM update)
-    // Arms on first tap/keystroke (optional preStartCurtain house rule defaults false).
-    const showCurtainInit = hr(ctx, 'preStartCurtain', false) === true;
-    let curtainOpen = showCurtainInit;
-    let clockArmed = false;
-    let dailyWon = false;
-    let elapsedSec = 0;
-    function armClock() { clockArmed = true; }
-    function fmtClock(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${m}:${String(s).padStart(2, '0')}`;
-    }
-    function resetClock() {
-      elapsedSec = 0;
-      clockArmed = false;
-      dailyWon = false;
-      areaEl.querySelectorAll('.cl-daily-timer').forEach((el) => { el.textContent = '0:00'; });
-    }
-    function timerPillHtml() {
-      return `<span class="cl-pill cl-daily-timer" aria-label="${t('Elapsed time', '用时')}" style="font-variant-numeric:tabular-nums;font-weight:800;font-size:12px;padding:4px 9px;background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);flex:0 0 auto;">${fmtClock(elapsedSec)}</span>`;
-    }
-    clean.setInterval(() => {
-      if (curtainOpen || !clockArmed || dailyWon) return;
-      elapsedSec++;
-      const txt = fmtClock(elapsedSec);
-      areaEl.querySelectorAll('.cl-daily-timer').forEach((el) => { el.textContent = txt; });
-    }, 1000);
-
-    const CURTAIN_COPY = {
-      daily_five: ['Five letters. Six guesses. One morning edition.', '五个字母，六次机会，今日晨报头题。'],
-      daily_groups: ['Sixteen words. Four hidden threads.', '十六个单词，四条暗线。'],
-      daily_stars: ['Every row, column, and region holds one golden star.', '每行、每列、每色块各藏一颗金星。'],
-      daily_path: ['Trace one continuous ink line through every tile.', '一笔连通全部格子。'],
-      daily_target: ['Six brass numbers. Hit the exact target.', '六枚数字，精准算出目标值。'],
-      daily_hive: ['Seven honey hexes. Find the pangram.', '七枚蜂巢字母，寻找全字母词。'],
-      daily_mini: ['Five by five. Crisp clues, symmetric ink.', '五乘五对称字格，简洁晨报提示。'],
-      daily_rarity: ['Spot the hidden rarity among everyday picks.', '从日常选项里猜出最稀有的答案。'],
-    };
-
-    const activeCh = chActive(ctx, game);
-    let currentDayNum = (activeCh && activeCh.day) ? Number(activeCh.day) : 1;
-    let duelVerdictSent = false;
-    function initialDayIdx(count) {
-      if (activeCh && activeCh.day && count > 0) return Math.max(0, Math.min(count - 1, Number(activeCh.day) - 1));
-      return 0;
-    }
-
-    function dailyArenaHtml(mainHtml, railHtml) {
-      const invite = CURTAIN_COPY[v] || ['Take a breath. Your daily puzzle awaits.', '深呼吸，开启今日谜题。'];
-      const edNo = Math.max(1, Number(currentDayNum || 1));
-      const masthead = `<header class="cl-chronicle-masthead cl-broadsheet-masthead">
-        <div class="cl-chronicle-kicker">
-          <span>${t('VOL. XII · MORNING CHRONICLE', '第 XII 卷 · 晨报特刊')}</span>
-          <span>${t(`EDITION #${edNo}`, `第 ${edNo} 期`)}</span>
-        </div>
-        <div class="cl-chronicle-title">${t('THE COUCHLOBBY MORNING CHRONICLE', '客厅沙龙晨报')}</div>
-      </header>`;
-      const curtain = curtainOpen
-        ? `<div class="cl-prestart-curtain" role="dialog" aria-label="${t('Start Daily Puzzle', '开始每日谜题')}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:32px 24px;">
-            <div style="font-size:11px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#9A6B26;">✦ ${vCopy(ctx, 'cues.prestartKicker', 'MORNING EDITION', '晨报头题')}</div>
-            <div style="font-family:var(--font-display,Georgia,serif);font-size:clamp(24px,3.2vw,34px);font-weight:800;color:#1B1525;line-height:1.18;max-width:440px;">${t(invite[0], invite[1])}</div>
-            <button type="button" class="cl-btn cl-btn-lg cl-btn-gold cl-btn-3d" data-action="start-daily" style="min-width:210px;justify-content:center;font-weight:900;">${vCopy(ctx, 'cues.prestartCta', 'Start the Clock', '开始计时')}</button>
-          </div>`
-        : '';
-      const wrappedMain = `<article class="cl-chronicle-sheet" style="width:100%;">${masthead}${challengeHudHtml(activeCh, ctx)}<div class="cl-puzzle-stage-wrap" style="padding:12px 10px 16px;min-height:340px;">${mainHtml}${curtain}</div></article>`;
-      return arenaHtml(wrappedMain, railHtml, ctx, game);
-    }
-
-    function bindCurtainBtn() {
-      const btn = areaEl.querySelector('[data-action="start-daily"]');
-      if (btn) {
-        btn.onclick = () => {
-          curtainOpen = false;
-          sfx(ctx, 'press', 'tap');
-          const curt = areaEl.querySelector('.cl-prestart-curtain');
-          if (curt && curt.remove) curt.remove();
-        };
-      }
-      areaEl.querySelectorAll('[data-ch-share]').forEach((cb) => {
-        cb.onclick = () => {
-          const chUrl = buildChallengeUrl(ctx, game, { day: currentDayNum, seconds: elapsedSec });
-          if (typeof ctx.openChallengeShare === 'function') {
-            ctx.openChallengeShare({ slug: game.slug, day: currentDayNum, seconds: elapsedSec, challengeUrl: chUrl });
-          } else if (chUrl) {
-            try { navigator.clipboard && navigator.clipboard.writeText(chUrl); } catch (_) {}
-            cb.textContent = t('Link Copied!', '战书已复制！');
-          }
-          sfx(ctx, 'tap');
-        };
-      });
-    }
-
-    function openDailyVictory(opts) {
-      const o = opts || {};
-      const chUrl = buildChallengeUrl(ctx, game, { day: o.day || currentDayNum, seconds: elapsedSec, score: o.score });
-      return victory(ctx, Object.assign({
-        gameName: game.name,
-        statLabel: t('Solve Time', '通关用时'),
-        statValue: fmtClock(elapsedSec),
-        awardTitle: elapsedSec <= 60 ? t('First-Edition Sprinter', '头版速通王') : t('Morning Solver', '晨报解谜人'),
-        challengeUrl: chUrl,
-      }, o));
-    }
-
-    // Safe Daily Solved persistence helpers (backed by ctx.getDailySolved / ctx.markDailySolved)
-    function solvedSetFor(slug) {
-      const s = new Set();
-      try {
-        const raw = typeof ctx.getDailySolved === 'function' ? ctx.getDailySolved(slug) : null;
-        if (raw instanceof Set) raw.forEach((x) => s.add(Number(x)));
-        else if (Array.isArray(raw)) raw.forEach((x) => s.add(Number(x)));
-        else if (raw && typeof raw === 'object') Object.keys(raw).forEach((k) => { if (raw[k]) s.add(Number(k)); });
-      } catch (_) {}
-      return s;
-    }
-    function markSolved(slug, dayNum, shareText, extraScore) {
-      dailyWon = true;
-      currentDayNum = Number(dayNum || 1);
-      atmoBurst(ctx, null, 'gold');
-      sfx(ctx, 'crowdCheer', 'win');
-      if (elapsedSec > 0 && elapsedSec <= 60) {
-        hostQuip(ctx, 'celebrate', `Sub-minute Morning Chronicle solve! ${fmtClock(elapsedSec)}!`, `一分钟内速通晨报！${fmtClock(elapsedSec)}！`);
-      }
-      try {
-        if (typeof ctx.markDailySolved === 'function') ctx.markDailySolved(slug, dayNum, elapsedSec, shareText);
-      } catch (_) {}
-      if (activeCh && !duelVerdictSent && typeof ctx.showDuelVerdict === 'function') {
-        duelVerdictSent = true;
-        try { ctx.showDuelVerdict(activeCh, { seconds: elapsedSec, score: extraScore }); } catch (_) {}
-      }
-    }
-    function victoryCardHtml(title, meta, shareText, copyId) {
-      const subLine = vCopy(ctx, 'announcer.E09.solvedSub', 'Zero conflicts. Faster than your coffee cools.', '零冲突通关，比咖啡凉得还快。');
-      const copyLbl = vCopy(ctx, 'announcer.E09.copyTicket', 'Copy Brag Ticket', '复制战绩票据');
-      return `<div class="cl-victory-ticket cl-victory-card" data-share="${esc(shareText)}">
-        <div style="font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#15803D;">${ico(ctx, 'trophy')} ${esc(title)}</div>
-        <div style="font-family:'Iowan Old Style',Georgia,serif;font-size:20px;font-weight:700;margin:4px 0 2px;">${esc(meta)}</div>
-        <div style="font-size:12px;opacity:.75;margin-bottom:10px;">${esc(subLine)}</div>
-        <pre style="margin:0 0 12px;padding:8px 10px;border-radius:10px;background:#FFFFFF;border:1px solid rgba(27,21,37,.14);font-family:inherit;font-size:12px;line-height:1.45;white-space:pre-wrap;color:#1B1525;">${esc(shareText)}</pre>
-        <div style="display:grid;gap:6px;">
-          <button type="button" class="cl-btn cl-btn-sm cl-btn-primary" id="${copyId}" style="width:100%;justify-content:center;">${ico(ctx, 'copy')} ${esc(copyLbl)}</button>
-          <button type="button" class="cl-btn cl-btn-sm cl-btn-gold" data-ch-share="1" style="width:100%;justify-content:center;">⚔ ${t('Challenge a Friend', '下战书')}</button>
-        </div>
-      </div>`;
-    }
-    function bindCopyBtn(copyId, shareText) {
-      const btn = areaEl.querySelector('#' + copyId);
-      if (!btn) return;
-      btn.onclick = () => {
-        try { navigator.clipboard && navigator.clipboard.writeText(shareText); } catch (_) {}
-        sfx(ctx, 'tap');
-        btn.textContent = vCopy(ctx, 'announcer.E09.copied', 'Brag Ticket Copied', '战绩票据已复制');
-      };
-    }
-
-    function daySelectorHtml(count, curIdx) {
-      const totalDays = Math.min(count, 10);
-      const solvedDays = solvedSetFor(game.slug || v);
-      return `<div class="cl-day-strip" style="display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;align-items:center;max-width:100%;padding:4px 2px 3px;-webkit-overflow-scrolling:touch;">
-        <button type="button" class="cl-chip" data-day="${(curIdx - 1 + totalDays) % totalDays}" aria-label="${t('Previous day', '上一期')}" style="min-width:28px;min-height:32px;padding:0 6px;line-height:1;font-size:14px;flex:0 0 auto;">‹</button>
-        <span style="font-size:11px;font-weight:800;opacity:.8;flex:0 0 auto;white-space:nowrap;">${t(`Day ${curIdx + 1}/${totalDays}`, `第 ${curIdx + 1}/${totalDays} 期`)}</span>
-        <button type="button" class="cl-chip" data-day="${(curIdx + 1) % totalDays}" aria-label="${t('Next day', '下一期')}" style="min-width:28px;min-height:32px;padding:0 6px;line-height:1;font-size:14px;flex:0 0 auto;">›</button>
-        ${Array.from({ length: totalDays }, (_, i) => {
-          const isSol = solvedDays.has(i + 1);
-          return `<button type="button" class="cl-chip${i === curIdx ? ' is-active' : ''}${isSol ? ' is-solved cl-day-chip-solved' : ''}" data-day="${i}" aria-label="${t(`Day ${i + 1}`, `第 ${i + 1} 期`)}" style="min-width:34px;min-height:34px;padding:0 8px;line-height:1;font-size:12px;flex:0 0 auto;">${i + 1}</button>`;
-        }).join('')}
-      </div>`;
-    }
-
-    // -----------------------------------------------------------------------
-    // 1. daily_five — 6×5 Grid + Color-Coded QWERTY + Physical Keyboard
-    // -----------------------------------------------------------------------
-    if (v === 'daily_five') {
-      const targets = (ctx.decks.dailyFive && ctx.decks.dailyFive.length) ? ctx.decks.dailyFive : DEFAULT_FIVE_WORDS;
-      const validSet = new Set([...(ctx.decks.dailyFiveValid || []), ...targets, ...DEFAULT_FIVE_WORDS].map((w) => w.toUpperCase()));
-      let dayIdx = 0, target = '', rows = [], curr = '', status = 'play', msg = '', keyState = {}, lastFlipRow = -1;
-      function loadDay(i) {
-        dayIdx = i % targets.length;
-        target = targets[dayIdx].toUpperCase();
-        rows = []; curr = ''; status = 'play'; msg = ''; keyState = {}; lastFlipRow = -1;
-        render();
-      }
-      function fiveShareText() {
-        const em = { correct: '🟩', present: '🟨', absent: '⬜' };
-        const grid = rows.map((r) => r.sc.map((s) => em[s]).join('')).join('\n');
-        return `CouchLobby Daily Five #${dayIdx + 1} (${rows.length}/6) · ${fmtClock(elapsedSec)}\n${grid}`;
-      }
-      function scoreGuess(g, tgt) {
-        const res = Array(5).fill('absent');
-        const left = {};
-        for (let i = 0; i < 5; i++) {
-          if (g[i] === tgt[i]) res[i] = 'correct';
-          else left[tgt[i]] = (left[tgt[i]] || 0) + 1;
-        }
-        for (let i = 0; i < 5; i++) {
-          if (res[i] === 'absent' && left[g[i]] > 0) { res[i] = 'present'; left[g[i]]--; }
-        }
-        return res;
-      }
-      function submit() {
-        if (status !== 'play') return;
-        armClock();
-        if (curr.length !== 5) {
-          msg = t('Need 5 letters!', '需要输入 5 个字母！');
-          sfx(ctx, 'error');
-          render();
-          const curRowEl = areaEl.querySelector(`.cl-wordle-grid > div:nth-child(${rows.length + 1})`);
-          if (curRowEl && curRowEl.classList) curRowEl.classList.add('cl-shake-anim');
-          return;
-        }
-        const looksGibberish = !validSet.has(curr) && !WGRID_COMMON_WORDS.includes(curr) && (/(.)\1\1/.test(curr) || !/[AEIOUY]/.test(curr));
-        if (looksGibberish) {
-          msg = t(`"${curr}" doesn't look like a real 5-letter word!`, `「${curr}」看起来不是有效的 5 字母英文词！`);
-          sfx(ctx, 'wrong', 'error');
-          curr = '';
-          render();
-          const curRowEl = areaEl.querySelector(`.cl-wordle-grid > div:nth-child(${rows.length + 1})`);
-          if (curRowEl && curRowEl.classList) curRowEl.classList.add('cl-shake-anim');
-          return;
-        }
-        const sc = scoreGuess(curr, target);
-        rows.push({ word: curr, sc });
-        lastFlipRow = rows.length - 1;
-        for (let i = 0; i < 5; i++) clean.setTimeout(() => sfx(ctx, 'tap'), i * 85);
-        const prio = { absent: 1, present: 2, correct: 3 };
-        for (let i = 0; i < 5; i++) {
-          const ch = curr[i];
-          if (!keyState[ch] || prio[sc[i]] > prio[keyState[ch]]) keyState[ch] = sc[i];
-        }
-        if (curr === target) {
-          status = 'win'; sfx(ctx, 'fanfare', 'win'); award(ctx, 0, Math.max(1, 7 - rows.length)); burst(ctx, areaEl);
-          const sh = fiveShareText();
-          markSolved('daily-five', dayIdx + 1, sh);
-          msg = t(`Solved in ${rows.length}/6! The word is ${target}.`, `第 ${rows.length}/6 次猜中 ${target}！`);
-          clean.setTimeout(() => openDailyVictory({
-            headline: t(`Solved in ${rows.length}/6!`, `第 ${rows.length}/6 次命中！`),
-            emojiGrid: sh.split('\n').slice(1).join('\n'),
-            shareText: sh,
-          }), 700);
-        } else if (rows.length >= 6) {
-          status = 'lose'; sfx(ctx, 'buzz');
-          msg = t(`Out of tries — the word was ${target}.`, `次数用完，答案是 ${target}。`);
-        } else {
-          msg = validSet.has(curr) ? '' : t('Accepted in practice mode.', '自由练习模式已接收该词。');
-          sfx(ctx, 'tap');
-        }
-        curr = '';
-        render();
-      }
-      function pressKey(k) {
-        if (status !== 'play') return;
-        armClock();
-        if (k === 'ENTER') submit();
-        else if (k === 'BACK') { curr = curr.slice(0, -1); render(); }
-        else if (/^[A-Z]$/.test(k) && curr.length < 5) { curr += k; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }
-      }
-      clean.on(window, 'keydown', (e) => {
-        if (curtainOpen || e.ctrlKey || e.metaKey || e.altKey) return;
-        const tag = (e.target && e.target.tagName) || '';
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (e.key === 'Enter') pressKey('ENTER');
-        else if (e.key === 'Backspace') pressKey('BACK');
-        else if (/^[a-zA-Z]$/.test(e.key)) pressKey(e.key.toUpperCase());
-      });
-      function render() {
-        const colors = {
-          correct: 'background:#15803D;color:#FFFFFF;border-color:#15803D;',
-          present: 'background:#D97706;color:#FFFFFF;border-color:#D97706;',
-          absent: 'background:#64748B;color:#FFFFFF;border-color:#64748B;',
-        };
-        const emptyTile = 'background:#FFFFFF;color:#1B1525;border:1.5px solid rgba(27,21,37,.22);box-shadow:0 2px 6px rgba(27,21,37,.08);';
-        const gridRows = [];
-        for (let r = 0; r < 6; r++) {
-          const isCur = r === rows.length && status === 'play';
-          const cells = [];
-          for (let c = 0; c < 5; c++) {
-            const ch = r < rows.length ? rows[r].word[c] : isCur ? (curr[c] || '') : '';
-            const st = r < rows.length ? rows[r].sc[c] : '';
-            const flipCls = r === lastFlipRow && st ? ' cl-tile-flip' : '';
-            const delayStyle = r === lastFlipRow && st ? `animation-delay:${c * 85}ms;` : '';
-            cells.push(`<div class="cl-wordle-tile${st ? ' is-' + st : ''}${flipCls}" style="${st ? colors[st] : emptyTile}${delayStyle}">${esc(ch)}</div>`);
-          }
-          gridRows.push(`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">${cells.join('')}</div>`);
-        }
-        const kb = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-        const keyBase = 'background:#EAE2D5;color:#1B1525;border:1px solid rgba(27,21,37,.16);';
-        const mainHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-            ${daySelectorHtml(targets.length, dayIdx)}
-            <button class="cl-btn cl-btn-sm" id="d5Hint" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Reveal 1st Letter', '提示首字母')}</button>
-          </div>
-          <div class="cl-wordle-grid" style="display:grid;gap:7px;max-width:340px;width:100%;margin:0 auto 14px;">${gridRows.join('')}</div>
-          ${msg ? `<div class="cl-status-banner" style="margin-bottom:10px;">${esc(msg)}</div>` : ''}
-          ${status === 'win' ? victoryCardHtml(t('Daily Five Solved!', '每日五字母通关！'), `${rows.length}/6 · ${fmtClock(elapsedSec)}`, fiveShareText(), 'd5Copy') : ''}
-          <div class="cl-qwerty" style="display:grid;gap:6px;max-width:500px;width:100%;margin:12px auto 0;">
-            ${kb.map((line, li) => `<div style="display:flex;justify-content:center;gap:5px;">
-              ${li === 2 ? `<button type="button" class="cl-key is-wide" data-k="ENTER" style="${keyBase};font-size:11px;min-width:60px;">${t('ENTER', '确认')}</button>` : ''}
-              ${line.split('').map((ch) => `<button type="button" class="cl-key${keyState[ch] ? ' is-' + keyState[ch] : ''}" data-k="${ch}" style="${keyState[ch] ? colors[keyState[ch]] : keyBase}">${ch}</button>`).join('')}
-              ${li === 2 ? `<button type="button" class="cl-key is-wide" data-k="BACK" style="${keyBase};min-width:48px;">⌫</button>` : ''}
-            </div>`).join('')}
-          </div>
-        `;
-        const railHtml = `
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Guesses Used', '猜测次数')}</div>
-            <div class="cl-stopwatch-big" style="font-size:48px;">${rows.length}<span style="font-size:24px;opacity:.45;">/6</span></div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Tile Guide', '颜色说明')}</div>
-            <div style="display:grid;gap:8px;font-size:12.5px;font-weight:700;">
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:18px;height:18px;border-radius:5px;background:#15803D;display:inline-block;"></span><span>${t('Right letter, right spot', '字母与位置皆对')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:18px;height:18px;border-radius:5px;background:#D97706;display:inline-block;"></span><span>${t('Right letter, wrong spot', '字母对但位置错')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:18px;height:18px;border-radius:5px;background:#64748B;display:inline-block;"></span><span>${t('Not in today’s word', '今日单词不含此字')}</span></div>
-            </div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Edition', '今日刊号')}</div>
-            <div style="font-size:13.5px;font-weight:800;">Daily Five · #${dayIdx + 1} / ${targets.length}</div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        areaEl.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => pressKey(b.dataset.k); });
-        areaEl.querySelector('#d5Hint').onclick = () => { msg = t(`Starts with "${target[0]}"`, `首字母提示：「${target[0]}」`); render(); };
-        if (status === 'win') bindCopyBtn('d5Copy', fiveShareText());
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. daily_groups — 4×4 16-word Groups with Hearts + Solved Banners
-    // -----------------------------------------------------------------------
-    if (v === 'daily_groups') {
-      const days = (ctx.decks.dailyGroups && ctx.decks.dailyGroups.length) ? ctx.decks.dailyGroups : [];
-      const catColors = ['#FDE68A', '#BBF7D0', '#BFDBFE', '#DDD6FE'];
-      let dayIdx = 0, solved = [], pool = [], selected = new Set(), mistakes = 4, msg = '', shakeBoard = false, oneAwayToast = false;
-      function loadDay(i) {
-        dayIdx = i % Math.max(1, days.length);
-        const p = days[dayIdx] || { categories: [] };
-        solved = [];
-        pool = ctx.shuffle(p.categories.flatMap((cat, ci) => cat.words.map((w) => ({ w, ci }))));
-        selected = new Set();
-        mistakes = 4;
-        shakeBoard = false;
-        oneAwayToast = false;
-        msg = t('Find 4 groups of 4 related words!', '找出 4 组每组 4 个有关联的词！');
-        render();
-      }
-      function groupsShareText() {
-        const dots = '●'.repeat(mistakes) + '○'.repeat(4 - mistakes);
-        return `CouchLobby Daily Groups #${dayIdx + 1} · 4/4 · ${fmtClock(elapsedSec)}\n${dots} mistakes left`;
-      }
-      function submit() {
-        if (selected.size !== 4) return;
-        const p = days[dayIdx];
-        const chosen = Array.from(selected).map((w) => pool.find((x) => x.w === w));
-        const ci0 = chosen[0].ci;
-        if (chosen.every((x) => x.ci === ci0)) {
-          solved.push({ ...p.categories[ci0], color: catColors[solved.length % 4], fresh: true });
-          pool = pool.filter((x) => x.ci !== ci0);
-          selected.clear();
-          shakeBoard = false;
-          oneAwayToast = false;
-          sfx(ctx, 'correct', 'win');
-          if (solved.length === 4) {
-            award(ctx, 0, 5); burst(ctx, areaEl);
-            const sh = groupsShareText();
-            markSolved('daily-groups', dayIdx + 1, sh);
-            msg = t('All 4 groups solved! Brilliant!', '4 组全部找出！太厉害了！');
-            clean.setTimeout(() => openDailyVictory({
-              headline: t('All 4 Threads Unraveled!', '四条暗线全部解开！'),
-              emojiGrid: '🟨🟨🟨🟨\n🟩🟩🟩🟩\n🟦🟦🟦🟦\n🟪🟪🟪🟪',
-              shareText: sh,
-            }), 750);
-          } else {
-            msg = t(`Solved "${p.categories[ci0].name}"!`, `找出分组：「${p.categories[ci0].name}」！`);
-          }
-        } else {
-          const counts = {};
-          chosen.forEach((x) => { counts[x.ci] = (counts[x.ci] || 0) + 1; });
-          const oneAway = Object.values(counts).some((n) => n === 3);
-          mistakes = Math.max(0, mistakes - 1);
-          shakeBoard = true;
-          oneAwayToast = oneAway;
-          sfx(ctx, oneAway ? 'wrong' : 'buzzer', 'error');
-          msg = mistakes === 0
-            ? t('No tries left — tap Reveal to see the groups.', '机会用完 — 可点击「揭晓答案」。')
-            : oneAway ? t('One away... 3 of 4 belong together.', '只差一个… 其中 3 个属于同一组。') : t('Not a group — try again.', '不是同一组，再试试。');
-        }
-        render();
-        if (shakeBoard) clean.setTimeout(() => { shakeBoard = false; }, 450);
-      }
-      function render() {
-        const dotsHtml = Array.from({ length: 4 }, (_, i) =>
-          `<span aria-hidden="true" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${i < mistakes ? '#1B1525' : 'rgba(27,21,37,.16)'};"></span>`
-        ).join('');
-        const need = 4 - selected.size;
-        const submitLbl = need > 0 ? t(`Pick ${need} more`, `再选 ${need} 个`) : t('Lock these 4 in', '锁定这 4 个');
-        const mainHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            ${daySelectorHtml(days.length, dayIdx)}
-            <span class="cl-pill" aria-label="${t('Mistakes left', '剩余机会')}: ${mistakes}/4" style="display:inline-flex;align-items:center;gap:6px;background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);">
-              <span style="font-size:11px;font-weight:800;">${t('Left', '剩余')}</span>
-              <span style="display:inline-flex;gap:4px;">${dotsHtml}</span>
-            </span>
-          </div>
-          <div class="cl-status-banner${oneAwayToast ? ' cl-shake-anim' : ''}" style="margin-bottom:12px;${oneAwayToast ? 'background:#FEF3C7;color:#92400E;border-color:#F59E0B;font-weight:800;' : ''}">${esc(msg)}</div>
-          <div style="display:grid;gap:7px;max-width:540px;width:100%;margin:0 auto 10px;">
-            ${solved.map((cat) => `<div class="cl-group-solved${cat.fresh ? ' cl-wave-flip' : ''}" style="background:${cat.color};color:#1B1525;border:1.5px solid rgba(27,21,37,.14);border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 14px rgba(27,21,37,.12);">
-              <div style="font-weight:900;font-size:13px;text-transform:uppercase;letter-spacing:.03em;">${esc(cat.name)}</div>
-              <div style="font-size:12px;font-weight:700;margin-top:2px;">${cat.words.map(esc).join(' · ')}</div>
-            </div>`).join('')}
-          </div>
-          <div class="cl-groups-grid${shakeBoard ? ' cl-shake-anim' : ''}" style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;max-width:540px;width:100%;margin:0 auto 16px;">
-            ${pool.map((item) => {
-              const on = selected.has(item.w);
-              return `<button type="button" class="cl-group-tile${on ? ' is-selected' : ''}" data-gw="${esc(item.w)}" style="padding:18px 6px;border-radius:14px;border:1.5px solid ${on ? '#1B1525' : 'rgba(27,21,37,.18)'};background:${on ? '#1B1525' : 'linear-gradient(175deg,#FFFFFF,#F5EFE4)'};color:${on ? '#F7F0E4' : '#1B1525'};font-weight:800;font-size:13px;cursor:pointer;word-break:break-word;box-shadow:${on ? '0 3px 0 #09060D,0 8px 18px rgba(27,21,37,.28)' : '0 4px 0 rgba(27,21,37,.14),0 6px 12px rgba(27,21,37,.08)'};transition:transform .12s ease;">${esc(item.w)}</button>`;
-            }).join('')}
-          </div>
-          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-            <button class="cl-btn cl-btn-ghost" id="dgShuf" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${ico(ctx, 'shuffle')} ${t('Shuffle', '打乱')}</button>
-            <button class="cl-btn" id="dgClr" style="background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${t('Deselect', '取消选择')}</button>
-            <button class="cl-btn cl-btn-primary cl-btn-3d" id="dgSub"${selected.size !== 4 || mistakes === 0 ? ' disabled' : ''}>${esc(submitLbl)}</button>
-            <button class="cl-btn cl-btn-ghost" id="dgRev" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${t('Reveal', '揭晓')}</button>
-          </div>
-          ${solved.length === 4 ? victoryCardHtml(t('Daily Groups Solved!', '每日分组通关！'), `4/4 · ${fmtClock(elapsedSec)}`, groupsShareText(), 'dgCopy') : ''}
-        `;
-        const railHtml = `
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Groups Found', '已解分组')}</div>
-            <div class="cl-stopwatch-big" style="font-size:48px;">${solved.length}<span style="font-size:24px;opacity:.45;">/4</span></div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Difficulty Tiers', '难度色阶')}</div>
-            <div style="display:grid;gap:7px;font-size:12px;font-weight:700;">
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#FDE68A;"></span><span>${t('Straightforward', '轻松')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#BBF7D0;"></span><span>${t('Clever', '巧妙')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#BFDBFE;"></span><span>${t('Tricky', '进阶')}</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span style="width:16px;height:16px;border-radius:4px;background:#DDD6FE;"></span><span>${t('Devious', '烧脑')}</span></div>
-            </div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        solved.forEach((s) => { s.fresh = false; });
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        areaEl.querySelectorAll('[data-gw]').forEach((b) => {
-          b.onclick = () => {
-            armClock();
-            const w = b.dataset.gw;
-            if (selected.has(w)) selected.delete(w); else if (selected.size < 4) selected.add(w);
-            sfx(ctx, 'tap'); haptic(ctx, 8); render();
-          };
-        });
-        areaEl.querySelector('#dgShuf').onclick = () => { pool = ctx.shuffle(pool); render(); };
-        areaEl.querySelector('#dgClr').onclick = () => { selected.clear(); render(); };
-        areaEl.querySelector('#dgSub').onclick = submit;
-        areaEl.querySelector('#dgRev').onclick = () => {
-          const p = days[dayIdx];
-          const doneNames = new Set(solved.map((s) => s.name));
-          p.categories.forEach((cat) => { if (!doneNames.has(cat.name)) solved.push({ ...cat, color: catColors[solved.length % 4] }); });
-          pool = []; selected.clear();
-          render();
-        };
-        if (solved.length === 4) bindCopyBtn('dgCopy', groupsShareText());
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 3. daily_stars — 6×6 Star Logic with LIVE conflict validation + Hint
-    // -----------------------------------------------------------------------
-    if (v === 'daily_stars') {
-      const days = (ctx.decks.dailyStars && ctx.decks.dailyStars.length) ? ctx.decks.dailyStars : [];
-      const regPal = ['#FDE68A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#DDD6FE', '#FED7AA'];
-      const crossSvg = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="#3F3647" stroke-width="2.6" stroke-linecap="round"/></svg>';
-      let dayIdx = 0, marks, mode = 'cycle', won = false, undoStack = [], lastPlacedKey = '', draggingCross = false;
-      function loadDay(i) {
-        dayIdx = i % Math.max(1, days.length);
-        currentDayNum = dayIdx + 1;
-        const sz = days[dayIdx].size || 6;
-        marks = Array.from({ length: sz }, () => Array(sz).fill(0));
-        won = false; undoStack = []; lastPlacedKey = ''; draggingCross = false;
-        render();
-      }
-      function conflicts() {
-        const p = days[dayIdx], sz = p.size || 6;
-        const stars = [];
-        for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) if (marks[r][c] === 1) stars.push([r, c]);
-        const bad = new Set();
-        for (let i = 0; i < stars.length; i++) for (let j = i + 1; j < stars.length; j++) {
-          const [r1, c1] = stars[i], [r2, c2] = stars[j];
-          if (r1 === r2 || c1 === c2 || p.regions[r1][c1] === p.regions[r2][c2] || (Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1)) {
-            bad.add(`${r1}-${c1}`); bad.add(`${r2}-${c2}`);
-          }
-        }
-        return { count: stars.length, bad };
-      }
-      function updateStarBoardInPlace(newStarKey) {
-        const p = days[dayIdx], sz = p.size || 6;
-        const cf = conflicts();
-        const prevBad = areaEl.querySelectorAll('.cl-star-cell.is-conflict').length;
-        const rowsOk = new Set(), colsOk = new Set(), regsOk = new Set();
-        for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
-          const k = `${r}-${c}`;
-          const m = marks[r][c];
-          const isBad = cf.bad.has(k);
-          if (m === 1 && !isBad) { rowsOk.add(r); colsOk.add(c); regsOk.add(p.regions[r][c]); }
-          const cell = areaEl.querySelector(`.cl-star-cell[data-sr="${r}"][data-sc="${c}"]`);
-          if (!cell) continue;
-          cell.classList.toggle('is-conflict', isBad);
-          cell.style.background = isBad ? '#FEE2E2' : regPal[p.regions[r][c] % 6];
-          cell.style.outline = isBad ? '2.5px solid #DC2626' : '';
-          cell.style.outlineOffset = isBad ? '-3px' : '';
-          cell.style.color = isBad ? '#B91C1C' : '#1B1525';
-          const want = m === 1 ? '1' : (m === 2 ? '2' : '0');
-          if (cell.dataset.mv !== want) {
-            cell.dataset.mv = want;
-            cell.innerHTML = m === 1 ? `<span class="${k === newStarKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : (m === 2 ? crossSvg : '');
-          }
-        }
-        const statusEl = areaEl.querySelector('#dsStatus');
-        if (statusEl) {
-          statusEl.textContent = cf.bad.size
-            ? t('Red stars conflict — same row, column, region, or touching.', '红色星星冲突（同行/列/色块或相邻）。')
-            : t('Place 1 star in every row, column & region — never touching.', '每行/列/色块各放 1 颗星，八方向不可相邻。');
-          statusEl.style.background = cf.bad.size ? '#FEE2E2' : '';
-          statusEl.style.color = cf.bad.size ? '#7F1D1D' : '';
-        }
-        const chk = areaEl.querySelectorAll('.cl-check-row');
-        if (chk.length >= 4) {
-          chk[0].className = `cl-check-row${rowsOk.size === sz ? ' is-ok' : ''}`; chk[0].lastElementChild.textContent = `${rowsOk.size}/${sz}`;
-          chk[1].className = `cl-check-row${colsOk.size === sz ? ' is-ok' : ''}`; chk[1].lastElementChild.textContent = `${colsOk.size}/${sz}`;
-          chk[2].className = `cl-check-row${regsOk.size === sz ? ' is-ok' : ''}`; chk[2].lastElementChild.textContent = `${regsOk.size}/${sz}`;
-          chk[3].className = `cl-check-row${cf.bad.size ? ' is-bad' : cf.count > 0 ? ' is-ok' : ''}`; chk[3].lastElementChild.textContent = cf.bad.size ? '!' : '✓';
-        }
-        const undoBtn = areaEl.querySelector('#dsUndo');
-        if (undoBtn) undoBtn.disabled = undoStack.length === 0;
-        if (cf.bad.size > prevBad) {
-          sfx(ctx, 'wrong', 'error');
-          atmoShake(ctx, 3, 140);
-          hostQuip(ctx, 'roast', 'Whoa — those stars are elbow-to-elbow!', '哎呀，这两颗星挨得太近啦！');
-        }
-        if (!won && cf.count === sz && cf.bad.size === 0) {
-          won = true;
-          award(ctx, 0, 5); burst(ctx, areaEl);
-          const sh = `CouchLobby Daily Stars #${dayIdx + 1} ⭐ ${fmtClock(elapsedSec)}`;
-          markSolved('daily-stars', dayIdx + 1, sh);
-          render();
-          clean.setTimeout(() => openDailyVictory({
-            headline: t('Zero-Conflict Star Solve!', '零冲突星阵通关！'),
-            emojiGrid: '⭐⬜⬜⬜\n⬜⬜⭐⬜\n⬜⬜⬜⭐\n⬜⭐⬜⬜',
-            shareText: sh,
-          }), 750);
-        }
-      }
-      function applyStarMark(r, c, nextVal) {
-        if (won || marks[r][c] === nextVal) return;
-        armClock();
-        undoStack.push([r, c, marks[r][c]]);
-        if (undoStack.length > 80) undoStack.shift();
-        marks[r][c] = nextVal;
-        lastPlacedKey = nextVal === 1 ? `${r}-${c}` : '';
-        sfx(ctx, 'tap'); haptic(ctx, 8);
-        updateStarBoardInPlace(lastPlacedKey);
-      }
-      clean.on(window, 'pointerup', () => { draggingCross = false; });
-      function render() {
-        const p = days[dayIdx], sz = p.size || 6;
-        const cf = conflicts();
-        const totalDays = Math.min(days.length, 10);
-        const solvedDays = solvedSetFor(game.slug || 'daily-stars');
-        const rowsOk = new Set(), colsOk = new Set(), regsOk = new Set();
-        for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
-          if (marks[r][c] === 1 && !cf.bad.has(`${r}-${c}`)) { rowsOk.add(r); colsOk.add(c); regsOk.add(p.regions[r][c]); }
-        }
-        const solvedHeading = vCopy(ctx, 'announcer.E09.solvedTitle', 'First-Edition Solve · {time}', '初版速通 · {time}', { time: fmtClock(elapsedSec) });
-        const starsShare = `CouchLobby Daily Stars #${dayIdx + 1} ⭐ ${fmtClock(elapsedSec)}\n${sz}×${sz} · 0 conflicts`;
-        const mainHtml = `
-          <div class="cl-mobile-day-strip" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;max-width:100%;">
-            ${daySelectorHtml(days.length, dayIdx)}
-          </div>
-          <div class="cl-status-banner" id="dsStatus" style="max-width:460px;margin:0 auto 12px;${won ? 'background:#DCFCE7;color:#14532D;font-weight:800;' : cf.bad.size ? 'background:#FEE2E2;color:#7F1D1D;font-weight:800;' : ''}">
-            ${won ? esc(solvedHeading) : cf.bad.size ? t('Red stars conflict — same row, column, region, or touching.', '红色星星冲突（同行/列/色块或相邻）。') : t('Place 1 star in every row, column & region — never touching.', '每行/列/色块各放 1 颗星，八方向不可相邻。')}
-          </div>
-          <div class="cl-star-board" style="display:grid;grid-template-columns:repeat(${sz},auto);gap:0;width:fit-content;margin:0 auto 14px;padding:0;background:#1B1525;border:3.5px solid #1B1525;border-radius:16px;overflow:hidden;box-shadow:0 20px 40px -12px rgba(27,21,37,.32);touch-action:none;user-select:none;">
-            ${p.regions.flatMap((row, r) => row.map((rg, c) => {
-              const m = marks[r][c];
-              const isBad = cf.bad.has(`${r}-${c}`);
-              const bTop = r === 0 || p.regions[r - 1][c] !== rg;
-              const bRight = c === sz - 1 || p.regions[r][c + 1] !== rg;
-              const bBottom = r === sz - 1 || p.regions[r + 1][c] !== rg;
-              const bLeft = c === 0 || p.regions[r][c - 1] !== rg;
-              const bCls = ['cl-star-cell-hero', 'cl-enamel-cell', isBad ? 'is-conflict' : '', bTop ? 'b-top' : '', bRight ? 'b-right' : '', bBottom ? 'b-bottom' : '', bLeft ? 'b-left' : ''].filter(Boolean).join(' ');
-              const bStyle = [
-                `border-top:${bTop ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
-                `border-right:${bRight ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
-                `border-bottom:${bBottom ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
-                `border-left:${bLeft ? '3px solid #1B1525' : '1px solid rgba(27,21,37,.16)'}`,
-              ].join(';');
-              return `<button type="button" class="cl-star-cell ${bCls}" data-sr="${r}" data-sc="${c}" data-mv="${m}" style="display:inline-flex;align-items:center;justify-content:center;border-radius:0;${bStyle};${isBad ? 'outline:2.5px solid #DC2626;outline-offset:-3px;' : ''}background:${isBad ? '#FEE2E2' : regPal[rg % 6]};color:${isBad ? '#B91C1C' : '#1B1525'};font-weight:900;cursor:pointer;padding:0;box-sizing:border-box;">${m === 1 ? `<span class="${`${r}-${c}` === lastPlacedKey ? 'cl-star-pop' : 'cl-star-placed'}" aria-label="${t('Star', '星')}">${goldStarSvg(ctx)}</span>` : m === 2 ? crossSvg : ''}</button>`;
-            })).join('')}
-          </div>
-          <div class="cl-star-tools" style="display:flex;justify-content:center;gap:6px;flex-wrap:nowrap;">
-            <button class="cl-chip is-active" id="dsCycle" style="min-height:36px;padding:0 10px;font-size:12px;">${mode === 'cycle' ? '★/× ' + t('Cycle', '循环') : mode === 'star' ? '★ ' + t('Star', '放星') : '× ' + t('Mark', '标记')}</button>
-            <button class="cl-btn cl-btn-sm" id="dsUndo"${undoStack.length ? '' : ' disabled'} style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);padding:0 10px;">${ico(ctx, 'undo')} ${t('Undo', '撤销')}</button>
-            <button class="cl-btn cl-btn-sm" id="dsHint" style="padding:0 10px;">${t('Hint', '提示')}</button>
-            <button class="cl-btn cl-btn-sm" id="dsClr" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);padding:0 10px;">${t('Clear', '清空')}</button>
-          </div>
-        `;
-        const railHtml = `
-          <div class="cl-rail-block" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <div>
-              <div class="cl-rail-title" style="margin-bottom:4px;">${t('Stopwatch', '计时')}</div>
-              <div class="cl-stopwatch-big cl-daily-timer">${fmtClock(elapsedSec)}</div>
-            </div>
-            <div style="text-align:right;">
-              <div class="cl-rail-title" style="margin-bottom:4px;">${t('Solved', '已完成')}</div>
-              <div style="font-size:24px;font-weight:900;color:#15803D;">${solvedDays.size}<span style="font-size:14px;opacity:.6;">/${totalDays}</span></div>
-            </div>
-          </div>
-          ${won
-            ? victoryCardHtml(solvedHeading, `${sz}×${sz} · Day #${dayIdx + 1}`, starsShare, 'dsCopy')
-            : `<div class="cl-rail-block">
-                <div class="cl-rail-title">${t('Progress Checklist', '实时进度校验')}</div>
-                <div style="display:grid;gap:7px;">
-                  <div class="cl-check-row${rowsOk.size === sz ? ' is-ok' : ''}"><span>${t('Rows Filled', '每行一颗星')}</span><span>${rowsOk.size}/${sz}</span></div>
-                  <div class="cl-check-row${colsOk.size === sz ? ' is-ok' : ''}"><span>${t('Columns Filled', '每列一颗星')}</span><span>${colsOk.size}/${sz}</span></div>
-                  <div class="cl-check-row${regsOk.size === sz ? ' is-ok' : ''}"><span>${t('Regions Filled', '每色块一颗星')}</span><span>${regsOk.size}/${sz}</span></div>
-                  <div class="cl-check-row${cf.bad.size ? ' is-bad' : cf.count > 0 ? ' is-ok' : ''}"><span>${t('No Touching', '八方向无相邻')}</span><span>${cf.bad.size ? '!' : '✓'}</span></div>
-                </div>
-              </div>`}
-          <div class="cl-rail-block cl-desktop-cal-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <div class="cl-rail-title" style="margin:0;">${t('Puzzle Archive', '期数日历')}</div>
-              <span style="font-size:12px;font-weight:800;opacity:.75;">${t('Day', '第')} ${dayIdx + 1}/${totalDays}</span>
-            </div>
-            <div class="cl-day-cal">
-              ${Array.from({ length: totalDays }, (_, i) => {
-                const isSol = solvedDays.has(i + 1);
-                return `<button type="button" class="cl-chip${i === dayIdx ? ' is-active' : ''}${isSol ? ' is-solved cl-day-chip-solved' : ''}" data-day="${i}" aria-label="${t('Day', '第')} ${i + 1}">${i + 1}</button>`;
-              }).join('')}
-            </div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        if (won) bindCopyBtn('dsCopy', starsShare);
-        areaEl.querySelector('#dsCycle').onclick = () => {
-          mode = mode === 'cycle' ? 'star' : (mode === 'star' ? 'cross' : 'cycle');
-          const btn = areaEl.querySelector('#dsCycle');
-          if (btn) btn.textContent = mode === 'cycle' ? '★/× ' + t('Cycle', '循环') : mode === 'star' ? '★ ' + t('Star', '放星') : '× ' + t('Mark', '标记');
-          sfx(ctx, 'tap');
-        };
-        areaEl.querySelector('#dsUndo').onclick = () => {
-          if (!undoStack.length || won) return;
-          const [ur, uc, prev] = undoStack.pop();
-          marks[ur][uc] = prev;
-          lastPlacedKey = '';
-          sfx(ctx, 'tap');
-          updateStarBoardInPlace('');
-        };
-        areaEl.querySelector('#dsClr').onclick = () => loadDay(dayIdx);
-        areaEl.querySelector('#dsHint').onclick = () => {
-          const sol = p.solution || [];
-          const missing = sol.find(([r, c]) => marks[r][c] !== 1);
-          if (missing) applyStarMark(missing[0], missing[1], 1);
-        };
-        areaEl.querySelectorAll('.cl-star-cell').forEach((b) => {
-          const r = Number(b.dataset.sr), c = Number(b.dataset.sc);
-          b.onclick = () => {
-            const nextVal = mode === 'star' ? (marks[r][c] === 1 ? 0 : 1) : mode === 'cross' ? (marks[r][c] === 2 ? 0 : 2) : (marks[r][c] === 0 ? 2 : marks[r][c] === 2 ? 1 : 0);
-            applyStarMark(r, c, nextVal);
-          };
-          b.oncontextmenu = (e) => { e.preventDefault(); applyStarMark(r, c, marks[r][c] === 2 ? 0 : 2); };
-          b.onpointerdown = (e) => { if (mode === 'cross' && e.button === 0) draggingCross = true; };
-          b.onpointerenter = () => { if (draggingCross && marks[r][c] === 0) applyStarMark(r, c, 2); };
-        });
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 4. daily_path — 5×5 Hamiltonian Path Step-Builder with SVG Overlay
-    // -----------------------------------------------------------------------
-    if (v === 'daily_path') {
-      const days = (ctx.decks.dailyPath && ctx.decks.dailyPath.length) ? ctx.decks.dailyPath : [];
-      let dayIdx = 0, path = [], msg = '', won = false;
-      function loadDay(i) {
-        dayIdx = i % Math.max(1, days.length);
-        const start = days[dayIdx].clues.find((c) => c.number === 1) || { r: 0, c: 0 };
-        path = [[start.r, start.c]];
-        won = false;
-        msg = t('Tap adjacent cells to visit all 25 tiles hitting numbered clues in order!', '从 1 出发点击相邻格走满 25 格并按序经过数字！');
-        render();
-      }
-      function render() {
-        const p = days[dayIdx], sz = p.size || 5;
-        const clueMap = {};
-        p.clues.forEach((cl) => { clueMap[`${cl.r}-${cl.c}`] = cl.number; });
-        const inPath = new Map(path.map(([r, c], idx) => [`${r}-${c}`, idx]));
-        const total = sz * sz;
-        const cellSz = 56, gap = 4, pad = 6;
-        const W = pad * 2 + sz * cellSz + (sz - 1) * gap;
-        const center = (r, c) => [pad + c * (cellSz + gap) + cellSz / 2, pad + r * (cellSz + gap) + cellSz / 2];
-        const linePts = path.map(([r, c]) => center(r, c).join(',')).join(' ');
-        const mainHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-            ${daySelectorHtml(days.length, dayIdx)}
-          </div>
-          <div class="cl-status-banner" style="margin-bottom:14px;${won ? 'background:#DCFCE7;color:#14532D;border-color:#86EFAC;' : ''}">${esc(msg)}</div>
-          <div style="position:relative;width:min(100%, 352px);aspect-ratio:1/1;margin:0 auto 16px;">
-            <div class="cl-path-grid" style="display:grid;grid-template-columns:repeat(${sz},minmax(0,1fr));grid-template-rows:repeat(${sz},minmax(0,1fr));gap:${gap}px;padding:${pad}px;background:#1B1525;border-radius:16px;width:100%;height:100%;box-sizing:border-box;overflow:hidden;box-shadow:0 18px 34px -14px rgba(27,21,37,0.34);">
-              ${Array.from({ length: sz }, (_, r) => Array.from({ length: sz }, (_, c) => {
-                const k = `${r}-${c}`;
-                const pi = inPath.get(k);
-                const cl = clueMap[k];
-                const isLast = pi === path.length - 1;
-                return `<button type="button" data-pr="${r}" data-pc="${c}" style="min-width:0;min-height:0;width:100%;height:100%;box-sizing:border-box;border-radius:10px;border:2px solid ${isLast ? '#D97706' : 'transparent'};background:${pi != null ? '#CCFBF1' : '#FFFDF8'};color:#1B1525;font-size:18px;font-weight:900;cursor:pointer;position:relative;z-index:1;padding:0;display:flex;align-items:center;justify-content:center;">${cl != null ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:${pi != null ? '#147052' : '#1B1525'};color:#FFFDF8;position:relative;z-index:3;">${cl}</span>` : (pi != null ? `<span style="font-size:10px;opacity:.65;position:relative;z-index:3;">${pi + 1}</span>` : '')}</button>`;
-              }).join('')).join('')}
-            </div>
-            <svg viewBox="0 0 ${W} ${W}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;">
-              ${path.length > 1 ? `<polyline points="${linePts}" fill="none" stroke="#147052" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>` : ''}
-            </svg>
-          </div>
-          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <button class="cl-btn cl-btn-sm" id="dpUndo" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${ico(ctx, 'undo')} ${t('Undo', '撤销')}</button>
-            <button class="cl-btn cl-btn-sm" id="dpHint" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Hint', '提示一步')}</button>
-            <button class="cl-btn cl-btn-sm cl-btn-accent" id="dpReset">${t('Reset', '重置')}</button>
-          </div>
-        `;
-        const railHtml = `
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Cells Visited', '已走格数')}</div>
-            <div class="cl-stopwatch-big" style="font-size:48px;color:${won ? '#147052' : '#1B1525'};">${path.length}<span style="font-size:24px;opacity:.42;">/${total}</span></div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Path Rules', '路径规则')}</div>
-            <div style="font-size:12.5px;line-height:1.5;opacity:.78;">${t('Connect adjacent cells up/down/left/right to visit all 25 tiles while hitting numbered checkpoints in ascending order.', '上下左右相邻连接填满全部 25 格，并按数字从小到大依次经过节点。')}</div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Edition', '今日刊号')}</div>
-            <div style="font-size:13.5px;font-weight:800;">Daily Path · #${dayIdx + 1} / ${days.length}</div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        areaEl.querySelector('#dpUndo').onclick = () => { if (path.length > 1) { path.pop(); won = false; render(); } };
-        areaEl.querySelector('#dpReset').onclick = () => loadDay(dayIdx);
-        areaEl.querySelector('#dpHint').onclick = () => {
-          const sol = p.solution || [];
-          if (path.length < sol.length) {
-            const nxt = sol[path.length];
-            const already = path.findIndex(([r, c]) => r === nxt[0] && c === nxt[1]);
-            if (already < 0) {
-              const last = path[path.length - 1];
-              if (Math.abs(last[0] - nxt[0]) + Math.abs(last[1] - nxt[1]) === 1) {
-                path.push(nxt); sfx(ctx, 'tap');
-                if (path.length === total) { won = true; msg = t('Path complete! Well done!', '路径完成！'); sfx(ctx, 'win'); burst(ctx, areaEl); }
-              } else {
-                path = sol.slice(0, path.length + 1);
-                msg = t('Aligned onto hint path!', '已对齐提示路径！');
-              }
-              render();
-            }
-          }
-        };
-        let pathDragging = false;
-        const stepTo = (r, c, silent) => {
-          if (won) return;
-          armClock();
-          const existing = path.findIndex(([pr, pc]) => pr === r && pc === c);
-          if (existing >= 0) { if (existing < path.length - 1) { path = path.slice(0, existing + 1); render(); } return; }
-          const [lr, lc] = path[path.length - 1];
-          if (Math.abs(lr - r) + Math.abs(lc - c) !== 1) {
-            if (!silent) { msg = t('Move orthogonally (up/down/left/right)!', '只能上下左右相邻移动！'); sfx(ctx, 'error'); render(); }
-            return;
-          }
-          const hitClue = clueMap[`${r}-${c}`];
-          if (hitClue != null) {
-            const visitedMax = path.reduce((mx, [pr, pc]) => Math.max(mx, clueMap[`${pr}-${pc}`] || 0), 0);
-            if (hitClue !== visitedMax + 1) {
-              if (!silent) { msg = t(`Reach clue ${visitedMax + 1} before ${hitClue}!`, `请先经过数字 ${visitedMax + 1}！`); sfx(ctx, 'error'); render(); }
-              return;
-            }
-          }
-          path.push([r, c]); sfx(ctx, 'tap'); haptic(ctx, 8);
-          if (path.length === total) {
-            won = true; pathDragging = false; award(ctx, 0, 5); burst(ctx, areaEl); sfx(ctx, 'fanfare', 'win');
-            const sh = `CouchLobby Daily Path #${dayIdx + 1} · ${total}/${total} · ${fmtClock(elapsedSec)}`;
-            markSolved('daily-path', dayIdx + 1, sh);
-            msg = t('Complete 25/25 path! Brilliant!', '25/25 全格路径达成！');
-            clean.setTimeout(() => openDailyVictory({ headline: t('Full 25/25 Ink Line!', '25/25 一笔连通达成！'), shareText: sh }), 700);
-          } else msg = '';
-          render();
-        };
-        const pathGrid = areaEl.querySelector('.cl-path-grid');
-        if (pathGrid) {
-          pathGrid.style.touchAction = 'none';
-          pathGrid.onpointermove = (e) => {
-            if (!pathDragging || won || typeof document.elementFromPoint !== 'function') return;
-            const hit = document.elementFromPoint(e.clientX, e.clientY);
-            const btn = hit && hit.closest ? hit.closest('[data-pr]') : null;
-            if (btn) stepTo(Number(btn.dataset.pr), Number(btn.dataset.pc), true);
-          };
-          pathGrid.onpointerup = () => { pathDragging = false; };
-        }
-        areaEl.querySelectorAll('[data-pr]').forEach((b) => {
-          b.onpointerdown = () => { pathDragging = true; };
-          b.onclick = () => stepTo(Number(b.dataset.pr), Number(b.dataset.pc), false);
-        });
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 5. daily_target — 6-Number Exact Expression Calculator
-    // -----------------------------------------------------------------------
-    if (v === 'daily_target') {
-      const days = (ctx.decks.dailyTarget && ctx.decks.dailyTarget.length) ? ctx.decks.dailyTarget : [];
-      let dayIdx = 0, used = [], expr = '', msg = '', showSol = false;
-      function loadDay(i) {
-        dayIdx = i % Math.max(1, days.length);
-        used = (days[dayIdx].numbers || []).map(() => false);
-        expr = ''; showSol = false;
-        msg = t('Use each number at most once with + − × ÷ to hit the exact target!', '每个数字最多用一次，通过四则运算命中目标数！');
-        render();
-      }
-      function render() {
-        const p = days[dayIdx];
-        const r = safeEvalExpr(expr);
-        const mainHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-            ${daySelectorHtml(days.length, dayIdx)}
-          </div>
-          <div class="cl-prompt-card" style="text-align:center;margin-bottom:18px;padding:26px 22px;width:100%;background:radial-gradient(ellipse at 50% 0%,rgba(212,164,66,.16),transparent 65%),#FFFFFF;border:1.5px solid rgba(27,21,37,.14);">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.65;">${t('Current Expression', '当前算式')}</div>
-            <div style="font-family:var(--font-display,Georgia,serif);font-size:32px;font-weight:800;min-height:42px;margin:8px 0 4px;color:#1B1525;">${esc(expr || '—')}</div>
-            <div style="font-size:15px;font-weight:800;color:#147052;min-height:22px;">${r.ok ? `= ${Number.isInteger(r.value) ? r.value : r.value.toFixed(2)}` : ''}</div>
-          </div>
-          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-            ${p.numbers.map((n, i) => `<button type="button" class="cl-btn cl-btn-lg" data-tn="${i}"${used[i] ? ' disabled' : ''} style="min-width:68px;height:64px;font-family:var(--font-display,Georgia,serif);font-size:24px;font-weight:800;border-radius:14px;background:${used[i] ? '#E7DFD2' : 'linear-gradient(170deg,#FFFDF7,#EFE7D8)'};color:${used[i] ? '#8B7F71' : '#1B1525'};border:1.5px solid rgba(27,21,37,.18);box-shadow:${used[i] ? 'none' : '0 4px 0 rgba(27,21,37,.12)'};">${n}</button>`).join('')}
-          </div>
-          <div class="cl-calc-pad" style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-bottom:16px;">
-            ${['+', '-', '*', '/', '(', ')'].map((op) => `<button type="button" class="cl-btn" data-top="${op}" style="min-width:46px;font-weight:900;background:#1B1525;color:#F8D67D;border:0;">${op === '*' ? '×' : op === '/' ? '÷' : op}</button>`).join('')}
-            <button class="cl-btn cl-btn-ghost" id="dtBack" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">⌫</button>
-            <button class="cl-btn cl-btn-ghost" id="dtClr" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Clear', '清空')}</button>
-          </div>
-          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-            <button class="cl-btn cl-btn-primary" id="dtChk" style="min-width:140px;">${t('Check', '提交')}</button>
-            <button class="cl-btn" id="dtSol" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Show Solution', '查看解法')}</button>
-          </div>
-          <div class="cl-status-banner">${esc(showSol ? `${t('Sample solution', '参考解法')}: ${p.sampleSolution}` : msg)}</div>
-        `;
-        const railHtml = `
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Target Number', '目标数字')}</div>
-            <div class="cl-stopwatch-big" style="font-size:54px;color:#147052;">${p.target}</div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Rules', '演算规则')}</div>
-            <div style="font-size:12.5px;line-height:1.5;opacity:.78;">${t('Use each dealt tile at most once with + − × ÷ and parentheses to hit the exact target.', '每个数字牌最多用一次，通过加减乘除和括号精确算出目标数字。')}</div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Edition', '今日刊号')}</div>
-            <div style="font-size:13.5px;font-weight:800;">Daily Target · #${dayIdx + 1} / ${days.length}</div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        areaEl.querySelectorAll('[data-tn]').forEach((b) => {
-          b.onclick = () => {
-            if (/\d$/.test(expr)) { msg = t('Pick an operator (+ − × ÷) between numbers.', '两个数字之间请先选运算符。'); sfx(ctx, 'error'); render(); return; }
-            armClock();
-            const i = Number(b.dataset.tn); used[i] = true; expr += String(p.numbers[i]); msg = '';
-            sfx(ctx, 'tap'); haptic(ctx, 8); render();
-          };
-        });
-        areaEl.querySelectorAll('[data-top]').forEach((b) => {
-          b.onclick = () => { armClock(); expr += b.dataset.top; sfx(ctx, 'tap'); haptic(ctx, 8); render(); };
-        });
-        areaEl.querySelector('#dtBack').onclick = () => {
-          if (!expr) return;
-          const m = expr.match(/(\d+)$/);
-          if (m) {
-            const num = m[1];
-            const ui = p.numbers.findIndex((n, i) => used[i] && String(n) === num);
-            if (ui >= 0) used[ui] = false;
-            expr = expr.slice(0, -num.length);
-          } else { expr = expr.slice(0, -1); }
-          sfx(ctx, 'tap'); render();
-        };
-        areaEl.querySelector('#dtClr').onclick = () => { used = p.numbers.map(() => false); expr = ''; showSol = false; render(); };
-        areaEl.querySelector('#dtSol').onclick = () => { showSol = true; render(); };
-        areaEl.querySelector('#dtChk').onclick = () => {
-          const ev = safeEvalExpr(expr);
-          if (ev.ok && Math.abs(ev.value - p.target) < 1e-6) {
-            award(ctx, 0, 5); burst(ctx, areaEl); sfx(ctx, 'fanfare', 'win');
-            const sh = `CouchLobby Daily Target #${dayIdx + 1} · ${p.target} = ${expr} · ${fmtClock(elapsedSec)}`;
-            markSolved('daily-target', dayIdx + 1, sh);
-            msg = t(`EXACT HIT! ${p.target}! +5 pts`, `精准命中 ${p.target}！+5 分！`);
-            clean.setTimeout(() => openDailyVictory({ headline: t(`Exact Hit: ${p.target}!`, `精准命中 ${p.target}！`), shareText: sh }), 700);
-          } else {
-            sfx(ctx, 'error');
-            msg = ev.ok ? t(`Got ${Math.round(ev.value * 100) / 100} — off by ${Math.abs(p.target - ev.value).toFixed(2).replace(/\.00$/, '')}.`, `结果 ${Math.round(ev.value * 100) / 100}，还差一点！`) : t('Invalid expression.', '算式不完整。');
-          }
-          render();
-        };
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 6. daily_hive — 7-Letter SVG Honeycomb Word Builder
-    // -----------------------------------------------------------------------
-    if (v === 'daily_hive') {
-      const days = (ctx.decks.dailyHive && ctx.decks.dailyHive.length) ? ctx.decks.dailyHive : [
-        { day: 1, center: 'A', letters: ['A', 'P', 'L', 'E', 'T', 'R', 'S'], pangram: 'PLASTER', validWords: ['PALE', 'PART', 'PAST', 'PEAR', 'PEAT', 'PLASTER', 'RATE', 'SALT', 'SLATE', 'STAR', 'STARE'] },
-      ];
-      let dayIdx = 0, outer = [], word = '', found = [], msg = '', showAll = false;
-      function loadDay(i) {
-        dayIdx = i % days.length;
-        const p = days[dayIdx];
-        outer = p.letters.filter((ch) => ch !== p.center);
-        word = ''; found = []; showAll = false;
-        msg = t(`Build 4+ letter words using center "${p.center}"!`, `用中心字母「${p.center}」拼出 4 字母以上单词！`);
-        render();
-      }
-      function submit() {
-        const p = days[dayIdx];
-        const w = word.trim().toUpperCase();
-        word = '';
-        if (w.length < 4) { msg = t('Words need at least 4 letters.', '单词至少需要 4 个字母。'); sfx(ctx, 'error'); render(); return; }
-        if (!w.includes(p.center)) { msg = t(`Must include center letter "${p.center}".`, `必须包含中心字母「${p.center}」。`); sfx(ctx, 'error'); render(); return; }
-        if (found.includes(w)) { msg = t('Already found!', '已经找到过啦！'); render(); return; }
-        const letterSet = new Set((p.letters || []).map((x) => x.toUpperCase()));
-        const onlyHex = [...w].every((ch) => letterSet.has(ch));
-        const valids = new Set([
-          ...(p.validWords || []),
-          ...(p.words || []),
-          p.pangram || '',
-        ].map((x) => String(x || '').toUpperCase()));
-        const extraDict = new Set([
-          ...WGRID_COMMON_WORDS,
-          ...DEFAULT_FIVE_WORDS,
-          ...((ctx.decks && Array.isArray(ctx.decks.agentWords) && ctx.decks.agentWords.length) ? ctx.decks.agentWords : FALLBACK_WORDS).map((x) => String(x || '').toUpperCase()),
-        ]);
-        if (onlyHex && (valids.has(w) || extraDict.has(w))) {
-          found.push(w);
-          const isPan = w === p.pangram.toUpperCase();
-          award(ctx, 0, isPan ? 5 : 2);
-          sfx(ctx, 'win');
-          if (isPan) {
-            burst(ctx, areaEl);
-            const sh = `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${(p.validWords || []).length} words · ${fmtClock(elapsedSec)}`;
-            markSolved('daily-hive', dayIdx + 1, sh);
-            clean.setTimeout(() => openDailyVictory({
-              headline: t(`Pangram: ${w}!`, `全字母词：${w}！`),
-              shareText: sh,
-            }), 700);
-          }
-          msg = isPan ? t(`PANGRAM! "${w}"! +5 pts!`, `全字母词「${w}」！+5 分！`) : t(`Found "${w}"! +2 pts`, `找到「${w}」！+2 分`);
-        } else {
-          sfx(ctx, 'error');
-          msg = t(`"${w}" is not in today's curated word list.`, `「${w}」不在今日精选词表内。`);
-        }
-        render();
-      }
-      function hexSvg(center, outArr) {
-        const outs = outArr.slice(0, 6);
-        const btn = (ch, isC) => `<button type="button" class="hv-hex cl-hive-hex${isC ? ' is-center' : ''}" data-hl="${esc(ch || '')}" aria-label="${esc(ch || '')}">${esc(ch || '')}</button>`;
-        return `<div style="display:flex;align-items:center;justify-content:center;gap:0;margin:6px auto;user-select:none;filter:drop-shadow(0 14px 26px rgba(27,21,37,.16));">
-          <div style="display:flex;flex-direction:column;gap:8px;margin-right:-14px;">${btn(outs[0], false)}${btn(outs[1], false)}</div>
-          <div style="display:flex;flex-direction:column;gap:8px;z-index:2;">${btn(outs[2], false)}${btn(center, true)}${btn(outs[3], false)}</div>
-          <div style="display:flex;flex-direction:column;gap:8px;margin-left:-14px;">${btn(outs[4], false)}${btn(outs[5], false)}</div>
-        </div>`;
-      }
-      clean.on(window, 'keydown', (e) => {
-        if (curtainOpen || e.ctrlKey || e.metaKey || e.altKey) return;
-        const tag = (e.target && e.target.tagName) || '';
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (e.key === 'Enter') submit();
-        else if (e.key === 'Backspace') { word = word.slice(0, -1); render(); }
-        else if (/^[a-zA-Z]$/.test(e.key)) {
-          const p = days[dayIdx];
-          const ch = e.key.toUpperCase();
-          if (p && p.letters.includes(ch)) { word += ch; sfx(ctx, 'press', 'tap'); render(); }
-        }
-      });
-      function render() {
-        const p = days[dayIdx];
-        const total = (p.validWords || []).length || 1;
-        const pct = Math.min(100, Math.round((found.length / total) * 100));
-        const rankLabel = pct >= 100 ? t('Queen Bee!', '蜂后！') : pct >= 80 ? t('Genius', '天才') : pct >= 60 ? t('Amazing', '惊艳') : pct >= 40 ? t('Great', '出色') : pct >= 20 ? t('Solid', '稳健') : t('Beginner', '起步');
-        const mainHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            ${daySelectorHtml(days.length, dayIdx)}
-          </div>
-          <div class="cl-hive-wrap" style="text-align:center;">
-            <div style="min-height:48px;display:inline-flex;align-items:center;justify-content:center;padding:6px 22px;border-radius:14px;background:${word ? '#FFFFFF' : 'rgba(27,21,37,.04)'};border:1.5px solid ${word ? '#D97706' : 'rgba(27,21,37,.12)'};font-family:var(--font-display,Georgia,serif);font-size:${word ? '28px' : '14px'};font-weight:800;letter-spacing:${word ? '.14em' : '.02em'};margin-bottom:12px;color:${word ? '#1B1525' : 'rgba(27,21,37,.52)'};">${esc(word || t('Tap hex letters to spell…', '点击六边形字母拼词…'))}</div>
-            ${hexSvg(p.center, outer)}
-            <div style="display:flex;justify-content:center;gap:8px;margin:14px 0 10px;flex-wrap:wrap;">
-              <button class="cl-btn cl-btn-sm" id="hvDel" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.16);">⌫ ${t('Delete', '删字')}</button>
-              <button class="cl-btn cl-btn-sm" id="hvShuf" style="background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${ico(ctx, 'shuffle')} ${t('Shuffle', '打乱')}</button>
-              <button class="cl-btn cl-btn-sm cl-btn-primary" id="hvGo">${t('Enter', '提交')}</button>
-              <button class="cl-btn cl-btn-sm cl-btn-ghost" id="hvAll" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${showAll ? t('Hide List', '收起') : t('Reveal Words', '查看答案')}</button>
-            </div>
-            <div class="cl-status-banner" style="margin-bottom:8px;">${esc(msg)}</div>
-            ${showAll ? `<div class="cl-panel" style="margin-top:10px;font-size:12.5px;background:#FFFFFF;border:1px solid rgba(27,21,37,.14);"><strong>${t('Word Bank', '词库')}:</strong> ${(p.validWords || []).map(esc).join(' · ')}</div>` : ''}
-            ${found.length >= 1 && found.includes(p.pangram.toUpperCase()) ? victoryCardHtml(t('Pangram Found!', '全字母词达成！'), `${found.length}/${total} · ${fmtClock(elapsedSec)}`, `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${total} words · ${fmtClock(elapsedSec)}`, 'hvCopy') : ''}
-          </div>
-        `;
-        const railHtml = `
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Hive Rank', '蜂巢段位')} · ${rankLabel}</div>
-            <div class="cl-stopwatch-big" style="font-size:42px;">${found.length}<span style="font-size:22px;opacity:.45;">/${total}</span></div>
-            <div style="position:relative;height:10px;border-radius:999px;background:rgba(27,21,37,.10);margin:12px 0 8px;">
-              <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#FDE047,#F59E0B,#B45309);border-radius:999px;transition:width .3s ease;"></div>
-              ${[0, 20, 40, 60, 80, 100].map((m) => `<span aria-hidden="true" style="position:absolute;top:50%;left:${m}%;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;background:${pct >= m ? '#92400E' : '#FFFFFF'};border:1.5px solid ${pct >= m ? '#FDE047' : 'rgba(27,21,37,.25)'};"></span>`).join('')}
-            </div>
-            <div style="display:flex;justify-content:space-between;font-size:9.5px;font-weight:800;opacity:.62;letter-spacing:.02em;">
-              <span>${t('Start', '起步')}</span><span>${t('Solid', '稳健')}</span><span>${t('Great', '出色')}</span><span>${t('Genius', '天才')}</span><span>${t('Queen', '蜂后')}</span>
-            </div>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Found Words', '已找到单词')}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${found.length ? found.map((w) => `<span class="cl-pill" style="${w === p.pangram.toUpperCase() ? 'background:#FEF3C7;border-color:#D97706;font-weight:900;color:#78350F;' : 'background:#DCFCE7;border-color:#15803D;color:#14532D;'}">${esc(w)}</span>`).join('') : `<span style="font-size:12.5px;opacity:.6;">${t('Build 4+ letter words using the amber center letter.', '使用中心琥珀字母拼出 4 字母及以上单词。')}</span>`}
-            </div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        if (found.includes(p.pangram.toUpperCase())) bindCopyBtn('hvCopy', `CouchLobby Daily Hive #${dayIdx + 1} · ${found.length}/${(p.validWords || []).length} words · ${fmtClock(elapsedSec)}`);
-        areaEl.querySelectorAll('.hv-hex').forEach((g) => { g.onclick = () => { armClock(); word += g.dataset.hl; sfx(ctx, 'tap'); haptic(ctx, 8); render(); }; });
-        areaEl.querySelector('#hvDel').onclick = () => { word = word.slice(0, -1); render(); };
-        areaEl.querySelector('#hvShuf').onclick = () => { outer = ctx.shuffle(outer); render(); };
-        areaEl.querySelector('#hvGo').onclick = submit;
-        areaEl.querySelector('#hvAll').onclick = () => { showAll = !showAll; render(); };
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 7. daily_mini — 5×5 Crossword with Active Clue Bar & Arrow Navigation
-    // -----------------------------------------------------------------------
-    if (v === 'daily_mini') {
-      const days = (ctx.decks.dailyMini && ctx.decks.dailyMini.length) ? ctx.decks.dailyMini : [];
-      let dayIdx = 0, cells, msg = '', won = false, checked = false, curR = 0, curC = 0, dir = 'across';
-      function loadDay(i) {
-        dayIdx = i % Math.max(1, days.length);
-        const sz = days[dayIdx].size || 5;
-        cells = Array.from({ length: sz }, () => Array(sz).fill(''));
-        curR = 0; curC = 0; dir = 'across';
-        won = false; checked = false;
-        msg = t('Fill the 5×5 grid — tap an active square to flip Across/Down!', '填满 5×5 字格 — 再次点击当前格可切换横/竖方向！');
-        render();
-      }
-      function checkGrid() {
-        const p = days[dayIdx], sz = p.size || 5;
-        checked = true;
-        let correct = 0;
-        for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
-          if (cells[r][c].toUpperCase() === p.grid[r][c].toUpperCase()) correct++;
-        }
-        if (correct === sz * sz) {
-          won = true; sfx(ctx, 'fanfare', 'win'); award(ctx, 0, 5); burst(ctx, areaEl);
-          const sh = `CouchLobby Daily Mini #${dayIdx + 1} · 25/25 · ${fmtClock(elapsedSec)}`;
-          markSolved('daily-mini', dayIdx + 1, sh);
-          msg = t('Mini crossword complete! 25/25!', '填字完成！25/25 全对！');
-          clean.setTimeout(() => openDailyVictory({
-            headline: t('Mini Crossword Solved!', '填字游戏满分通关！'),
-            emojiGrid: '🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩',
-            shareText: sh,
-          }), 700);
-        } else {
-          sfx(ctx, 'tap');
-          msg = t(`${correct} / ${sz * sz} letters match so far.`, `当前已匹配 ${correct} / ${sz * sz} 个字母。`);
-        }
-        render();
-      }
-      function focusCell(r, c) {
-        const el = areaEl.querySelector(`[data-mr="${r}"][data-mc="${c}"]`);
-        if (el && el.focus) el.focus();
-      }
-      function render() {
-        const p = days[dayIdx], sz = p.size || 5;
-        const filledCount = cells.flat().filter((ch) => ch && ch.trim()).length;
-        const activeClueIdx = dir === 'across' ? curR : curC;
-        const activeClueText = dir === 'across'
-          ? ((p.acrossClues && p.acrossClues[curR]) || '')
-          : ((p.downClues && p.downClues[curC]) || '');
-        const mainHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            ${daySelectorHtml(days.length, dayIdx)}
-            <button type="button" class="cl-chip is-active" id="dmToggleDir">${dir === 'across' ? '→ ' + t('Across', '横排') : '↓ ' + t('Down', '竖列')}</button>
-          </div>
-          <div style="padding:10px 14px;border-radius:12px;background:#FEF9C3;color:#1B1525;border:1.5px solid #D97706;font-weight:800;font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
-            <span style="padding:2px 7px;border-radius:6px;background:#1B1525;color:#FEF08A;font-size:11px;font-weight:900;">${activeClueIdx + 1}${dir === 'across' ? 'A' : 'D'}</span>
-            <span>${esc(activeClueText)}</span>
-          </div>
-          <div class="cl-mini-layout">
-            <div class="cl-mini-grid" style="display:grid;grid-template-columns:repeat(${sz},56px);gap:4px;padding:10px;border-radius:16px;background:#1B1525;box-shadow:0 18px 36px -14px rgba(27,21,37,.35);width:fit-content;">
-              ${Array.from({ length: sz }, (_, r) => Array.from({ length: sz }, (_, c) => {
-                const val = (cells[r][c] || '').toUpperCase();
-                const isMatch = val && val === p.grid[r][c].toUpperCase();
-                const cellBg = won ? '#DCFCE7' : (checked && val ? (isMatch ? '#DCFCE7' : '#FEE2E2') : '#FFFDF8');
-                const isAct = r === curR && c === curC;
-                const isWord = dir === 'across' ? r === curR : c === curC;
-                const clueNum = (r === 0 && c === 0) ? '1' : (r === 0 ? `${c + 1}D` : (c === 0 ? `${r + 1}A` : ''));
-                const cls = `cl-mini-cell-input${isAct ? ' is-active-cell' : (isWord ? ' is-active-word' : '')}`;
-                return `<div style="position:relative;width:56px;height:56px;">
-                  ${clueNum ? `<span style="position:absolute;top:2px;left:4px;font-size:9.5px;font-weight:900;color:#475569;pointer-events:none;z-index:1;">${clueNum}</span>` : ''}
-                  <input type="text" maxlength="1" class="${cls}" data-mr="${r}" data-mc="${c}" value="${esc(cells[r][c])}" aria-label="R${r + 1}C${c + 1}" style="width:100%;height:100%;text-align:center;font-family:var(--font-display,Georgia,serif);font-size:24px;font-weight:800;text-transform:uppercase;border:0;border-radius:8px;background:${cellBg};color:#1B1525;padding:4px 0 0;box-sizing:border-box;">
-                </div>`;
-              }).join('')).join('')}
-            </div>
-            <div class="cl-panel" style="font-size:13px;background:#FFFFFF;border:1.5px solid rgba(27,21,37,.12);line-height:1.5;">
-              <div style="font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:700;margin-bottom:5px;">${t('Across', '横排')}</div>
-              <ol style="margin:0 0 12px;padding-left:20px;display:grid;gap:3px;">${(p.acrossClues || []).map((cl, idx) => `<li data-clue-a="${idx}" style="cursor:pointer;${dir === 'across' && curR === idx ? 'background:#FEF9C3;border-radius:5px;padding:1px 4px;font-weight:800;' : ''}">${esc(cl)}</li>`).join('')}</ol>
-              <div style="font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:700;margin-bottom:5px;">${t('Down', '竖列')}</div>
-              <ol style="margin:0;padding-left:20px;display:grid;gap:3px;">${(p.downClues || []).map((cl, idx) => `<li data-clue-d="${idx}" style="cursor:pointer;${dir === 'down' && curC === idx ? 'background:#FEF9C3;border-radius:5px;padding:1px 4px;font-weight:800;' : ''}">${esc(cl)}</li>`).join('')}</ol>
-            </div>
-          </div>
-          <div class="cl-status-banner" style="margin-top:12px;${won ? 'background:#DCFCE7;color:#14532D;border-color:#86EFAC;' : ''}">${esc(msg)}</div>
-        `;
-        const railHtml = `
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Letters Filled', '已填格数')}</div>
-            <div class="cl-stopwatch-big" style="font-size:48px;color:${won ? '#147052' : '#1B1525'};">${filledCount}<span style="font-size:24px;opacity:.42;">/${sz * sz}</span></div>
-          </div>
-          <div class="cl-rail-block" style="display:grid;gap:8px;">
-            <button class="cl-btn cl-btn-primary cl-btn-3d" id="dmChk" style="width:100%;justify-content:center;">${t('Check Grid', '校验填字')}</button>
-            <button class="cl-btn cl-btn-sm" id="dmHint" style="width:100%;justify-content:center;background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${t('Reveal Letter', '提示一格')}</button>
-            <button class="cl-btn cl-btn-sm" id="dmAll" style="width:100%;justify-content:center;background:#FFFFFF;color:#1B1525;border:1px solid rgba(27,21,37,.16);">${t('Reveal All', '全部揭晓')}</button>
-          </div>
-          <div class="cl-rail-block">
-            <div class="cl-rail-title">${t('Edition', '今日刊号')}</div>
-            <div style="font-size:13.5px;font-weight:800;">Daily Mini · #${dayIdx + 1} / ${days.length}</div>
-          </div>
-        `;
-        areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-        bindCurtainBtn();
-        areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-        areaEl.querySelector('#dmToggleDir').onclick = () => { dir = dir === 'across' ? 'down' : 'across'; render(); focusCell(curR, curC); };
-        areaEl.querySelectorAll('[data-clue-a]').forEach((li) => { li.onclick = () => { dir = 'across'; curR = Number(li.dataset.clueA); curC = 0; render(); focusCell(curR, curC); }; });
-        areaEl.querySelectorAll('[data-clue-d]').forEach((li) => { li.onclick = () => { dir = 'down'; curC = Number(li.dataset.clueD); curR = 0; render(); focusCell(curR, curC); }; });
-        areaEl.querySelectorAll('[data-mr]').forEach((inp) => {
-          const r = Number(inp.dataset.mr), c = Number(inp.dataset.mc);
-          inp.onclick = () => {
-            if (curR === r && curC === c) dir = dir === 'across' ? 'down' : 'across';
-            else { curR = r; curC = c; }
-            haptic(ctx, 8);
-            render(); focusCell(curR, curC);
-          };
-          inp.oninput = (e) => {
-            armClock();
-            const ch = (e.target.value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
-            cells[r][c] = ch;
-            e.target.value = ch;
-            const filledEl = areaEl.querySelector('.cl-stopwatch-big');
-            if (filledEl) {
-              const cnt = cells.flat().filter((x) => x && x.trim()).length;
-              filledEl.innerHTML = `${cnt}<span style="font-size:24px;opacity:.42;">/${sz * sz}</span>`;
-            }
-            if (ch) {
-              const nr = dir === 'down' && r + 1 < sz ? r + 1 : r;
-              const nc = dir === 'across' && c + 1 < sz ? c + 1 : c;
-              curR = nr; curC = nc;
-              areaEl.querySelectorAll('[data-mr]').forEach((el) => {
-                const er = Number(el.dataset.mr), ec = Number(el.dataset.mc);
-                el.classList.toggle('is-active-cell', er === curR && ec === curC);
-                el.classList.toggle('is-active-word', dir === 'across' ? er === curR : ec === curC);
-              });
-              focusCell(curR, curC);
-            }
-          };
-          inp.onkeydown = (e) => {
-            if (e.key === 'ArrowRight' && c + 1 < sz) { e.preventDefault(); curC = c + 1; render(); focusCell(curR, curC); }
-            else if (e.key === 'ArrowLeft' && c > 0) { e.preventDefault(); curC = c - 1; render(); focusCell(curR, curC); }
-            else if (e.key === 'ArrowDown' && r + 1 < sz) { e.preventDefault(); curR = r + 1; render(); focusCell(curR, curC); }
-            else if (e.key === 'ArrowUp' && r > 0) { e.preventDefault(); curR = r - 1; render(); focusCell(curR, curC); }
-            else if (e.key === 'Backspace' && !cells[r][c]) {
-              e.preventDefault();
-              if (dir === 'across' && c > 0) { curC = c - 1; cells[curR][curC] = ''; }
-              else if (dir === 'down' && r > 0) { curR = r - 1; cells[curR][curC] = ''; }
-              render(); focusCell(curR, curC);
-            }
-          };
-        });
-        areaEl.querySelector('#dmChk').onclick = checkGrid;
-        areaEl.querySelector('#dmHint').onclick = () => {
-          for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) {
-            if (cells[r][c].toUpperCase() !== p.grid[r][c].toUpperCase()) { cells[r][c] = p.grid[r][c]; render(); return; }
-          }
-        };
-        areaEl.querySelector('#dmAll').onclick = () => {
-          for (let r = 0; r < sz; r++) for (let c = 0; c < sz; c++) cells[r][c] = p.grid[r][c];
-          won = true; msg = t('Solution revealed.', '已揭晓全部答案。'); render();
-        };
-      }
-      loadDay(initialDayIdx(typeof targets !== 'undefined' ? targets.length : days.length));
-      return () => clean.dispose();
-    }
-
-    // -----------------------------------------------------------------------
-    // 8. daily_rarity — Common / Uncommon / Rare Tier Challenge
-    // -----------------------------------------------------------------------
-    const days = (ctx.decks.dailyRarity && ctx.decks.dailyRarity.length)
-      ? ctx.decks.dailyRarity
-      : (ctx.decks.rarityQs || []);
-    let dayIdx = 0, found = [], score = 0, msg = '', showTiers = false, dailyWonShown = false;
-    function loadDay(i) {
-      dayIdx = i % Math.max(1, days.length);
-      found = []; showTiers = false; dailyWonShown = false;
-      msg = t('Name a rarer valid answer to earn more points! (Common +1, Uncommon +2, Rare +4)', '越冷门越拿高分！（常见 +1 / 少见 +2 / 稀有 +4）');
-      render();
-    }
-    function submit() {
-      const p = days[dayIdx];
-      const inp = areaEl.querySelector('#drIn');
-      const val = (inp.value || '').trim().toLowerCase();
-      if (!val) return;
-      if (found.some((x) => x.val === val)) { msg = t('Already submitted!', '已提交过！'); render(); return; }
-      const tiers = p.tiers || {};
-      let tier = null, pts = 0;
-      if ((tiers.rare || []).map((x) => x.toLowerCase()).includes(val)) { tier = 'rare'; pts = 4; }
-      else if ((tiers.uncommon || []).map((x) => x.toLowerCase()).includes(val)) { tier = 'uncommon'; pts = 2; }
-      else if ((tiers.common || []).map((x) => x.toLowerCase()).includes(val)) { tier = 'common'; pts = 1; }
-      if (tier) {
-        armClock();
-        found.push({ val, tier, pts });
-        score += pts;
-        award(ctx, 0, pts);
-        haptic(ctx, 8);
-        sfx(ctx, tier === 'rare' ? 'fanfare' : 'correct', tier === 'rare' ? 'win' : 'tap');
-        const tierLabel = tier === 'rare' ? t('RARE', '稀有') : (tier === 'uncommon' ? t('UNCOMMON', '少见') : t('COMMON', '常见'));
-        msg = t(`${tierLabel} answer "${val}"! +${pts} pts`, `${tierLabel}答案「${val}」！+${pts} 分`);
-        if (tier === 'rare' || score >= 6) {
-          burst(ctx, areaEl);
-          const sh = `CouchLobby Daily Rarity #${dayIdx + 1} · ${score} pts · ${found.length} picks · ${fmtClock(elapsedSec)}`;
-          markSolved('daily-rarity', dayIdx + 1, sh, score);
-          if (!dailyWonShown) {
-            dailyWonShown = true;
-            clean.setTimeout(() => openDailyVictory({ headline: t(tier === 'rare' ? `Rare Gem: ${val}!` : `${score} Points Reached!`, tier === 'rare' ? `稀有宝藏：${val}！` : `达成 ${score} 分！`), shareText: sh }), 750);
-          }
-        }
-      } else {
-        sfx(ctx, 'error');
-        msg = t(`"${val}" isn't in today's curated list — try another!`, `「${val}」不在今日题库内，换一个试试！`);
-      }
-      render();
-    }
-    function render() {
-      const p = days[dayIdx] || { prompt: 'Name a fruit', tiers: { common: ['apple'], uncommon: ['mango'], rare: ['lychee'] } };
-      const cCount = (p.tiers && p.tiers.common ? p.tiers.common.length : 0);
-      const uCount = (p.tiers && p.tiers.uncommon ? p.tiers.uncommon.length : 0);
-      const rCount = (p.tiers && p.tiers.rare ? p.tiers.rare.length : 0);
-      const foundByTier = (tierKey) => found.filter((x) => x.tier === tierKey).length;
-      const mainHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-          ${daySelectorHtml(days.length, dayIdx)}
-        </div>
-        <div class="cl-prompt-card" style="text-align:center;margin-bottom:18px;padding:30px 24px;width:100%;background:radial-gradient(ellipse at 50% 0%,rgba(212,164,66,.16),transparent 65%),#FFFFFF;border:1.5px solid rgba(27,21,37,.14);">
-          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;opacity:.68;margin-bottom:8px;">${t('Daily Rarity Prompt', '每日稀有度挑战')}</div>
-          <div style="font-family:var(--font-display,Georgia,serif);font-size:clamp(24px,3.2vw,34px);font-weight:800;color:#1B1525;">${esc(p.prompt)}</div>
-        </div>
-        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px;">
-          <input class="cl-input" id="drIn" placeholder="${t('Type your answer...', '输入你的答案...')}" style="max-width:270px;">
-          <button class="cl-btn cl-btn-primary" id="drGo">${t('Submit', '提交')}</button>
-          <button class="cl-btn" id="drShow" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${showTiers ? t('Hide Tiers', '隐藏参考') : t('Reveal Tiers', '查看分层')}</button>
-        </div>
-        <div class="cl-status-banner" style="margin-bottom:14px;">${esc(msg)}</div>
-        <div class="cl-rarity-tray${found.length ? ' has-items' : ''}">
-          <div class="cl-rarity-tray-head">
-            <span>${t('Found Answers Tray', '已解锁答案盘')}</span>
-            <span style="font-variant-numeric:tabular-nums;">${found.length} / ${cCount + uCount + rCount}</span>
-          </div>
-          ${found.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${found.map((x) => `<span class="cl-pill" style="${x.tier === 'rare' ? 'background:#F4E8F2;border-color:#7A356B;color:#4E1C44;' : x.tier === 'uncommon' ? 'background:#DCE9F4;border-color:#245B8A;color:#143857;' : 'background:#EFE7D8;border-color:#A89E8E;color:#2E2635;'}font-weight:800;">${esc(x.val)} (+${x.pts})</span>`).join('')}
-          </div>` : `<div style="font-size:13px;color:#7C6E84;text-align:center;padding:8px 0;">${t('Your valid answers will land here — aim for an obscure pick!', '提交的有效答案将陈列于此 — 试着答出一个冷门好词！')}</div>`}
-        </div>
-        <div class="cl-rarity-tiers-grid">
-          <div class="cl-rarity-tier-card is-common">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#574E66;">${t('Common', '常见')}</span>
-              <span style="font-size:11.5px;font-weight:800;color:#6B5E73;font-variant-numeric:tabular-nums;">${foundByTier('common')}/${cCount}</span>
-            </div>
-            <div class="cl-rarity-tier-pts" style="color:#3D3347;">${t('+1 pt', '+1 分')}</div>
-            <div style="font-size:12px;color:#6B5E73;line-height:1.4;">${showTiers ? (p.tiers.common || []).map(esc).join(', ') : t('Everyday crowd picks', '大家最容易想到的答案')}</div>
-          </div>
-          <div class="cl-rarity-tier-card is-uncommon">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#245B8A;">${t('Uncommon', '少见')}</span>
-              <span style="font-size:11.5px;font-weight:800;color:#245B8A;font-variant-numeric:tabular-nums;">${foundByTier('uncommon')}/${uCount}</span>
-            </div>
-            <div class="cl-rarity-tier-pts" style="color:#143857;">${t('+2 pts', '+2 分')}</div>
-            <div style="font-size:12px;color:#47637E;line-height:1.4;">${showTiers ? (p.tiers.uncommon || []).map(esc).join(', ') : t('Clever second-thought answers', '更独特、稍需思考的答案')}</div>
-          </div>
-          <div class="cl-rarity-tier-card is-rare">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#7A356B;">${t('Rare', '稀有')}</span>
-              <span style="font-size:11.5px;font-weight:800;color:#7A356B;font-variant-numeric:tabular-nums;">${foundByTier('rare')}/${rCount}</span>
-            </div>
-            <div class="cl-rarity-tier-pts" style="color:#4E1C44;">${t('+4 pts', '+4 分')}</div>
-            <div style="font-size:12px;color:#6D4265;line-height:1.4;">${showTiers ? (p.tiers.rare || []).map(esc).join(', ') : t('Deep-cut gems worth big points', '令人拍案叫绝的冷门高分答案')}</div>
-          </div>
-        </div>
-      `;
-      const railHtml = `
-        <div class="cl-rail-block">
-          <div class="cl-rail-title">${t('Today’s Score', '今日得分')}</div>
-          <div class="cl-stopwatch-big" style="font-size:52px;color:#147052;">${score}</div>
-          <div style="font-size:12px;opacity:.68;margin-top:4px;">${found.length} ${t('answers found', '个有效答案')}</div>
-        </div>
-        <div class="cl-rail-block">
-          <div class="cl-rail-title">${t('Rarity Tiers', '稀有分层')}</div>
-          <div style="display:grid;gap:7px;font-size:12.5px;font-weight:700;">
-            <div style="display:flex;justify-content:space-between;"><span>${t('Common', '常见')}</span><span style="color:#574E66;">${t('+1 pt', '+1 分')}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span>${t('Uncommon', '少见')}</span><span style="color:#245B8A;">${t('+2 pts', '+2 分')}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span>${t('Rare', '稀有')}</span><span style="color:#7A356B;">${t('+4 pts', '+4 分')}</span></div>
-          </div>
-        </div>
-        <div class="cl-rail-block">
-          <div class="cl-rail-title">${t('Edition', '今日刊号')}</div>
-          <div style="font-size:13.5px;font-weight:800;">${t('Daily Rarity', '每日冷门挑战')} · #${dayIdx + 1} / ${days.length}</div>
-        </div>
-      `;
-      areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);
-      bindCurtainBtn();
-      areaEl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { resetClock(); loadDay(Number(b.dataset.day)); }; });
-      areaEl.querySelector('#drGo').onclick = submit;
-      areaEl.querySelector('#drIn').onkeydown = (e) => { if (e.key === 'Enter') submit(); };
-      areaEl.querySelector('#drShow').onclick = () => { showTiers = !showTiers; render(); };
-    }
-    loadDay(initialDayIdx(days.length));
-    return () => clean.dispose();
-  };
+  // E09 (8 Daily Chronicle Puzzles) extracted to preview/src/ui-engines-daily.js (V13).
 
   // =========================================================================
   // E10 — HOST UTILITIES & ICEBREAKER DECKS (8 variants)
@@ -6680,7 +5603,7 @@
         areaEl.querySelector('#tsGo').onclick = splitNow;
         areaEl.querySelector('#tsCopy').onclick = () => {
           const txt = groups.map((g, i) => `${t('Team', '队伍')} ${i + 1}: ${g.join(', ')}`).join('\n');
-          try { navigator.clipboard && navigator.clipboard.writeText(txt); } catch (_) {}
+          try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {}); } catch (_) {}
           copied = true; render();
         };
       }

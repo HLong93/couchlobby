@@ -1403,6 +1403,158 @@
     ]
   };
 
+  /* ------------------------------------------------------------------------
+     V13 3-Act Mixtape Night Session Tracker (sessionStorage + memory fallback)
+     ------------------------------------------------------------------------ */
+  var NIGHT_SESSION_KEY = 'cl_v13_night_session_v1';
+  var _nightMem = null;
+
+  function readNightRaw() {
+    try {
+      if (global.sessionStorage && typeof global.sessionStorage.getItem === 'function') {
+        var s = global.sessionStorage.getItem(NIGHT_SESSION_KEY);
+        return s ? JSON.parse(s) : null;
+      }
+    } catch (e) {}
+    return _nightMem ? JSON.parse(JSON.stringify(_nightMem)) : null;
+  }
+
+  function writeNightRaw(obj) {
+    _nightMem = obj ? JSON.parse(JSON.stringify(obj)) : null;
+    try {
+      if (global.sessionStorage && typeof global.sessionStorage.setItem === 'function') {
+        if (obj) global.sessionStorage.setItem(NIGHT_SESSION_KEY, JSON.stringify(obj));
+        else global.sessionStorage.removeItem(NIGHT_SESSION_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function buildNightSummary(sess) {
+    if (!sess || !Array.isArray(sess.acts) || sess.acts.length === 0) return null;
+    var totals = (sess.totals && typeof sess.totals === 'object') ? sess.totals : {};
+    var standings = Object.keys(totals).map(function (name) {
+      return { name: name, score: Math.round(Number(totals[name]) || 0) };
+    });
+    standings.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.name.localeCompare(b.name);
+    });
+    var completedCount = 0;
+    var nextAct = null;
+    for (var i = 0; i < sess.acts.length; i++) {
+      if (sess.acts[i].played) completedCount++;
+      else if (!nextAct) nextAct = sess.acts[i];
+    }
+    return {
+      active: true,
+      id: sess.id || 'night',
+      titleEn: sess.titleEn || 'Tonight\'s Playbill',
+      titleZh: sess.titleZh || '今夜三幕节目单',
+      acts: sess.acts.slice(),
+      completedCount: completedCount,
+      totalActs: sess.acts.length,
+      complete: completedCount >= sess.acts.length,
+      nextAct: nextAct,
+      totals: Object.assign({}, totals),
+      standings: standings,
+      mvp: standings.length > 0 ? standings[0] : null,
+      startedAt: Number(sess.startedAt) || 0
+    };
+  }
+
+  function startNightSession(mixtape) {
+    var m = mixtape || {};
+    var rawActs = [];
+    if (Array.isArray(m.acts)) {
+      for (var i = 0; i < m.acts.length; i++) {
+        var a = m.acts[i];
+        var slug = sanitizeSlug(typeof a === 'string' ? a : (a && a.slug));
+        if (slug) {
+          rawActs.push({
+            slug: slug,
+            nameEn: sanitizeText((a && (a.nameEn || a.name)) || slug, 40),
+            nameZh: sanitizeText((a && a.nameZh) || '', 40),
+            played: false,
+            scores: {}
+          });
+        }
+      }
+    } else if (Array.isArray(m.slugs)) {
+      for (var j = 0; j < m.slugs.length; j++) {
+        var s = sanitizeSlug(m.slugs[j]);
+        if (s) rawActs.push({ slug: s, nameEn: s, nameZh: '', played: false, scores: {} });
+      }
+    } else if (Array.isArray(m.games)) {
+      for (var k = 0; k < m.games.length; k++) {
+        var g = m.games[k];
+        var gs = sanitizeSlug(typeof g === 'string' ? g : (g && g.slug));
+        if (gs) rawActs.push({ slug: gs, nameEn: sanitizeText((g && g.name) || gs, 40), nameZh: sanitizeText((g && g.nameZh) || '', 40), played: false, scores: {} });
+      }
+    }
+    if (rawActs.length === 0) return null;
+    var sess = {
+      id: sanitizeText(m.id || ('night-' + Date.now().toString(36)), 40),
+      titleEn: sanitizeText(m.titleEn || m.title || m.name || 'Tonight\'s Playbill', 60),
+      titleZh: sanitizeText(m.titleZh || m.nameZh || '今夜三幕节目单', 60),
+      acts: rawActs.slice(0, 6),
+      totals: {},
+      startedAt: Date.now()
+    };
+    writeNightRaw(sess);
+    return buildNightSummary(sess);
+  }
+
+  function recordNightAct(slug, scoresByName) {
+    var sess = readNightRaw();
+    if (!sess) return null;
+    var cleanSlug = sanitizeSlug(slug);
+    var map = (scoresByName && typeof scoresByName === 'object') ? scoresByName : {};
+    var cleanScores = {};
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      var nm = sanitizeText(keys[i], 28);
+      var val = Number(map[keys[i]]);
+      if (nm && isFinite(val)) cleanScores[nm] = Math.round(val);
+    }
+
+    var matchedIdx = -1;
+    for (var j = 0; j < sess.acts.length; j++) {
+      if (sess.acts[j].slug === cleanSlug && !sess.acts[j].played) { matchedIdx = j; break; }
+    }
+    if (matchedIdx === -1) {
+      for (var k = 0; k < sess.acts.length; k++) {
+        if (sess.acts[k].slug === cleanSlug) { matchedIdx = k; break; }
+      }
+    }
+
+    if (matchedIdx >= 0) {
+      var prev = sess.acts[matchedIdx].scores || {};
+      var prevKeys = Object.keys(prev);
+      for (var p = 0; p < prevKeys.length; p++) {
+        sess.totals[prevKeys[p]] = Math.max(0, (Number(sess.totals[prevKeys[p]]) || 0) - (Number(prev[prevKeys[p]]) || 0));
+      }
+      sess.acts[matchedIdx].played = true;
+      sess.acts[matchedIdx].scores = cleanScores;
+    }
+
+    var addKeys = Object.keys(cleanScores);
+    for (var a = 0; a < addKeys.length; a++) {
+      var an = addKeys[a];
+      sess.totals[an] = (Number(sess.totals[an]) || 0) + cleanScores[an];
+    }
+
+    writeNightRaw(sess);
+    return buildNightSummary(sess);
+  }
+
+  function getNightSummary() {
+    return buildNightSummary(readNightRaw());
+  }
+
+  function clearNightSession() {
+    writeNightRaw(null);
+  }
+
   global.CL_V10 = {
     encodePayload: encodePayload,
     decodePayload: decodePayload,
@@ -1412,6 +1564,10 @@
     decks: decks,
     passport: passport,
     computeSuperlatives: computeSuperlatives,
-    supporter: supporter
+    supporter: supporter,
+    startNightSession: startNightSession,
+    recordNightAct: recordNightAct,
+    getNightSummary: getNightSummary,
+    clearNightSession: clearNightSession
   };
 })(typeof window !== 'undefined' ? window : globalThis);

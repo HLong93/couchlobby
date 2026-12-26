@@ -554,7 +554,8 @@
         waxCrack: 'flip', stamp: 'tap', buzzer: 'buzz', correct: 'win',
         wrong: 'error', fanfare: 'win', pegTick: 'tick', heartbeat: 'tick',
         press: 'tap', cardSlap: 'flip', cardSnap: 'flip', crowdCheer: 'win',
-        drumroll: 'tick', curtain: 'flip', woodDrop: 'tap'
+        drumroll: 'tick', curtain: 'flip', woodDrop: 'tap',
+        owlGavel: 'stamp', herdCheer: 'win', blackSheep: 'error', clashStrike: 'buzz', tileFlip: 'flip'
       }[name];
       if (fb && typeof f[fb] === 'function') f[fb]();
     } catch (_) {}
@@ -635,6 +636,51 @@
       if (!li.lv || typeof li.lv.sendControllerInput !== 'function') return;
       li.lv.sendControllerInput(game.slug, action, payload || {});
     } catch (_) {}
+  }
+
+  function liveSeatPlayers(li, fallbackNames) {
+    const ps = (li.livePlayers || []).filter(p => !p.role || p.role === 'player' || p.role === 'host');
+    return ps.length ? ps : (fallbackNames || []).map((n, i) => ({ id: 'local_' + i, name: n }));
+  }
+
+  function ctrlShellHtml(li, ctx, title, subtitle, bodyHtml) {
+    if (li.lv && typeof li.lv.renderControllerShell === 'function') {
+      return li.lv.renderControllerShell({ title, subtitle: subtitle || '', bodyHtml: bodyHtml || '', lang: ctx.lang || 'en' });
+    }
+    return `<section class="cl-phone-ctrl"><h2>${ctx.esc(title)}</h2>${subtitle ? `<p>${ctx.esc(subtitle)}</p>` : ''}${bodyHtml || ''}</section>`;
+  }
+
+  function binaryPadsHtml(li, ctx, opts) {
+    if (li.lv && typeof li.lv.renderBinaryPads === 'function') return li.lv.renderBinaryPads(opts);
+    const o = opts || {};
+    const dis = o.disabled ? ' disabled' : '';
+    return `<div class="cl-binary-pads" role="group">
+      <button type="button" class="cl-btn cl-btn-primary cl-btn-lg${o.picked === 'A' ? ' is-picked' : ''}" data-binary-pick="A"${dis}><strong>${ctx.esc(o.labelA || 'A')}</strong>${o.subA ? `<small style="display:block;font-weight:600;">${ctx.esc(o.subA)}</small>` : ''}</button>
+      <button type="button" class="cl-btn cl-btn-danger cl-btn-lg${o.picked === 'B' ? ' is-picked' : ''}" data-binary-pick="B"${dis}><strong>${ctx.esc(o.labelB || 'B')}</strong>${o.subB ? `<small style="display:block;font-weight:600;">${ctx.esc(o.subB)}</small>` : ''}</button>
+    </div>`;
+  }
+
+  function avatarVoteGridHtml(li, ctx, opts) {
+    if (li.lv && typeof li.lv.renderAvatarVoteGrid === 'function') return li.lv.renderAvatarVoteGrid(opts);
+    const o = opts || {};
+    const list = Array.isArray(o.players) ? o.players : [];
+    const dis = o.disabled ? ' disabled' : '';
+    return `<div class="cl-vote-avatar-grid" role="group">${list.map(p => {
+      if (o.excludeSelf !== false && o.myId && String(p.id) === String(o.myId)) return '';
+      const pk = String(o.pickedId || '') === String(p.id);
+      return `<button type="button" class="cl-ballot-card${pk ? ' is-selected is-picked' : ''}" data-vote-player="${ctx.esc(p.id)}"${dis}><strong>${ctx.esc(p.name)}</strong></button>`;
+    }).join('')}</div>`;
+  }
+
+  function numpadHtml(li, ctx, opts) {
+    if (li.lv && typeof li.lv.renderNumpadInput === 'function') return li.lv.renderNumpadInput(opts);
+    const o = opts || {};
+    const dis = o.submitted ? ' disabled' : '';
+    return `<div class="cl-numpad-box">
+      <div class="cl-soc-row"><input type="number" inputmode="numeric" class="cl-input" data-numpad-val value="${ctx.esc(o.value != null ? String(o.value) : '')}"${o.min !== undefined ? ` min="${o.min}"` : ''}${o.max !== undefined ? ` max="${o.max}"` : ''}${dis}/>${o.unit ? `<span>${ctx.esc(o.unit)}</span>` : ''}</div>
+      ${o.showWager ? `<label class="cl-soc-row" style="margin-top:6px;"><span>${ctx.esc(ctx.t('Wager','下注'))}</span><input type="number" class="cl-input" data-numpad-wager value="${ctx.esc(o.wager != null ? String(o.wager) : '0')}" min="0" max="500" step="25"${dis} style="max-width:110px;"/></label>` : ''}
+      <button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-numpad-submit${dis} style="margin-top:8px;">${ctx.esc(o.submitLabel || (o.submitted ? ctx.t('Locked In','已锁定') : ctx.t('Lock In','锁定')))}</button>
+    </div>`;
   }
 
   function shake(ctx, px, ms) {
@@ -1093,6 +1139,10 @@
     const isBotMode = ctx.botMode !== false && ctx.playMode !== 'pass';
     const li = liveInfo(ctx);
     const liveWm = li.isLive && variant === 'word_pair';
+    const livePs = li.isLive && variant === 'location_spy';
+    const liveNv = li.isLive && variant === 'micro_mafia';
+    const liveOq = li.isLive && variant === 'odd_question';
+    const liveE01 = liveWm || livePs || liveNv || liveOq;
     let liveSeq = 0;
     let wmRemoteState = null;
     let wmPrivate = null;
@@ -1104,6 +1154,15 @@
     let wmPeekOpen = false;
     let wmLastCaught = false;
     let wmLastReveal = null;
+    let wmForcedCategory = '';
+    let psLocs16 = [];
+    let psSpyGuess = null;
+    let nvNightActs = {};
+    let nvSeerResults = {};
+    let nvDawnGazette = null;
+    let nvActionTarget = '';
+    let oqAnswerMap = {};
+    let oqAnsDraft = '';
     let names = playersOf(ctx);
     if (variant === 'micro_mafia' && isBotMode && names.length < 5) {
       const extras = ['Zoe', 'Noah', 'Mia', 'Eli', 'Ava'];
@@ -1204,7 +1263,9 @@
       for (let k = 0; k < Math.min(impCount, Math.max(1, n - 1)); k++) outsiders.add(order[k]);
 
       const zh = isZh(ctx);
-      const rawWp = customFirstPick(ctx, ctx.decks.wordPairs || [{ category: 'Food', majority: 'Pizza', decoy: 'Flatbread', majClues: ['Arrives in a square box', 'Folded slice shortcut', 'Party triangle'], decClues: ['Brick-oven cousin', 'Tear-and-share base', 'Thin and crisp'] }], 'wordPairs');
+      const wpPoolAll = ctx.decks.wordPairs || [{ category: 'Food', majority: 'Pizza', decoy: 'Flatbread', majClues: ['Arrives in a square box', 'Folded slice shortcut', 'Party triangle'], decClues: ['Brick-oven cousin', 'Tear-and-share base', 'Thin and crisp'] }];
+      const wpFiltered = wmForcedCategory ? wpPoolAll.filter(p => (p.category || p.categoryZh) === wmForcedCategory) : [];
+      const rawWp = customFirstPick(ctx, wpFiltered.length ? wpFiltered : wpPoolAll, 'wordPairs');
       const wp = locPair(rawWp, zh);
       const loc = locLoc(ctx.pick(ctx.decks.locations || [{ name: 'Space Station', roles: ['Commander', 'Pilot', 'Medic', 'Engineer'] }]), zh);
       const grid = locGrid(ctx.pick(ctx.decks.grids || [{ topic: 'Breakfast Table', words: ['Waffle','Pancake','Bacon','Toast','Oatmeal','Bagel','Butter','Syrup','Yogurt','Granola','Juice','Coffee','Muffin','Eggs','Fruit','Jam'] }]), zh);
@@ -1214,8 +1275,19 @@
       const oddQ = zh ? Object.assign({}, rawOddQ, { majority: rawOddQ.majorityZh || rawOddQ.majority, decoy: rawOddQ.decoyZh || rawOddQ.decoy }) : rawOddQ;
       const secretCell = Math.floor(Math.random() * 16);
       const rolePool = ctx.shuffle((loc.roles || ['Crew', 'Guest', 'Scout', 'Helper']).slice());
-      const allLocs = ctx.shuffle((ctx.decks.locations || [loc]).slice()).slice(0, 12).map(l => locLoc(l, zh));
+      const allLocs = ctx.shuffle((ctx.decks.locations || [loc]).slice()).slice(0, 16).map(l => locLoc(l, zh));
       if (!allLocs.some(l => l.name === loc.name)) allLocs[0] = loc;
+      psLocs16 = allLocs.slice(0, 16);
+      psSpyGuess = null;
+      nvNightActs = {};
+      nvSeerResults = {};
+      nvDawnGazette = null;
+      nvActionTarget = '';
+      oqAnswerMap = {};
+      oqAnsDraft = '';
+      wmVoteMap = {};
+      wmPublicClues = [];
+      wmPeekedIds = new Set();
 
       if (variant === 'micro_mafia') {
         const deck = ['shadow', 'seer', 'medic', 'robber', 'villager', 'villager', 'villager'];
@@ -1577,6 +1649,7 @@
             </div>
             ${variant === 'grid_coordinate' ? renderGridBoard(false) : ''}
             <div class="cl-soc-row" style="margin-top:16px;">
+              ${variant === 'word_pair' ? `<button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="wm-next-cat">${ico(ctx, 'refresh')} ${esc(t('Category: ','主题：'))}${esc((wp && wp.category) || t('All','全部'))}</button>` : ''}
               <button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="flip-all-back">${ico(ctx, 'eyeOff')} ${esc(t('Seal All', '全部密封'))}</button>
               <button type="button" class="cl-btn cl-btn-primary cl-btn-lg cl-btn-3d" data-action="start-discuss">${esc(isTarot ? t('Begin Moonlit Night', '进入月夜行动') : (variant === 'odd_question' ? t('Collect Answers', '收集回答') : openFloorText))}</button>
             </div>
@@ -1585,6 +1658,7 @@
           ${phase === 'night' && isTarot ? renderNightVillageAction() : ''}
 
           ${phase === 'discuss' ? `
+            ${isTarot && nvDawnGazette ? `<div class="cl-village-dawn-gazette cl-dossier-card" style="margin-bottom:12px;padding:14px;text-align:center;"><span class="cl-dossier-stamp">${esc(t('MORNING VILLAGE GAZETTE','村庄晨报'))}</span><h3 style="margin:6px 0 2px;font-size:20px;">${esc(nvDawnGazette.headline)}</h3><p style="margin:0;font-size:13px;color:#4A3F35;">${esc(nvDawnGazette.summary)}</p></div>` : ''}
             <div class="cl-dossier-card" style="margin-bottom:12px;padding:14px;">
               <div class="cl-soc-between" style="margin-bottom:8px;">
                 <span class="cl-dossier-stamp">${esc(isTarot ? t('DAWN REPORT', '黎明报告') : t('CLUE TRANSCRIPT', '线索笔录'))}</span>
@@ -1825,6 +1899,16 @@
         if (act === 'timer-toggle') toggleTimer();
         else if (act === 'timer-plus') { timerLeft += 30; sfx(ctx, 'press'); render(); }
         else if (act === 'flip-all-back') { flipped.clear(); sfx(ctx, 'flip'); render(); }
+        else if (act === 'wm-next-cat') {
+          const cats = Array.from(new Set((ctx.decks.wordPairs || []).map(p => p.category || p.categoryZh).filter(Boolean)));
+          if (cats.length) {
+            const ci = cats.indexOf(wmForcedCategory);
+            wmForcedCategory = cats[(ci + 1) % cats.length];
+            dealRound();
+            if (liveE01 && li.isHost) broadcastWmHost();
+            sfx(ctx, 'spin');
+          }
+        }
         else if (act === 'e01-submit-clue') {
           const val = (areaEl.querySelector('#clE01ClueIn')?.value || humanClue || '').trim();
           if (!val) return;
@@ -1841,7 +1925,7 @@
             hostQuip(ctx, 'suspense', 'Clues out, eyes sharp. Someone here is already sweating.', '开始描述，擦亮眼睛。有人已经开始冒冷汗了。');
           }
           sfx(ctx, 'press'); render();
-          if (liveWm && li.isHost) broadcastWmHost();
+          if (liveE01 && li.isHost) broadcastWmHost();
         } else if (act === 'open-victory') {
           triggerVictory(ctx, game, {
             won: wmLastCaught,
@@ -1853,11 +1937,23 @@
           });
         } else if (act === 'nv-dawn') {
           nvState.claims = buildDawnClaims();
+          const shId = Object.keys(nvNightActs).find(k => nvNightActs[k].role === 'shadow');
+          const gdId = Object.keys(nvNightActs).find(k => nvNightActs[k].role === 'guard');
+          const victimId = shId && nvNightActs[shId].targetId;
+          const saved = victimId && gdId && nvNightActs[gdId].targetId === victimId;
+          const psLive = wmSeatPlayers();
+          const victimName = (psLive.find(p => p.id === victimId) || {}).name || names[1] || t('a villager','一位村民');
+          nvDawnGazette = saved
+            ? { headline: t('LANTERN GUARD SAVED THE VILLAGE!', '提灯守卫力挽狂澜！'), summary: t(`${victimName} woke up safe after a midnight scare.`, `${victimName} 在午夜惊魂后安然无恙。`), saved: true }
+            : { headline: victimId ? t(`WHISPERS OVER ${victimName.toUpperCase()}!`, `村口流传关于 ${victimName} 的流言！`) : t('A QUIET, EERIE DAWN IN THE VILLAGE', '村庄迎来寂静而诡秘的黎明'), summary: t('Study the claims and cast your village vote before dusk.', '仔细倾听证词，在黄昏前投出放逐票。'), saved: false };
           phase = 'discuss';
-          sfx(ctx, 'flip'); render();
-          runBotClueSequence();
-        } else if (act === 'back-deal') { phase = 'deal'; sfx(ctx, 'press'); render(); }
-        else if (act === 'go-vote') { phase = 'vote'; sfx(ctx, 'press'); render(); }
+          sfx(ctx, 'owlGavel');
+          hostQuip(ctx, 'suspense', nvDawnGazette.headline, nvDawnGazette.headline);
+          render();
+          if (liveNv && li.isHost) broadcastWmHost();
+          else runBotClueSequence();
+        } else if (act === 'back-deal') { phase = 'deal'; sfx(ctx, 'press'); render(); if (liveE01 && li.isHost) broadcastWmHost(); }
+        else if (act === 'go-vote') { phase = 'vote'; sfx(ctx, 'press'); render(); if (liveE01 && li.isHost) broadcastWmHost(); }
         else if (act === 'mission-reveal') {
           stopTimer();
           const failed = missionCards.includes('fail');
@@ -1898,7 +1994,7 @@
               tr.setTimeout(() => { el.style.opacity = '1'; sfx(ctx, 'stamp'); }, 150 * (idx + 1), true);
             });
             liveEyesUp(ctx, 'Eyes Up — Verdict Time!', '抬头看大屏 — 裁决揭晓！');
-            if (liveWm && li.isHost) broadcastWmHost();
+            if (liveE01 && li.isHost) broadcastWmHost();
             else liveSync(ctx, game.slug, { phase: 'reveal', caught, winnerBanner, accused: names[accusedIdx] || '' });
             if (typeof ctx.onRoundEnd === 'function') ctx.onRoundEnd({ variant, caught });
           });
@@ -1914,81 +2010,195 @@
       }));
     }
 
-    /* --- V12 Live Multiplayer Word Mole (Host-authoritative, zero secret leak) --- */
+    /* --- V12/V13 Live Multiplayer E01 (word-mole, place-sleuth, night-village, odd-question-out) --- */
     function wmSeatPlayers() {
-      const ps = (li.livePlayers || []).filter(p => !p.role || p.role === 'player' || p.role === 'host');
-      return ps.length ? ps : names.map((n, i) => ({ id: 'local_' + i, name: n }));
+      return liveSeatPlayers(li, names);
+    }
+
+    function heatMeterHtml(votesObj, totalVoters, playersArr) {
+      const counts = {};
+      Object.values(votesObj || {}).forEach(tid => { counts[tid] = (counts[tid] || 0) + 1; });
+      const topEntry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      const topName = topEntry ? ((playersArr || []).find(p => p.id === topEntry[0]) || {}).name || '' : '';
+      const heatPct = topEntry ? Math.min(100, Math.round((topEntry[1] / Math.max(1, totalVoters)) * 100)) : Math.min(100, Math.round((Object.keys(votesObj || {}).length / Math.max(1, totalVoters)) * 100));
+      return `<div class="cl-heat-meter" data-role="heat-meter" style="max-width:560px;margin:10px auto;">
+        <div class="cl-soc-between" style="font-size:11.5px;font-weight:800;margin-bottom:4px;"><span>${esc(t('Suspicion Heat','怀疑热度'))}</span><span>${topName ? esc(`${topName} · ${heatPct}%`) : `${heatPct}%`}</span></div>
+        <div class="cl-vote-bar" style="height:10px;"><div class="cl-vote-fill" style="width:${Math.max(4, heatPct)}%;background:linear-gradient(90deg,#F4C35C,#D94136);"></div></div>
+      </div>`;
     }
 
     function broadcastWmHost() {
-      if (!liveWm || !li.isHost) return;
+      if (!liveE01 || !li.isHost) return;
       const wp = roundData.wp || {};
       const ps = wmSeatPlayers();
       const priv = {};
-      ps.forEach((p, idx) => {
-        const isOut = roundData.outsiders.has(idx);
-        priv[p.id] = { word: isOut ? wp.decoy : wp.majority, category: wp.category, isMole: isOut };
-      });
-      liveSeq += 1;
       const scArr = scoresOf(ctx, ps.length);
-      const pub = {
-        phase, round,
+      liveSeq += 1;
+      const basePub = {
+        variant, phase, round,
         players: ps.map((p, idx) => ({ id: p.id, name: p.name, score: Number(scArr[idx] || 0) })),
         peekedIds: Array.from(wmPeekedIds),
-        clues: wmPublicClues.slice(),
-        voteLockedIds: Object.keys(wmVoteMap),
-        reveal: phase === 'reveal' ? {
+        voteLockedIds: Object.keys(wmVoteMap)
+      };
+
+      if (livePs) {
+        const loc = roundData.loc || { name: 'Library' };
+        const locs16 = psLocs16.map(l => l.name);
+        ps.forEach((p, idx) => {
+          const isSpy = roundData.outsiders.has(idx);
+          priv[p.id] = isSpy
+            ? { isSpy: true, location: null, role: 'Location Spy', locations16: locs16 }
+            : { isSpy: false, location: loc.name, role: (roundData.rolePool && roundData.rolePool[idx % roundData.rolePool.length]) || 'Citizen' };
+        });
+        basePub.locations16 = locs16;
+        basePub.spyGuessed = !!psSpyGuess;
+        basePub.reveal = phase === 'reveal' ? {
+          caught: wmLastCaught,
+          winnerBanner,
+          location: loc.name,
+          spyGuess: psSpyGuess,
+          roles: ps.map((p, idx) => ({ id: p.id, name: p.name, isSpy: roundData.outsiders.has(idx) })),
+          votes: wmVoteMap
+        } : null;
+      } else if (liveNv) {
+        ps.forEach((p, idx) => {
+          const rawR = nvState.origRoles[idx] || 'villager';
+          const role = rawR === 'medic' ? 'guard' : (rawR === 'robber' ? 'villager' : rawR);
+          priv[p.id] = { role, seerResult: nvSeerResults[p.id] || null };
+        });
+        basePub.nightActedIds = Object.keys(nvNightActs);
+        basePub.dawnGazette = (phase !== 'deal' && phase !== 'night') ? nvDawnGazette : null;
+        basePub.clues = wmPublicClues.slice();
+        basePub.reveal = phase === 'reveal' ? {
+          caught: wmLastCaught,
+          winnerBanner,
+          roles: ps.map((p, idx) => ({ id: p.id, name: p.name, role: nvState.roleNow[idx] === 'medic' ? 'guard' : nvState.roleNow[idx] })),
+          votes: wmVoteMap
+        } : null;
+      } else if (liveOq) {
+        const oddQ = roundData.oddQ || { majority: '', decoy: '' };
+        ps.forEach((p, idx) => {
+          const isOdd = roundData.outsiders.has(idx);
+          priv[p.id] = { question: isOdd ? oddQ.decoy : oddQ.majority };
+        });
+        basePub.mainQuestion = (phase === 'discuss' || phase === 'vote' || phase === 'reveal') ? oddQ.majority : null;
+        basePub.answers = Object.values(oqAnswerMap);
+        basePub.answerLockedIds = Object.keys(oqAnswerMap);
+        basePub.reveal = phase === 'reveal' ? {
+          caught: wmLastCaught,
+          winnerBanner,
+          decoyQuestion: oddQ.decoy,
+          roles: ps.map((p, idx) => ({ id: p.id, name: p.name, isOdd: roundData.outsiders.has(idx) })),
+          votes: wmVoteMap
+        } : null;
+      } else {
+        ps.forEach((p, idx) => {
+          const isOut = roundData.outsiders.has(idx);
+          priv[p.id] = { word: isOut ? wp.decoy : wp.majority, category: wp.category, isMole: isOut };
+        });
+        basePub.category = wp.category || '';
+        basePub.clues = wmPublicClues.slice();
+        basePub.reveal = phase === 'reveal' ? {
           caught: wmLastCaught,
           winnerBanner,
           majority: wp.majority,
           decoy: wp.decoy,
           roles: ps.map((p, idx) => ({ id: p.id, name: p.name, isMole: roundData.outsiders.has(idx) })),
           votes: wmVoteMap
-        } : null
-      };
-      liveBroadcast(ctx, game, liveSeq, pub, priv);
+        } : null;
+      }
+      liveBroadcast(ctx, game, liveSeq, basePub, priv);
     }
 
     function renderWmRemoteView() {
-      const st = wmRemoteState || { phase: 'deal', round: 1, players: wmSeatPlayers(), peekedIds: [], clues: [], voteLockedIds: [], reveal: null };
-      const shellFn = li.lv && typeof li.lv.renderControllerShell === 'function' ? li.lv.renderControllerShell : null;
+      const st = wmRemoteState || { variant, phase: 'deal', round: 1, players: wmSeatPlayers(), peekedIds: [], clues: [], voteLockedIds: [], reveal: null, locations16: [], answers: [] };
+      const vMode = st.variant || variant;
+      const psList = st.players || [];
       if (li.isTv || li.isAudience) {
-        const pubClues = st.clues || [];
-        const body = `<div style="text-align:center;">
-          <span class="cl-badge">${esc(t(`WORD MOLE · ROUND ${st.round || 1}`, `词海卧底 · 第 ${st.round || 1} 轮`))}</span>
-          <h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(26px,3.6vw,42px);margin:10px 0;">${esc(st.phase === 'deal' ? t('Check your phone for your secret word!', '请看手机上的私密词语！') : st.phase === 'discuss' ? t('Live Clues From the Table', '全场实时线索') : st.phase === 'vote' ? t('Cast Your Votes on Your Phone!', '请在手机上投票！') : (st.reveal && st.reveal.winnerBanner) || t('Verdict Revealed!', '裁决揭晓！'))}</h2>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0;">
-            ${(st.players || []).map(p => `<span class="cl-pill">${esc(p.name)} ${(st.peekedIds || []).includes(p.id) ? '✓' : '…'}${(st.voteLockedIds || []).includes(p.id) ? ' · 🗳' : ''}</span>`).join('')}
-          </div>
-          ${pubClues.length ? `<div class="cl-dossier-card" style="padding:16px;text-align:left;max-width:720px;margin:12px auto;">${pubClues.map(c => `<div style="padding:8px 4px;border-bottom:1px dashed rgba(29,23,18,0.18);font-size:18px;"><strong>${esc(c.name)}:</strong> “${esc(c.text)}”</div>`).join('')}</div>` : ''}
-          ${st.phase === 'reveal' && st.reveal ? `<div class="cl-verdict-card" style="max-width:760px;margin:14px auto;"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Majority: ','平民词：'))}<strong>${esc(st.reveal.majority)}</strong> · ${esc(t('Decoy: ','卧底词：'))}<strong>${esc(st.reveal.decoy)}</strong></p></div>` : ''}
-        </div>`;
-        const wmRows = (st.players || []).slice().sort((a, b) => (Number(b.score || 0) - Number(a.score || 0)));
+        const titleStr = vMode === 'location_spy' ? t('PLACE SLEUTH','地点潜踪') : vMode === 'micro_mafia' ? t('NIGHT VILLAGE','月夜村庄') : vMode === 'odd_question' ? t('ODD QUESTION OUT','异题出局') : t('WORD MOLE','词海卧底');
+        let body = `<div style="text-align:center;"><span class="cl-badge">${esc(`${titleStr} · ${t(`ROUND ${st.round || 1}`,`第 ${st.round || 1} 轮`)}`)}</span>`;
+        if (vMode === 'location_spy') {
+          body += `<h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:10px 0;">${esc(st.phase === 'deal' ? t('Check your phone for your secret location!','请看手机上的私密地点！') : st.phase === 'reveal' && st.reveal ? st.reveal.winnerBanner : t('Question the room — spot the Location Spy!','互相提问 — 揪出地点间谍！'))}</h2>`;
+          body += `<div class="cl-locations-grid-16" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:780px;margin:12px auto;">${(st.locations16 || []).map(nm => `<div class="cl-dossier-card" style="padding:10px 6px;font-weight:800;font-size:13px;${st.phase === 'reveal' && st.reveal && st.reveal.location === nm ? 'border:2.5px solid #10B981;background:#ECFDF5;' : ''}">${esc(nm)}</div>`).join('')}</div>`;
+          if (st.phase === 'reveal' && st.reveal) body += heatMeterHtml(st.reveal.votes, psList.length, psList);
+        } else if (vMode === 'micro_mafia') {
+          body += `<h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:10px 0;">${esc(st.phase === 'night' ? t('Night Falls — Act Silently on Your Phone','月夜降临 — 请在手机上秘密行动') : st.phase === 'deal' ? t('Check Your Secret Tarot Role','请查看你的私密塔罗身份') : st.phase === 'vote' ? t('Cast Your Village Vote!','请投出村庄放逐票！') : (st.reveal && st.reveal.winnerBanner) || t('Dawn Has Broken','黎明已至'))}</h2>`;
+          if (st.dawnGazette) body += `<div class="cl-village-dawn-gazette cl-dossier-card" style="max-width:720px;margin:12px auto;padding:18px;text-align:center;"><span class="cl-dossier-stamp">${esc(t('MORNING VILLAGE GAZETTE','村庄晨报'))}</span><h3 style="margin:8px 0 4px;font-size:24px;">${esc(st.dawnGazette.headline)}</h3><p style="margin:0;color:#4A3F35;">${esc(st.dawnGazette.summary)}</p></div>`;
+          if (st.phase === 'reveal' && st.reveal) body += `<div class="cl-verdict-card" style="max-width:720px;margin:12px auto;">${(st.reveal.roles || []).map(r => `<span class="cl-pill" style="margin:4px;">${esc(r.name)}: ${esc(r.role)}</span>`).join('')}</div>`;
+        } else if (vMode === 'odd_question') {
+          body += `<h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:10px 0;">${esc(st.mainQuestion || t('Answer your private question on your phone!','请在手机上回答你的私密问题！'))}</h2>`;
+          if ((st.answers || []).length) body += `<div class="cl-soc-grid" style="max-width:780px;margin:12px auto;">${st.answers.map(a => `<div class="cl-dossier-card" style="padding:12px;"><strong>${esc(a.name)}</strong><div style="margin-top:4px;font-size:15px;">“${esc(a.text)}”</div></div>`).join('')}</div>`;
+          if (st.phase === 'reveal' && st.reveal) body += `<div class="cl-verdict-card" style="max-width:720px;margin:12px auto;"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Odd Question: ','异题：'))}<strong>${esc(st.reveal.decoyQuestion)}</strong></p></div>`;
+        } else {
+          const pubClues = st.clues || [];
+          body += `<h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(26px,3.6vw,42px);margin:10px 0;">${esc(st.phase === 'deal' ? t('Check your phone for your secret word!', '请看手机上的私密词语！') : st.phase === 'discuss' ? t('Live Clues From the Table', '全场实时线索') : st.phase === 'vote' ? t('Cast Your Votes on Your Phone!', '请在手机上投票！') : (st.reveal && st.reveal.winnerBanner) || t('Verdict Revealed!', '裁决揭晓！'))}</h2>`;
+          if (st.phase === 'vote') body += heatMeterHtml(Object.fromEntries((st.voteLockedIds || []).map(id => [id, '_'])), psList.length, psList);
+          if (pubClues.length) body += `<div class="cl-dossier-card" style="padding:16px;text-align:left;max-width:720px;margin:12px auto;">${pubClues.map(c => `<div style="padding:8px 4px;border-bottom:1px dashed rgba(29,23,18,0.18);font-size:18px;"><strong>${esc(c.name)}:</strong> “${esc(c.text)}”</div>`).join('')}</div>`;
+          if (st.phase === 'reveal' && st.reveal) body += heatMeterHtml(st.reveal.votes, psList.length, psList) + `<div class="cl-verdict-card" style="max-width:760px;margin:14px auto;"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Majority: ','平民词：'))}<strong>${esc(st.reveal.majority)}</strong> · ${esc(t('Decoy: ','卧底词：'))}<strong>${esc(st.reveal.decoy)}</strong></p></div>`;
+        }
+        body += `<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0;">${psList.map(p => `<span class="cl-pill">${esc(p.name)} ${(st.peekedIds || []).includes(p.id) || (st.nightActedIds || []).includes(p.id) || (st.answerLockedIds || []).includes(p.id) ? '✓' : '…'}${(st.voteLockedIds || []).includes(p.id) ? ' · ✓' : ''}</span>`).join('')}</div></div>`;
+        const wmRows = psList.slice().sort((a, b) => (Number(b.score || 0) - Number(a.score || 0)));
         const wmRail = `<div class="cl-rail-block"><div class="cl-rail-title" style="margin-bottom:8px;">${esc(t('Detective Table', '侦探积分榜'))}</div>${wmRows.map((p, ri) => `<div class="cl-podium-row"><span class="cl-podium-rank">#${ri + 1}</span><span style="flex:1;font-weight:700;">${esc(p.name)}</span><span class="cl-podium-pts">${Number(p.score || 0)}</span></div>`).join('')}</div>`;
         areaEl.innerHTML = arenaWrap(body, wmRail, ctx, game);
         return;
       }
-      // Phone Controller view (private secret card + clue + vote)
-      const privWord = wmPrivate && wmPrivate.word ? wmPrivate.word : '…';
-      const privCat = wmPrivate && wmPrivate.category ? wmPrivate.category : '';
-      const header = shellFn ? shellFn({ title: t('Word Mole', '词海卧底'), phase: st.phase, role: 'controller' }) : '';
-      let body = `${header}<div class="cl-phone-ctrl" style="text-align:center;display:grid;gap:12px;">
-        <div class="cl-dossier-card" data-role="private-word-card" style="padding:22px 16px;cursor:pointer;" data-action="wm-toggle-peek">
+
+      // Phone Controller view
+      let ctrlBody = '';
+      if (vMode === 'location_spy') {
+        const isSpy = !!(wmPrivate && wmPrivate.isSpy);
+        ctrlBody += `<div class="cl-dossier-card" data-role="private-word-card" style="padding:18px;text-align:center;" data-action="wm-toggle-peek">
+          <div style="font-size:11px;font-weight:800;color:#9B2C2C;">${esc(t('PRIVATE DOSSIER — DO NOT SHOW','私密档案 — 切勿示人'))}</div>
+          <div style="font-size:26px;font-weight:900;margin:10px 0;color:#1D1712;">${wmPeekOpen ? esc(isSpy ? t('YOU ARE THE SPY!','你是地点间谍！') : (wmPrivate && wmPrivate.location) || '…') : esc(t('TAP TO PEEK','点击偷看'))}</div>
+          ${wmPeekOpen && wmPrivate && !isSpy ? `<span class="cl-badge" style="background:#0F3D34;color:#FAF5EC;">${esc(wmPrivate.role || '')}</span>` : ''}
+        </div>`;
+        if (isSpy && st.phase !== 'reveal') {
+          ctrlBody += `<div class="cl-panel"><strong style="display:block;margin-bottom:6px;">${esc(t('Spy Panic Button — Guess Location','间谍盲猜地点'))}</strong><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">${((wmPrivate && wmPrivate.locations16) || st.locations16 || []).map(nm => `<button type="button" class="cl-chip" data-ps-guess="${esc(nm)}" style="min-height:42px;">${esc(nm)}</button>`).join('')}</div></div>`;
+        }
+        if (st.phase === 'vote') ctrlBody += avatarVoteGridHtml(li, ctx, { players: psList, myId: li.myId, excludeSelf: true, pickedId: wmVotedId });
+        if (st.phase === 'reveal' && st.reveal) ctrlBody += `<div class="cl-verdict-card"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Location: ','地点：'))}<strong>${esc(st.reveal.location)}</strong></p></div>`;
+      } else if (vMode === 'micro_mafia') {
+        const myRole = (wmPrivate && wmPrivate.role) || 'villager';
+        ctrlBody += `<div class="cl-tarot-card" data-role="private-word-card" style="padding:18px;text-align:center;" data-action="wm-toggle-peek">
+          <div style="font-size:11px;font-weight:800;color:#93C5FD;">${esc(t('YOUR SECRET ROLE','你的秘密身份'))}</div>
+          <div style="font-size:28px;font-weight:900;margin:8px 0;">${wmPeekOpen ? esc(myRole.toUpperCase()) : esc(t('TAP TO PEEK','点击偷看'))}</div>
+          ${wmPrivate && wmPrivate.seerResult ? `<div class="cl-badge" style="background:#F4C35C;color:#181123;margin-top:6px;">${esc(t('Seer: ','先知结果：'))}${esc(wmPrivate.seerResult)}</div>` : ''}
+        </div>`;
+        if (st.phase === 'night') {
+          const nLbl = myRole === 'shadow' ? t('Pick a night target','选择暗影目标') : myRole === 'seer' ? t('Inspect a villager','查验一名玩家') : myRole === 'guard' ? t('Shield an ally','守护一名同伴') : t('Tap a silent decoy','点击保持静默');
+          ctrlBody += `<p style="font-weight:800;margin:4px 0;">${esc(nLbl)}</p>` + avatarVoteGridHtml(li, ctx, { players: psList, myId: li.myId, excludeSelf: true, pickedId: nvActionTarget });
+        } else if (st.phase === 'vote') {
+          ctrlBody += avatarVoteGridHtml(li, ctx, { players: psList, myId: li.myId, excludeSelf: true, pickedId: wmVotedId });
+        } else if (st.phase === 'reveal' && st.reveal) {
+          ctrlBody += `<div class="cl-verdict-card"><h3>${esc(st.reveal.winnerBanner)}</h3></div>`;
+        }
+      } else if (vMode === 'odd_question') {
+        const myQ = (wmPrivate && wmPrivate.question) || '…';
+        ctrlBody += `<div class="cl-dossier-card" data-role="private-word-card" style="padding:18px;text-align:center;">
+          <div style="font-size:11px;font-weight:800;color:#9B2C2C;">${esc(t('YOUR PRIVATE QUESTION','你的私密问题'))}</div>
+          <div style="font-size:19px;font-weight:900;margin:8px 0;color:#1D1712;">${esc(myQ)}</div>
+        </div>`;
+        if (st.phase === 'deal' || st.phase === 'discuss') {
+          ctrlBody += `<div class="cl-soc-row"><input id="oqCtrlIn" class="cl-input" type="text" value="${esc(oqAnsDraft)}" style="flex:1;min-height:50px;" placeholder="${esc(t('Your honest answer…','写下你的回答…'))}"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="oq-send-ans" style="min-height:50px;">${esc(t('Send','发送'))}</button></div>`;
+        } else if (st.phase === 'vote') {
+          ctrlBody += avatarVoteGridHtml(li, ctx, { players: psList, myId: li.myId, excludeSelf: true, pickedId: wmVotedId });
+        } else if (st.phase === 'reveal' && st.reveal) {
+          ctrlBody += `<div class="cl-verdict-card"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Odd Question: ','异题：'))}<strong>${esc(st.reveal.decoyQuestion)}</strong></p></div>`;
+        }
+      } else {
+        const privWord = wmPrivate && wmPrivate.word ? wmPrivate.word : '…';
+        const privCat = wmPrivate && wmPrivate.category ? wmPrivate.category : '';
+        ctrlBody += `<div class="cl-dossier-card" data-role="private-word-card" style="padding:22px 16px;cursor:pointer;text-align:center;" data-action="wm-toggle-peek">
           <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;color:#9B2C2C;">${esc(t('YOUR PRIVATE WORD — DO NOT SHOW', '你的私密词语 — 切勿示人'))}</div>
           <div style="font-size:30px;font-weight:900;margin:12px 0;color:#1D1712;">${wmPeekOpen ? esc(privWord) : esc(t('TAP TO PEEK', '点击偷看'))}</div>
           ${wmPeekOpen && privCat ? `<span class="cl-badge" style="background:#0F3D34;color:#FAF5EC;">${esc(privCat)}</span>` : ''}
         </div>`;
-      if (st.phase === 'discuss') {
-        body += `<div class="cl-soc-row"><input id="wmCtrlClue" class="cl-input" type="text" value="${esc(wmClueDraft)}" style="flex:1;min-height:52px;" placeholder="${esc(t('Write one subtle clue…','写下你的微妙线索…'))}"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" style="min-height:52px;" data-action="wm-send-clue">${esc(t('Send Clue','发送线索'))}</button></div>`;
-      } else if (st.phase === 'vote') {
-        body += `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
-          ${(st.players || []).map(p => `<button type="button" class="cl-ballot-card ${wmVotedId === p.id ? 'is-selected' : ''}" data-wm-vote-id="${esc(p.id)}" style="min-height:60px;font-weight:800;">${esc(p.name)}</button>`).join('')}
-        </div>`;
-      } else if (st.phase === 'reveal' && st.reveal) {
-        body += `<div class="cl-verdict-card"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Majority: ','平民词：'))}<strong>${esc(st.reveal.majority)}</strong> · ${esc(t('Decoy: ','卧底词：'))}<strong>${esc(st.reveal.decoy)}</strong></p></div>`;
+        if (st.phase === 'discuss') ctrlBody += `<div class="cl-soc-row"><input id="wmCtrlClue" class="cl-input" type="text" value="${esc(wmClueDraft)}" style="flex:1;min-height:52px;" placeholder="${esc(t('Write one subtle clue…','写下你的微妙线索…'))}"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" style="min-height:52px;" data-action="wm-send-clue">${esc(t('Send Clue','发送线索'))}</button></div>`;
+        else if (st.phase === 'vote') ctrlBody += avatarVoteGridHtml(li, ctx, { players: psList, myId: li.myId, excludeSelf: true, pickedId: wmVotedId });
+        else if (st.phase === 'reveal' && st.reveal) ctrlBody += `<div class="cl-verdict-card"><h3>${esc(st.reveal.winnerBanner)}</h3><p>${esc(t('Majority: ','平民词：'))}<strong>${esc(st.reveal.majority)}</strong> · ${esc(t('Decoy: ','卧底词：'))}<strong>${esc(st.reveal.decoy)}</strong></p></div>`;
       }
-      body += `</div>`;
-      areaEl.innerHTML = arenaWrap(body, '', ctx, game);
+      areaEl.innerHTML = arenaWrap(ctrlShellHtml(li, ctx, game.name, st.phase, `<div style="display:grid;gap:12px;">${ctrlBody}</div>`), '', ctx, game);
+
       areaEl.querySelector('[data-action="wm-toggle-peek"]')?.addEventListener('click', () => {
         wmPeekOpen = !wmPeekOpen; sfx(ctx, 'waxCrack');
         if (wmPeekOpen) liveSendInput(ctx, game, 'peeked', {});
@@ -1999,21 +2209,35 @@
       areaEl.querySelector('[data-action="wm-send-clue"]')?.addEventListener('click', () => {
         const val = (areaEl.querySelector('#wmCtrlClue')?.value || wmClueDraft || '').trim();
         if (!val) return;
-        wmClueDraft = '';
-        liveSendInput(ctx, game, 'submit_clue', { text: val });
+        wmClueDraft = ''; liveSendInput(ctx, game, 'submit_clue', { text: val });
         sfx(ctx, 'stamp'); renderWmRemoteView();
       });
-      areaEl.querySelectorAll('[data-wm-vote-id]').forEach(b => b.addEventListener('click', () => {
-        wmVotedId = b.getAttribute('data-wm-vote-id');
-        liveSendInput(ctx, game, 'cast_vote', { targetId: wmVotedId });
+      const oi = areaEl.querySelector('#oqCtrlIn');
+      if (oi) oi.addEventListener('input', () => { oqAnsDraft = oi.value; });
+      areaEl.querySelector('[data-action="oq-send-ans"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#oqCtrlIn')?.value || oqAnsDraft || '').trim();
+        if (!val) return;
+        oqAnsDraft = ''; liveSendInput(ctx, game, 'submit_answer', { text: val });
+        sfx(ctx, 'stamp'); renderWmRemoteView();
+      });
+      areaEl.querySelectorAll('[data-ps-guess]').forEach(b => b.addEventListener('click', () => {
+        liveSendInput(ctx, game, 'spy_guess_location', { location: b.getAttribute('data-ps-guess') });
+        sfx(ctx, 'owlGavel'); renderWmRemoteView();
+      }));
+      areaEl.querySelectorAll('[data-vote-player]').forEach(b => b.addEventListener('click', () => {
+        const tid = b.getAttribute('data-vote-player');
+        if (vMode === 'micro_mafia' && st.phase === 'night') {
+          nvActionTarget = tid; liveSendInput(ctx, game, 'night_action', { targetId: tid });
+        } else {
+          wmVotedId = tid; liveSendInput(ctx, game, 'cast_vote', { targetId: tid });
+        }
         sfx(ctx, 'stamp'); renderWmRemoteView();
       }));
     }
 
-    if (liveWm) {
+    if (liveE01) {
       tr.onLive('stage_sync', (ev) => {
-        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug)) return;
-        if (li.isHost) return;
+        if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || li.isHost) return;
         wmRemoteState = ev.state || ev.publicPatch || wmRemoteState;
         if (ev.privateState !== undefined) wmPrivate = ev.privateState;
         renderWmRemoteView();
@@ -2023,9 +2247,36 @@
           if (!ev || ev.gameId !== game.slug) return;
           if (ev.action === 'peeked' && ev.fromId) { wmPeekedIds.add(ev.fromId); broadcastWmHost(); render(); }
           else if (ev.action === 'submit_clue' && ev.payload && ev.payload.text) {
-            wmPublicClues.push({ fromId: ev.fromId, name: ev.fromName, text: String(ev.payload.text).slice(0, 80) });
+            const tx = String(ev.payload.text).slice(0, 80);
+            wmPublicClues.push({ fromId: ev.fromId, name: ev.fromName, text: tx });
             const pIdx = names.indexOf(ev.fromName);
-            if (!clueEntries.some(c => c.name === ev.fromName)) clueEntries.push({ playerIdx: pIdx >= 0 ? pIdx : 0, name: ev.fromName, text: String(ev.payload.text).slice(0, 80) });
+            if (!clueEntries.some(c => c.name === ev.fromName)) clueEntries.push({ playerIdx: pIdx >= 0 ? pIdx : 0, name: ev.fromName, text: tx });
+            broadcastWmHost(); render();
+          } else if (ev.action === 'submit_answer' && ev.fromId && ev.payload && ev.payload.text) {
+            const tx = String(ev.payload.text).slice(0, 80);
+            oqAnswerMap[ev.fromId] = { fromId: ev.fromId, name: ev.fromName, text: tx };
+            const pIdx = names.indexOf(ev.fromName);
+            if (pIdx >= 0) oddAnswers[pIdx] = tx;
+            broadcastWmHost(); render();
+          } else if (ev.action === 'spy_guess_location' && ev.payload && ev.payload.location) {
+            psSpyGuess = String(ev.payload.location).slice(0, 60);
+            const hit = roundData.loc && normText(psSpyGuess) === normText(roundData.loc.name);
+            wmLastCaught = !hit;
+            phase = 'reveal';
+            winnerBanner = hit ? t(`Spy nailed ${roundData.loc.name}! Spy Wins!`,`间谍猜中 ${roundData.loc.name}！间谍胜！`) : t(`Spy guessed ${psSpyGuess} — Wrong! Crew Wins!`,`间谍猜错 ${psSpyGuess}！市民胜！`);
+            sfx(ctx, hit ? 'buzzer' : 'crowdCheer');
+            broadcastWmHost(); render();
+          } else if (ev.action === 'night_action' && ev.fromId && ev.payload && ev.payload.targetId) {
+            const ps = wmSeatPlayers();
+            const fromIdx = ps.findIndex(p => p.id === ev.fromId);
+            const targetObj = ps.find(p => p.id === ev.payload.targetId);
+            const targetIdx = ps.findIndex(p => p.id === ev.payload.targetId);
+            const rawR = fromIdx >= 0 ? nvState.origRoles[fromIdx] : 'villager';
+            const role = rawR === 'medic' ? 'guard' : rawR;
+            nvNightActs[ev.fromId] = { role, targetId: ev.payload.targetId };
+            if (role === 'seer' && targetIdx >= 0) {
+              nvSeerResults[ev.fromId] = `${targetObj ? targetObj.name : '?'}: ${nvState.origRoles[targetIdx] === 'shadow' ? t('SHADOW!','暗影！') : t('Innocent','好人')}`;
+            }
             broadcastWmHost(); render();
           } else if (ev.action === 'cast_vote' && ev.fromId && ev.payload && ev.payload.targetId) {
             wmVoteMap[ev.fromId] = ev.payload.targetId;
@@ -2042,7 +2293,7 @@
     }
 
     dealRound();
-    if (liveWm && li.isHost) broadcastWmHost();
+    if (liveE01 && li.isHost) broadcastWmHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 
@@ -2225,34 +2476,45 @@
     }
 
     function finalizeTally() {
-      ballotOrder.forEach(b => { b.votes = 0; b.stamps = []; });
+      const mult = round >= totalRounds ? 2 : 1;
+      ballotOrder.forEach(b => { b.votes = 0; b.stamps = []; b.audVotes = 0; });
       Object.entries(voterPicks).forEach(([vStr, bIdx]) => {
         if (ballotOrder[bIdx]) {
           ballotOrder[bIdx].votes += 1;
           ballotOrder[bIdx].stamps.push(Number(vStr));
         }
       });
+      Object.values(e02AudienceVotes || {}).forEach(cid => {
+        const hit = ballotOrder.find(b => b.choiceId === cid);
+        if (hit) hit.audVotes = (hit.audVotes || 0) + 1;
+      });
+      const maxAud = Math.max(0, ...ballotOrder.map(b => b.audVotes || 0));
+      ballotOrder.forEach(b => { b.isCrowdFav = maxAud > 0 && (b.audVotes || 0) === maxAud; });
       phase = 'tally';
       if (variant === 'bluff_trivia') {
         const truthIdx = ballotOrder.findIndex(b => b.isTruth);
         Object.entries(voterPicks).forEach(([vStr, bIdx]) => {
           const v = Number(vStr);
-          if (bIdx === truthIdx) award(ctx, v, 200);
-          else if (ballotOrder[bIdx] && ballotOrder[bIdx].authorIdx >= 0) award(ctx, ballotOrder[bIdx].authorIdx, 100);
+          if (bIdx === truthIdx) award(ctx, v, 200 * mult);
+          else if (ballotOrder[bIdx] && ballotOrder[bIdx].authorIdx >= 0) award(ctx, ballotOrder[bIdx].authorIdx, 100 * mult);
         });
         const maxFooled = Math.max(0, ...ballotOrder.filter(b => !b.isTruth).map(b => b.votes));
         if (maxFooled >= 2) {
           const slick = ballotOrder.find(b => !b.isTruth && b.votes === maxFooled);
           hostQuip(ctx, 'hype', '{name} just sold the whole table!', '{name} 刚把全场都骗到了！', { name: (slick && names[slick.authorIdx]) || t('Someone', '有人') });
         }
-        resultNote = t('Truth spot: +200 · Each fooled player: +100', '猜中真相 +200 · 每骗到一人 +100');
+        resultNote = mult > 1
+          ? t('GRAND ROAST 2× · Truth: +400 · Fooled: +200', '终极双倍吐槽 · 真相 +400 · 骗人 +200')
+          : t('Truth spot: +200 · Each fooled player: +100', '猜中真相 +200 · 每骗到一人 +100');
       } else {
         const maxV = Math.max(0, ...ballotOrder.map(b => b.votes));
         const winners = ballotOrder.filter(b => b.votes === maxV && maxV > 0);
         const sweep = maxV === names.length;
-        winners.forEach(w => { if (w.authorIdx >= 0) award(ctx, w.authorIdx, sweep ? 400 : 200); });
+        winners.forEach(w => { if (w.authorIdx >= 0) award(ctx, w.authorIdx, (sweep ? 400 : 200) * mult); });
         if (sweep) hostQuip(ctx, 'celebrate', 'Clean sweep! Give them the microphone!', '全票横扫！把麦克风颁给他！');
-        resultNote = sweep ? t('CLEAN SWEEP! +400', '全票横扫！+400') : (winners.length ? `${winners.map(w => names[w.authorIdx] || '').join(', ')} +200` : t('Votes tied!', '票数持平！'));
+        resultNote = sweep
+          ? t(`CLEAN SWEEP! +${400 * mult}`, `全票横扫！+${400 * mult}`)
+          : (winners.length ? `${winners.map(w => names[w.authorIdx] || '').join(', ')} +${200 * mult}${mult > 1 ? ' (2×)' : ''}` : t('Votes tied!', '票数持平！'));
       }
       render();
       // 3-beat reveal: 180ms staggered voter stamps -> drumroll -> cheer + burst
@@ -2300,8 +2562,9 @@
         : variant === 'predict_answer' ? `${t('Room Oracle · ', '全场预言 · ')}${names[oracleIdx]}`
         : t('Comedy Club Stage', '喜剧俱乐部');
       const txt = variant === 'bluff_trivia' ? promptObj.q : (variant === 'binary_poll' ? t('Would the room rather…', '大家更愿意……') : (variant === 'story_chain' ? t('Add one vivid sentence to the tale!', '添上一句精彩情节！') : promptObj.text));
+      const isGrand = round >= totalRounds && (variant === 'wit_duel' || variant === 'head_to_head' || variant === 'bluff_trivia');
       return `<div class="cl-prompt-card" style="text-align:center;margin-bottom:10px;padding:14px 18px;">
-        <span class="cl-pill" style="background:rgba(154,31,36,0.12);color:#7A1D21;border-color:rgba(154,31,36,0.24);">${esc(label)} · ${round}/${totalRounds}</span>
+        <span class="cl-pill" style="background:${isGrand ? 'rgba(217,119,6,0.18)' : 'rgba(154,31,36,0.12)'};color:${isGrand ? '#92400E' : '#7A1D21'};border-color:${isGrand ? 'rgba(217,119,6,0.4)' : 'rgba(154,31,36,0.24)'};">${esc(label)} · ${round}/${totalRounds}${isGrand ? ` · ${esc(t('2× GRAND ROAST','2× 终极吐槽'))}` : ''}</span>
         <h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);margin:6px 0 0;font-size:clamp(20px,2.5vw,27px);">${esc(txt)}</h2>
       </div>`;
     }
@@ -2318,16 +2581,20 @@
         const tot = binaryChoice.a + binaryChoice.b;
         const pA = tot ? Math.round((binaryChoice.a / tot) * 100) : 50;
         const pB = tot ? 100 - pA : 50;
-        html += `<div class="cl-vs-grid" style="margin-bottom:14px;">
-          <button type="button" class="cl-comedy-card" data-bin="a"><span class="cl-badge" style="background:#2563EB;color:#FFFFFF;">A</span><strong style="display:block;font-size:18px;margin:10px 0;">${esc(promptObj.a)}</strong><div class="cl-vote-bar"><div class="cl-vote-fill" style="width:${tot ? pA : 0}%;background:#2563EB;"></div></div><small>${pA}%</small></button>
+        html += `<div class="cl-tug-meter" style="margin-bottom:12px;"><div class="cl-tug-bar-a" style="width:${pA}%;">${pA}%</div><div class="cl-tug-bar-b" style="width:${pB}%;">${pB}%</div></div>
+        <div class="cl-vs-grid" style="margin-bottom:14px;">
+          <button type="button" class="cl-comedy-card" data-bin="a"><span class="cl-badge" style="background:#2563EB;color:#FFFFFF;">A</span><strong style="display:block;font-size:18px;margin:10px 0;">${esc(promptObj.a)}</strong><div class="cl-vote-bar"><div class="cl-vote-fill" style="width:${tot ? pA : 0}%;background:#2563EB;"></div></div><small>${binaryChoice.a} (${pA}%)</small></button>
           <span class="cl-vs-starburst">VS</span>
-          <button type="button" class="cl-comedy-card" data-bin="b"><span class="cl-badge" style="background:#D94136;color:#FFFFFF;">B</span><strong style="display:block;font-size:18px;margin:10px 0;">${esc(promptObj.b)}</strong><div class="cl-vote-bar"><div class="cl-vote-fill" style="width:${tot ? pB : 0}%;background:#D94136;"></div></div><small>${pB}%</small></button>
+          <button type="button" class="cl-comedy-card" data-bin="b"><span class="cl-badge" style="background:#D94136;color:#FFFFFF;">B</span><strong style="display:block;font-size:18px;margin:10px 0;">${esc(promptObj.b)}</strong><div class="cl-vote-bar"><div class="cl-vote-fill" style="width:${tot ? pB : 0}%;background:#D94136;"></div></div><small>${binaryChoice.b} (${pB}%)</small></button>
         </div><div class="cl-soc-row"><button type="button" class="cl-btn cl-btn-gold cl-btn-sm cl-btn-3d" data-action="fill-poll">${esc(t('Auto-Vote Room', '模拟全场'))}</button><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Dilemma', '下一题'))}</button></div>`;
       } else if (variant === 'debate_vote') {
         const opts = [{ k:'agree', en:'Agree', zh:'赞成', col:'#10B981' }, { k:'nuanced', en:'Depends', zh:'看情况', col:'#F4C35C' }, { k:'disagree', en:'Disagree', zh:'反对', col:'#D94136' }];
         const tot = opts.reduce((a, o) => a + (pollCounts[o.k] || 0), 0);
-        html += `<div class="cl-ballot-grid">${opts.map(o => { const c = pollCounts[o.k] || 0, pct = tot ? Math.round((c / tot) * 100) : 0; return `<button type="button" class="cl-comedy-card" data-poll-opt="${o.k}"><strong style="font-size:17px;">${esc(t(o.en, o.zh))}</strong><div class="cl-vote-bar" style="margin:8px 0;"><div class="cl-vote-fill" style="width:${pct}%;background:${o.col};"></div></div><small>${c} (${pct}%)</small></button>`; }).join('')}</div>
-        <div class="cl-soc-row" style="margin-top:12px;"><button type="button" class="cl-btn cl-btn-gold cl-btn-sm cl-btn-3d" data-action="fill-poll">${esc(t('Quick Poll', '模拟表态'))}</button><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Hot Take', '下一辩题'))}</button></div>`;
+        const courtRes = (pollCounts.agree || 0) >= (pollCounts.disagree || 0) ? t('SUSTAINED','支持成立') : t('OVERRULED','驳回否决');
+        html += `${phase === 'tally' ? `<div style="text-align:center;margin-bottom:10px;"><span class="cl-verdict-stamp">${esc(courtRes)}</span></div>` : ''}
+        <div class="cl-ballot-grid">${opts.map(o => { const c = pollCounts[o.k] || 0, pct = tot ? Math.round((c / tot) * 100) : 0; return `<button type="button" class="cl-comedy-card" data-poll-opt="${o.k}"><strong style="font-size:17px;">${esc(t(o.en, o.zh))}</strong><div class="cl-vote-bar" style="margin:8px 0;"><div class="cl-vote-fill" style="width:${pct}%;background:${o.col};"></div></div><small>${c} (${pct}%)</small></button>`; }).join('')}</div>
+        ${Object.keys(e02Defenses || {}).length ? `<div class="cl-dossier-card" style="padding:12px;margin-top:10px;text-align:left;">${Object.values(e02Defenses).slice(0, 4).map(d => `<div style="padding:4px 0;font-size:13px;"><strong>${esc(d.name)}:</strong> “${esc(d.text)}”</div>`).join('')}</div>` : ''}
+        <div class="cl-soc-row" style="margin-top:12px;"><button type="button" class="cl-btn cl-btn-gold cl-btn-sm cl-btn-3d" data-action="slam-gavel">${esc(t('Slam Gavel','敲槌宣判'))}</button><button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="fill-poll">${esc(t('Quick Poll', '模拟表态'))}</button><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Hot Take', '下一辩题'))}</button></div>`;
       } else if (variant === 'room_poll') {
         const tot = names.reduce((a, _, i) => a + (pollCounts[i] || 0), 0);
         const maxV = Math.max(0, ...names.map((_, i) => pollCounts[i] || 0));
@@ -2396,7 +2663,7 @@
             const col = b.isTruth ? '#10B981' : (b.votes === maxV && maxV > 0 ? '#F4C35C' : '#D94136');
             return `<div class="cl-comedy-card" style="cursor:default;text-align:left;padding:14px 16px;${b.isTruth ? 'border:2.5px solid #10B981;box-shadow:0 0 28px rgba(16,185,129,0.35);' : ''}">
               <div class="cl-soc-between" style="margin-bottom:6px;">
-                <strong style="font-size:17px;">“${esc(b.text)}” ${b.isTruth ? `<span class="cl-badge" style="background:#10B981;color:#FFFFFF;">${esc(t('REAL ANSWER', '正确答案'))}</span>` : ''}</strong>
+                <strong style="font-size:17px;">“${esc(b.text)}” ${b.isTruth ? `<span class="cl-badge" style="background:#10B981;color:#FFFFFF;">${esc(t('REAL ANSWER', '正确答案'))}</span>` : ''} ${b.isCrowdFav ? `<span class="cl-badge" style="background:#F4C35C;color:#181123;">${esc(t('CROWD FAV','观众最爱'))}</span>` : ''}</strong>
                 <span style="font-size:12px;font-weight:800;color:#4A3F35;">${esc(b.authorIdx >= 0 ? names[b.authorIdx] : t('Fact', '真相'))}</span>
               </div>
               <div class="cl-vote-bar" style="margin-bottom:6px;"><div class="cl-vote-fill" style="width:${Math.max(5, pct)}%;background:${col};"></div></div>
@@ -2422,8 +2689,8 @@
 
     function bindEvents() {
       bindQuickScoreButtons(areaEl, ctx, () => updateRailStandings(areaEl, ctx, -1, true, t('Comedy Standings', '喜剧积分榜')));
-      areaEl.querySelectorAll('[data-bin]').forEach(b => b.addEventListener('click', () => { binaryChoice[b.getAttribute('data-bin')] += 1; sfx(ctx, 'stamp'); render(); }));
-      areaEl.querySelectorAll('[data-poll-opt]').forEach(b => b.addEventListener('click', () => { const k = b.getAttribute('data-poll-opt'); pollCounts[k] = (pollCounts[k] || 0) + 1; sfx(ctx, 'stamp'); render(); }));
+      areaEl.querySelectorAll('[data-bin]').forEach(b => b.addEventListener('click', () => { binaryChoice[b.getAttribute('data-bin')] += 1; sfx(ctx, 'stamp'); if (liveE02 && e02Li.isHost) e02BroadcastHost(); render(); }));
+      areaEl.querySelectorAll('[data-poll-opt]').forEach(b => b.addEventListener('click', () => { const k = b.getAttribute('data-poll-opt'); pollCounts[k] = (pollCounts[k] || 0) + 1; sfx(ctx, 'stamp'); if (liveE02 && e02Li.isHost) e02BroadcastHost(); render(); }));
       areaEl.querySelectorAll('[data-vote-ballot]').forEach(b => b.addEventListener('click', () => {
         voterPicks[currentVoter] = Number(b.getAttribute('data-vote-ballot'));
         sfx(ctx, 'stamp');
@@ -2493,7 +2760,7 @@
           draftText = bank.houseLine;
           sfx(ctx, 'press'); render();
         } else if (a === 'fill-replies') { fillBotReplies(); render(); }
-        else if (a === 'open-ballot') openBallot();
+        else if (a === 'open-ballot') { openBallot(); if (liveE02 && e02Li.isHost) e02BroadcastHost(); }
         else if (a === 'bluff-async-pass' && typeof ctx.openAsyncPass === 'function') {
           const myText = (areaEl.querySelector('#clReplyInput')?.value || draftText || (entries[0] && entries[0].text) || lookupBotBank().houseLine).trim();
           ctx.openAsyncPass({
@@ -2515,11 +2782,22 @@
         } else if (a === 'fill-poll') {
           if (variant === 'binary_poll') names.forEach(() => { binaryChoice[Math.random() < 0.5 ? 'a' : 'b'] += 1; });
           else names.forEach(() => { const k = ctx.pick(['agree','nuanced','disagree']); pollCounts[k] = (pollCounts[k] || 0) + 1; });
-          sfx(ctx, 'stamp'); render();
+          sfx(ctx, 'stamp'); if (liveE02 && e02Li.isHost) e02BroadcastHost(); render();
         } else if (a === 'crown-poll') {
           const maxV = Math.max(0, ...names.map((_, i) => pollCounts[i] || 0));
-          if (maxV > 0) names.forEach((_, i) => { if ((pollCounts[i] || 0) === maxV) award(ctx, i, 200); });
-          sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl); render();
+          const champs = [];
+          if (maxV > 0) names.forEach((n, i) => { if ((pollCounts[i] || 0) === maxV) { award(ctx, i, 200); champs.push(n); } });
+          if (champs.length) hostQuip(ctx, 'roast', '{name} got crowned by the whole room!', '{name} 被全场直接提名加冕！', { name: champs[0] });
+          phase = 'tally';
+          sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl);
+          if (liveE02 && e02Li.isHost) e02BroadcastHost();
+          render();
+        } else if (a === 'slam-gavel') {
+          phase = 'tally';
+          sfx(ctx, 'owlGavel');
+          hostQuip(ctx, 'hype', 'Order in the court! The gavel has spoken!', '肃静！法槌已经落下！');
+          if (liveE02 && e02Li.isHost) e02BroadcastHost();
+          render();
         } else if (a === 'reveal-authors') {
           ballotOrder.forEach((b, bi) => { b.votes = authorGuesses[bi] === b.authorIdx ? 1 : 0; if (b.votes) award(ctx, b.authorIdx, 100); });
           resultNote = t('Author match bonuses awarded!', '猜对作者奖励已发放！'); phase = 'tally'; sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl); render();
@@ -2552,59 +2830,98 @@
     }
 
     const e02Li = liveInfo(ctx);
-    const liveE02 = e02Li.isLive && (variant === 'wit_duel' || variant === 'head_to_head' || variant === 'bluff_trivia' || game.slug === 'wit-duel' || game.slug === 'bluffopedia');
-    let e02Seq = 0, e02Remote = null, e02Priv = null, e02EntriesById = {}, e02VotesById = {}, e02Draft = '', e02VotedChoice = '';
+    const liveE02Poll = e02Li.isLive && (variant === 'room_poll' || variant === 'predict_answer' || game.slug === 'most-likely-deck');
+    const liveE02Bin = e02Li.isLive && (variant === 'binary_poll' || game.slug === 'split-dilemma');
+    const liveE02Court = e02Li.isLive && (variant === 'debate_vote' || game.slug === 'hot-take-court');
+    const liveE02 = e02Li.isLive && (variant === 'wit_duel' || variant === 'head_to_head' || variant === 'bluff_trivia' || game.slug === 'wit-duel' || game.slug === 'bluffopedia' || liveE02Poll || liveE02Bin || liveE02Court);
+    let e02Seq = 0, e02Remote = null, e02Priv = null, e02EntriesById = {}, e02VotesById = {}, e02AudienceVotes = {}, e02Defenses = {}, e02Draft = '', e02VotedChoice = '', e02SidePicked = '';
 
     function e02BroadcastHost() {
       if (!liveE02 || !e02Li.isHost) return;
-      const pText = variant === 'bluff_trivia' ? (promptObj && promptObj.q) : (promptObj && promptObj.text);
+      const pText = variant === 'bluff_trivia' ? (promptObj && promptObj.q) : (variant === 'binary_poll' ? t('Would the room rather…','大家更愿意…') : (promptObj && promptObj.text));
+      const ps = liveSeatPlayers(e02Li, names);
       const ballotPub = ballotOrder.map((b, i) => ({ choiceId: b.choiceId || ('c' + i), text: b.text }));
       const priv = {};
-      (e02Li.livePlayers || []).forEach(p => {
+      ps.forEach(p => {
         const ownEntry = e02EntriesById[p.id];
         const ownChoice = ballotOrder.find(b => b.fromId && b.fromId === p.id);
         priv[p.id] = { submitted: !!ownEntry, ownChoiceId: ownChoice ? ownChoice.choiceId : null };
       });
       e02Seq += 1;
-      liveBroadcast(ctx, game, e02Seq, {
-        phase, round, totalRounds, promptText: pText || '',
+      const pub = {
+        variant, phase, round, totalRounds, grandRoast: round >= totalRounds,
+        promptText: pText || '',
+        players: ps.map(p => ({ id: p.id, name: p.name })),
         submittedIds: Object.keys(e02EntriesById),
         ballot: ballotPub,
         voteCount: Object.keys(e02VotesById).length,
-        tally: phase === 'tally' ? ballotOrder.map(b => ({ text: b.text, votes: b.votes, isTruth: !!b.isTruth, author: b.authorIdx >= 0 ? names[b.authorIdx] : (b.fromName || t('Fact','真相')) })) : null,
+        audienceVoteCount: Object.keys(e02AudienceVotes).length,
+        tally: phase === 'tally' ? ballotOrder.map(b => ({ text: b.text, votes: b.votes, isTruth: !!b.isTruth, isCrowdFav: !!b.isCrowdFav, author: b.authorIdx >= 0 ? names[b.authorIdx] : (b.fromName || t('Fact','真相')) })) : null,
         resultNote: phase === 'tally' ? resultNote : ''
-      }, priv);
+      };
+      if (liveE02Bin) {
+        pub.optionA = (promptObj && promptObj.a) || 'A';
+        pub.optionB = (promptObj && promptObj.b) || 'B';
+        pub.binaryChoice = binaryChoice;
+      } else if (liveE02Poll) {
+        pub.pollCounts = pollCounts;
+      } else if (liveE02Court) {
+        pub.pollCounts = pollCounts;
+        pub.defenses = Object.values(e02Defenses).slice(0, 6);
+        pub.verdict = phase === 'tally' ? ((pollCounts.agree || 0) >= (pollCounts.disagree || 0) ? 'SUSTAINED' : 'OVERRULED') : null;
+      }
+      liveBroadcast(ctx, game, e02Seq, pub, priv);
     }
 
     function renderE02Remote() {
-      const st = e02Remote || { phase: 'submit', round: 1, totalRounds, promptText: '', submittedIds: [], ballot: [], tally: null };
-      const shellFn = e02Li.lv && typeof e02Li.lv.renderControllerShell === 'function' ? e02Li.lv.renderControllerShell : null;
+      const st = e02Remote || { variant, phase: 'submit', round: 1, totalRounds, promptText: '', players: [], submittedIds: [], ballot: [], tally: null, pollCounts: {}, binaryChoice: { a: 0, b: 0 }, defenses: [] };
+      const vMode = st.variant || variant;
+      const isPoll = vMode === 'room_poll' || vMode === 'predict_answer';
+      const isBin = vMode === 'binary_poll';
+      const isCourt = vMode === 'debate_vote';
+      const psList = st.players && st.players.length ? st.players : liveSeatPlayers(e02Li, names);
       if (e02Li.isTv || e02Li.isAudience) {
-        let b = `<div style="text-align:center;"><span class="cl-badge">${esc(game.name)} · ${esc(t(`Round ${st.round || 1}/${st.totalRounds || 3}`, `第 ${st.round || 1}/${st.totalRounds || 3} 轮`))}</span><h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:12px 0;">${esc(st.promptText || '')}</h2>`;
-        if (st.phase === 'vote') {
+        let b = `<div style="text-align:center;"><span class="cl-badge">${esc(game.name)} · ${esc(t(`Round ${st.round || 1}/${st.totalRounds || 3}`, `第 ${st.round || 1}/${st.totalRounds || 3} 轮`))}${st.grandRoast && !isPoll && !isBin && !isCourt ? ` · ${esc(t('2× GRAND ROAST','2× 终极吐槽'))}` : ''}</span><h2 style="font-family:var(--font-display,Fraunces,Georgia,serif);font-size:clamp(24px,3.2vw,38px);margin:12px 0;">${esc(st.promptText || '')}</h2>`;
+        if (isBin) {
+          const bc = st.binaryChoice || { a: 0, b: 0 };
+          const tot = Math.max(1, bc.a + bc.b);
+          const pA = bc.a + bc.b ? Math.round((bc.a / tot) * 100) : 50, pB = 100 - pA;
+          const rebel = bc.a !== bc.b && bc.a + bc.b >= 3 ? (pA < pB ? st.optionA : st.optionB) : '';
+          b += `<div class="cl-tug-meter" style="max-width:720px;margin:14px auto;"><div class="cl-tug-bar-a" style="width:${pA}%;">${pA}%</div><div class="cl-tug-bar-b" style="width:${pB}%;">${pB}%</div></div><div class="cl-soc-between" style="max-width:720px;margin:0 auto;font-weight:800;"><span>A: ${esc(st.optionA || 'A')} (${bc.a})</span><span>B: ${esc(st.optionB || 'B')} (${bc.b})</span></div>${rebel ? `<div class="cl-badge" style="margin-top:10px;background:#F4C35C;color:#181123;">${esc(t('Minority Rebel: ','少数派反骨：'))}${esc(rebel)}</div>` : ''}`;
+          if (e02Li.isAudience) b += `<div style="max-width:440px;margin:14px auto;">${binaryPadsHtml(e02Li, ctx, { labelA: st.optionA || 'A', labelB: st.optionB || 'B', picked: e02SidePicked })}</div>`;
+        } else if (isPoll) {
+          const pc = st.pollCounts || {};
+          const tot = Math.max(1, psList.reduce((a, _, i) => a + (pc[i] || 0), 0));
+          const maxV = Math.max(0, ...psList.map((_, i) => pc[i] || 0));
+          b += `<div style="max-width:680px;margin:12px auto;display:grid;gap:8px;">${psList.map((p, i) => { const c = pc[i] || 0, pct = Math.round((c / tot) * 100); return `<div class="cl-vote-bar-row"><strong>${maxV > 0 && c === maxV ? '👑 ' : ''}${esc(p.name)}</strong><div class="cl-vote-bar"><div class="cl-vote-bar-fill cl-vote-fill" style="width:${pct}%;"></div></div><span>${pct}%</span></div>`; }).join('')}</div>`;
+          if (e02Li.isAudience) b += `<div style="max-width:480px;margin:12px auto;">${avatarVoteGridHtml(e02Li, ctx, { players: psList, myId: e02Li.myId, excludeSelf: false, pickedId: e02VotedChoice })}</div>`;
+        } else if (isCourt) {
+          const pc = st.pollCounts || {};
+          const tot = Math.max(1, (pc.agree || 0) + (pc.disagree || 0));
+          const pA = Math.round(((pc.agree || 0) / tot) * 100), pD = (pc.agree || 0) + (pc.disagree || 0) ? 100 - pA : 0;
+          b += `${st.verdict ? `<div style="margin:10px 0;"><span class="cl-verdict-stamp">${esc(st.verdict)}</span></div>` : ''}<div class="cl-tug-meter" style="max-width:680px;margin:12px auto;"><div class="cl-tug-bar-a" style="width:${pA || 50}%;">${esc(t('AGREE','赞成'))} ${pA}%</div><div class="cl-tug-bar-b" style="width:${pD || 50}%;">${esc(t('DISAGREE','反对'))} ${pD}%</div></div>${(st.defenses || []).length ? `<div class="cl-dossier-card" style="max-width:680px;margin:12px auto;padding:12px;text-align:left;">${st.defenses.map(d => `<div style="padding:4px 0;"><strong>${esc(d.name)}:</strong> “${esc(d.text)}”</div>`).join('')}</div>` : ''}`;
+          if (e02Li.isAudience) b += `<div style="max-width:440px;margin:12px auto;">${binaryPadsHtml(e02Li, ctx, { labelA: t('AGREE','赞成'), labelB: t('DISAGREE','反对'), picked: e02SidePicked })}</div>`;
+        } else if (st.phase === 'vote') {
           b += `<div class="cl-ballot-grid" style="max-width:780px;margin:14px auto;">${(st.ballot || []).map(c => `<div class="cl-comedy-card" style="cursor:default;font-size:20px;font-weight:800;">“${esc(c.text)}”</div>`).join('')}</div>`;
-          if (e02Li.isAudience) {
-            b += `<div style="display:grid;gap:8px;max-width:480px;margin:12px auto;">${(st.ballot || []).map(c => `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-e02-vote-cid="${esc(c.choiceId)}" style="min-height:52px;">${esc(c.text)}</button>`).join('')}</div>`;
-          }
+          if (e02Li.isAudience) b += `<div style="display:grid;gap:8px;max-width:480px;margin:12px auto;">${(st.ballot || []).map(c => `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-e02-vote-cid="${esc(c.choiceId)}" style="min-height:52px;">${esc(c.text)}</button>`).join('')}</div>`;
         } else if (st.phase === 'tally' && st.tally) {
-          b += `<div style="display:grid;gap:10px;max-width:760px;margin:12px auto;">${st.tally.map(it => `<div class="cl-comedy-card" style="cursor:default;text-align:left;${it.isTruth ? 'border:2.5px solid #10B981;' : ''}"><strong>“${esc(it.text)}”</strong> — <span>${esc(it.author)} (${it.votes})</span></div>`).join('')}</div>`;
+          b += `<div style="display:grid;gap:10px;max-width:760px;margin:12px auto;">${st.tally.map(it => `<div class="cl-comedy-card" style="cursor:default;text-align:left;${it.isTruth ? 'border:2.5px solid #10B981;' : ''}"><strong>“${esc(it.text)}”</strong>${it.isCrowdFav ? ` <span class="cl-badge" style="background:#F4C35C;color:#181123;">${esc(t('CROWD FAV','观众最爱'))}</span>` : ''} — <span>${esc(it.author)} (${it.votes})</span></div>`).join('')}</div>`;
         } else {
           b += `<div style="opacity:0.82;margin-top:10px;">${(st.submittedIds || []).length} ${esc(t('locked in!','已锁定！'))}</div>`;
         }
         b += `</div>`;
         areaEl.innerHTML = arenaWrap(b, railStandingsHtml(ctx, -1, true, t('Comedy Standings','喜剧积分榜')), ctx, game);
-        if (e02Li.isAudience) {
-          areaEl.querySelectorAll('[data-e02-vote-cid]').forEach(btn => btn.addEventListener('click', () => {
-            liveSendInput(ctx, game, 'vote_entry', { choiceId: btn.getAttribute('data-e02-vote-cid') });
-            sfx(ctx, 'stamp');
-          }));
-        }
+        if (e02Li.isAudience) bindE02RemoteEvents(vMode, st);
         return;
       }
-      const header = shellFn ? shellFn({ title: game.name, phase: st.phase, role: 'controller' }) : '';
-      let b = `${header}<div class="cl-phone-ctrl" style="text-align:center;display:grid;gap:12px;"><div class="cl-prompt-card"><h3>${esc(st.promptText || '')}</h3></div>`;
-      if (st.phase === 'submit') {
-        if (e02Priv && e02Priv.submitted) b += `<div class="cl-badge" style="background:#10B981;color:#FFFFFF;padding:10px;">✓ ${esc(t('Locked In! Eyes on the TV.', '已锁定！请看大屏。'))}</div>`;
+
+      // Phone Controller view
+      let b = `<div class="cl-prompt-card"><h3>${esc(st.promptText || '')}</h3></div>`;
+      if (isBin) b += binaryPadsHtml(e02Li, ctx, { labelA: st.optionA || 'A', labelB: st.optionB || 'B', picked: e02SidePicked });
+      else if (isPoll) b += avatarVoteGridHtml(e02Li, ctx, { players: psList, myId: e02Li.myId, excludeSelf: false, pickedId: e02VotedChoice });
+      else if (isCourt) b += `<input id="e02CourtDef" class="cl-input" type="text" maxlength="60" value="${esc(e02Draft)}" placeholder="${esc(t('Optional 1-line defense…','可选：一句话辩护…'))}" style="min-height:46px;"/>` + binaryPadsHtml(e02Li, ctx, { labelA: t('AGREE','赞成'), labelB: t('DISAGREE','反对'), picked: e02SidePicked });
+      else if (st.phase === 'submit') {
+        if (e02Priv && e02Priv.submitted) b += `<div class="cl-badge" style="background:#10B981;color:#FFFFFF;padding:10px;">${esc(t('Locked In! Eyes on the TV.', '已锁定！请看大屏。'))}</div>`;
         else b += `<input id="e02CtrlIn" class="cl-input" type="text" maxlength="80" value="${esc(e02Draft)}" style="min-height:54px;" placeholder="${esc(t('Drop your punchline…','写下你的绝妙回答…'))}"/><div class="cl-soc-row"><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e02-ctrl-send" style="min-height:54px;flex:1;">${esc(t('Lock In','锁定'))}</button><button type="button" class="cl-btn cl-btn-ghost" data-action="e02-ctrl-house" style="min-height:54px;">${esc(t('House Line','官方金句'))}</button></div>`;
       } else if (st.phase === 'vote') {
         const ownId = e02Priv && e02Priv.ownChoiceId;
@@ -2612,12 +2929,14 @@
       } else if (st.phase === 'tally' && st.tally) {
         b += `<div class="cl-badge" style="background:#F4C35C;color:#181123;padding:8px;">${esc(st.resultNote || t('Scores updated!','分数已更新！'))}</div>`;
       }
-      b += `</div>`;
-      areaEl.innerHTML = arenaWrap(b, '', ctx, game);
+      areaEl.innerHTML = arenaWrap(ctrlShellHtml(e02Li, ctx, game.name, st.phase, `<div style="text-align:center;display:grid;gap:12px;">${b}</div>`), '', ctx, game);
+      bindE02RemoteEvents(vMode, st);
+    }
+
+    function bindE02RemoteEvents(vMode, st) {
       const ci = areaEl.querySelector('#e02CtrlIn'); if (ci) ci.addEventListener('input', () => { e02Draft = ci.value; });
-      areaEl.querySelector('[data-action="e02-ctrl-house"]')?.addEventListener('click', () => {
-        e02Draft = lookupBotBank().houseLine; renderE02Remote();
-      });
+      const cd = areaEl.querySelector('#e02CourtDef'); if (cd) cd.addEventListener('input', () => { e02Draft = cd.value; });
+      areaEl.querySelector('[data-action="e02-ctrl-house"]')?.addEventListener('click', () => { e02Draft = lookupBotBank().houseLine; renderE02Remote(); });
       areaEl.querySelector('[data-action="e02-ctrl-send"]')?.addEventListener('click', () => {
         const val = (areaEl.querySelector('#e02CtrlIn')?.value || e02Draft || '').trim();
         if (!val) return;
@@ -2628,7 +2947,24 @@
       areaEl.querySelectorAll('[data-e02-vote-cid]').forEach(btn => btn.addEventListener('click', () => {
         e02VotedChoice = btn.getAttribute('data-e02-vote-cid');
         liveSendInput(ctx, game, 'vote_entry', { choiceId: e02VotedChoice });
-        sfx(ctx, 'stamp'); renderE02Remote();
+        sfx(ctx, 'stamp'); if (!e02Li.isAudience) renderE02Remote();
+      }));
+      areaEl.querySelectorAll('[data-vote-player]').forEach(btn => btn.addEventListener('click', () => {
+        e02VotedChoice = btn.getAttribute('data-vote-player');
+        liveSendInput(ctx, game, 'vote_player', { targetId: e02VotedChoice });
+        sfx(ctx, 'stamp'); if (!e02Li.isAudience) renderE02Remote();
+      }));
+      areaEl.querySelectorAll('[data-binary-pick]').forEach(btn => btn.addEventListener('click', () => {
+        e02SidePicked = btn.getAttribute('data-binary-pick');
+        if (vMode === 'debate_vote') {
+          const def = (areaEl.querySelector('#e02CourtDef')?.value || e02Draft || '').trim();
+          liveSendInput(ctx, game, 'court_verdict', { side: e02SidePicked, defense: def });
+          sfx(ctx, 'owlGavel');
+        } else {
+          liveSendInput(ctx, game, 'pick_side', { side: e02SidePicked });
+          sfx(ctx, 'stamp');
+        }
+        if (!e02Li.isAudience) renderE02Remote();
       }));
     }
 
@@ -2648,9 +2984,25 @@
             entries.push({ authorIdx: Math.max(0, names.indexOf(ev.fromName)), fromId: ev.fromId, fromName: ev.fromName, choiceId: 'c_' + ev.fromId, text, isTruth: false, votes: 0, stamps: [] });
             e02BroadcastHost(); render();
           } else if (ev.action === 'vote_entry' && ev.fromId && ev.payload && ev.payload.choiceId) {
-            e02VotesById[ev.fromId] = ev.payload.choiceId;
-            const bIdx = ballotOrder.findIndex(x => x.choiceId === ev.payload.choiceId);
-            if (bIdx >= 0) voterPicks[ev.fromId] = bIdx;
+            if (ev.fromRole === 'audience') e02AudienceVotes[ev.fromId] = ev.payload.choiceId;
+            else {
+              e02VotesById[ev.fromId] = ev.payload.choiceId;
+              const bIdx = ballotOrder.findIndex(x => x.choiceId === ev.payload.choiceId);
+              if (bIdx >= 0) voterPicks[ev.fromId] = bIdx;
+            }
+            e02BroadcastHost(); render();
+          } else if (ev.action === 'vote_player' && ev.payload && ev.payload.targetId) {
+            const ps = liveSeatPlayers(e02Li, names);
+            const tIdx = ps.findIndex(p => p.id === ev.payload.targetId);
+            if (tIdx >= 0) { pollCounts[tIdx] = (pollCounts[tIdx] || 0) + 1; e02BroadcastHost(); render(); }
+          } else if (ev.action === 'pick_side' && ev.payload && ev.payload.side) {
+            const k = ev.payload.side === 'B' ? 'b' : 'a';
+            binaryChoice[k] = (binaryChoice[k] || 0) + 1;
+            e02BroadcastHost(); render();
+          } else if (ev.action === 'court_verdict' && ev.payload && ev.payload.side) {
+            const k = ev.payload.side === 'B' ? 'disagree' : 'agree';
+            pollCounts[k] = (pollCounts[k] || 0) + 1;
+            if (ev.payload.defense) e02Defenses[ev.fromId || Date.now()] = { name: ev.fromName || t('Juror','陪审员'), text: String(ev.payload.defense).slice(0, 60) };
             e02BroadcastHost(); render();
           }
         }, ctx);
@@ -3253,6 +3605,15 @@
     let activePlayer = 0;
     let dialHistory = [];
     let editingClue = false;
+    let psychicStreak = 0;
+    let e04GuessMap = {}; // { [fromId]: { name, value } }
+    let e04MajById = {};  // { [fromId]: { name, val } }
+    let e04EstById = {};  // { [fromId]: { name, val, wager } }
+    let e04RankById = {}; // { [fromId]: { name, slots } }
+    let e04HerdDraft = '';
+    let e04EstDraft = '';
+    let e04WagerDraft = 25;
+    let e04DraftSubmitted = false;
 
     let slotCount = variant === 'tier_sync' ? 5 : 10;
     let rankTopic = '';
@@ -3284,6 +3645,7 @@
       targetVal = Math.floor(8 + Math.random() * 84);
       needleVal = 50; p2NeedleVal = 50; activeNeedle = 1;
       hcTries = []; guesses = []; guessInput = ''; wagerAmt = 2; majEntries = [];
+      e04GuessMap = {}; e04MajById = {}; e04EstById = {}; e04RankById = {}; e04DraftSubmitted = false;
       const zh = isZh(ctx);
       if (asyncIncoming && asyncIncoming.boardState && asyncIncoming.boardState.scale && ['dial_spectrum', 'hot_cold_100', 'scale_1_10', 'pair_dial'].includes(variant)) {
         const bs = asyncIncoming.boardState;
@@ -3381,6 +3743,11 @@
         </g>
         ${ticks.join('')}
         <line x1="${cx - r - 10}" y1="${cy + 3}" x2="${cx + r + 10}" y2="${cy + 3}" stroke="url(#${clipId}-brass)" stroke-width="6" stroke-linecap="round"/>
+        ${Object.values(e04GuessMap || {}).map((g, gi) => {
+          const gp = polar(cx, cy, r - 16, 180 - clamp(Number(g.value || 50), 0, 100) * 1.8);
+          const gcol = ['#38BDF8','#A78BFA','#34D399','#F472B6'][gi % 4];
+          return `<g class="cl-ghost-needle"><line x1="${cx}" y1="${cy}" x2="${gp.x.toFixed(1)}" y2="${gp.y.toFixed(1)}" stroke="${gcol}" stroke-width="3" stroke-dasharray="5 4" opacity="0.72"/><circle cx="${gp.x.toFixed(1)}" cy="${gp.y.toFixed(1)}" r="5" fill="${gcol}"/></g>`;
+        }).join('')}
         ${variant === 'pair_dial' ? `<line data-role="dial-needle-2" x1="${cx}" y1="${cy}" x2="${p2End.x.toFixed(1)}" y2="${p2End.y.toFixed(1)}" stroke="#2563EB" stroke-width="6" stroke-linecap="round" style="opacity:${revealed ? 1 : 0.5};"/>` : ''}
         <line data-role="dial-needle-shadow" x1="${cx + 3}" y1="${cy + 4}" x2="${nShEnd.x.toFixed(1)}" y2="${nShEnd.y.toFixed(1)}" stroke="rgba(15,23,42,0.28)" stroke-width="8.5" stroke-linecap="round"/>
         <line data-role="dial-needle-1" x1="${cx}" y1="${cy}" x2="${nEnd.x.toFixed(1)}" y2="${nEnd.y.toFixed(1)}" stroke="#D93822" stroke-width="6.5" stroke-linecap="round"/>
@@ -3408,7 +3775,10 @@
       const dialMain = `<div class="cl-dial-open-stage">
         ${asyncIncoming ? `<div class="cl-async-banner" style="margin-bottom:8px;text-align:center;">⚔ ${esc(t(`Async Dial Challenge from ${asyncIncoming.sender || 'a friend'} — Tune the Needle!`, `来自 ${asyncIncoming.sender || '好友'} 的心电接力 — 旋转指针猜靶心！`))}</div>` : ''}
         <div class="cl-soc-between" style="margin-bottom:8px;">
-          <span class="cl-badge">${esc(variant === 'hot_cold_100' ? t('Hot / Cold 100','冷暖 1–100') : variant === 'scale_1_10' ? t('Scale 1–10 Sync','1–10 刻度') : variant === 'pair_dial' ? t('2P Sync Dial','双人同步') : `${!clue ? t('Step 1: Give Clue','第 1 步：给出线索') : t('Step 2: Tune & Drop Shutter','第 2 步：调盘揭晓')} · ${t(`Round ${round}`,`第 ${round} 轮`)}`)}</span>
+          <div class="cl-soc-row">
+            <span class="cl-badge">${esc(variant === 'hot_cold_100' ? t('Hot / Cold 100','冷暖 1–100') : variant === 'scale_1_10' ? t('Scale 1–10 Sync','1–10 刻度') : variant === 'pair_dial' ? t('2P Sync Dial','双人同步') : `${!clue ? t('Step 1: Give Clue','第 1 步：给出线索') : t('Step 2: Tune & Drop Shutter','第 2 步：调盘揭晓')} · ${t(`Round ${round}`,`第 ${round} 轮`)}`)}</span>
+            ${psychicStreak > 0 ? `<span class="cl-badge" style="background:#F4C35C;color:#181123;">${esc(t(`Streak ×${psychicStreak}`,`连中 ×${psychicStreak}`))}</span>` : ''}
+          </div>
           <div class="cl-soc-row">
             ${variant === 'pair_dial' ? `<button type="button" class="cl-chip ${activeNeedle === 1 ? 'is-active' : ''}" data-needle="1">${esc(names[0])}</button><button type="button" class="cl-chip ${activeNeedle === 2 ? 'is-active' : ''}" data-needle="2">${esc(names[1] || 'P2')}</button>` : ''}
             <button type="button" class="cl-btn cl-btn-ghost cl-btn-sm" data-action="bot-clue">${ico(ctx, 'spark')} ${esc(t('Psychic Clue','自动线索'))}</button>
@@ -3558,6 +3928,8 @@
             const dOff = Math.abs(needleVal - targetVal);
             const scPts = variant === 'pair_dial' ? dialPoints(Math.abs(needleVal - p2NeedleVal)) : dialPoints(dOff);
             dialHistory.push({ clue, pair: `${scale.left} / ${scale.right}`, pts: scPts });
+            if (scPts >= 3) psychicStreak += 1;
+            else if (scPts === 0) psychicStreak = 0;
             if (scPts > 0) {
               award(ctx, activePlayer, scPts);
               if (scPts === 4) {
@@ -3573,9 +3945,10 @@
               sfx(ctx, 'wrong');
               hostQuip(ctx, 'roast', 'Signal lost. Blame the Psychic.', '信号丢失，这锅归灵媒。');
             }
+            if (liveE04 && e04Li.isHost) e04BroadcastHost();
             renderDialMode();
           }, 850, true);
-        } else if (a === 'next-round') { asyncIncoming = null; round += 1; activePlayer = (activePlayer + 1) % names.length; sfx(ctx, 'spin'); resetRound(); }
+        } else if (a === 'next-round') { asyncIncoming = null; round += 1; activePlayer = (activePlayer + 1) % names.length; sfx(ctx, 'spin'); resetRound(); if (liveE04 && e04Li.isHost) e04BroadcastHost(); }
       }));
     }
 
@@ -3655,8 +4028,8 @@
         const a = b.getAttribute('data-action');
         if (a === 'est-add') { const v = Number(guessInput); if (!Number.isFinite(v) || guessInput === '') return; guesses.push({ playerIdx: guesses.length % names.length, val: v, wager: wagerAmt }); guessInput = ''; sfx(ctx, 'stamp'); renderEstimateMode(); }
         else if (a === 'est-auto') { while (guesses.length < names.length) guesses.push({ playerIdx: guesses.length, val: Math.max(1, Math.round(target + (Math.random() - 0.5) * (variant === 'year_estimate' ? 40 : Math.max(8, target * 0.4)) * 2)), wager: 2 }); renderEstimateMode(); }
-        else if (a === 'est-reveal') { revealed = true; const bd = Math.min(...guesses.map(g => Math.abs(g.val - target))); guesses.forEach(g => { if (Math.abs(g.val - target) === bd) award(ctx, g.playerIdx, variant === 'number_wager' ? g.wager : 2); }); sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl); renderEstimateMode(); }
-        else if (a === 'next-round') { resetRound(); sfx(ctx, 'spin'); }
+        else if (a === 'est-reveal') { revealed = true; const bd = Math.min(...guesses.map(g => Math.abs(g.val - target))); guesses.forEach(g => { if (Math.abs(g.val - target) === bd) award(ctx, g.playerIdx, variant === 'number_wager' ? g.wager : 2); }); sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl); if (liveE04 && e04Li.isHost) e04BroadcastHost(); renderEstimateMode(); }
+        else if (a === 'next-round') { resetRound(); sfx(ctx, 'spin'); if (liveE04 && e04Li.isHost) e04BroadcastHost(); }
       }));
     }
 
@@ -3666,15 +4039,39 @@
       const majMain = `<div style="text-align:center;">
         <div class="cl-prompt-card" style="margin-bottom:12px;"><span class="cl-pill">${esc(t('Think Like the Herd','和多数人想的一样'))}</span><h2 style="margin:8px 0 0;">${esc(majPrompt)}</h2></div>
         ${!revealed ? `<div class="cl-soc-row" style="margin-bottom:10px;"><span class="cl-badge">${esc(names[majEntries.length % names.length])}</span><input id="clMajIn" class="cl-input" type="text" placeholder="${esc(t('Most common answer…','最常见的答案…'))}"/><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="maj-add">${esc(t('Lock','锁定'))}</button></div><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="maj-reveal" ${majEntries.length ? '' : 'disabled'}>${esc(t('Reveal Herd','揭晓结果'))}</button>`
-          : `<div style="display:grid;gap:6px;margin-bottom:12px;">${majEntries.map(e => { const hit = counts[normText(e.val)] === maxC && maxC >= 2; return `<div class="cl-soc-between" style="padding:10px 14px;border-radius:12px;background:${hit ? '#10B981' : 'var(--cl-card,#FFFDF8)'};color:${hit ? '#FFFFFF' : 'var(--cl-ink,#1D1712)'};"><strong>${esc(names[e.p])}</strong><span>${esc(e.val)}</span></div>`; }).join('')}</div><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Category','下一类别'))}</button>`}
+          : `<div style="display:grid;gap:6px;margin-bottom:12px;">${majEntries.map(e => { const cnt = counts[normText(e.val)] || 0; const hit = cnt === maxC && maxC >= 2; const sheep = cnt === 1 && majEntries.length >= 2; return `<div class="cl-soc-between ${hit ? 'cl-herd-cluster' : ''}" style="padding:10px 14px;border-radius:12px;background:${hit ? '#10B981' : 'var(--cl-card,#FFFDF8)'};color:${hit ? '#FFFFFF' : 'var(--cl-ink,#1D1712)'};"><strong>${esc(names[e.p] || e.name || '?')}</strong><span>${esc(e.val)}${sheep ? ` <span class="cl-black-sheep-tag">${esc(t('Black Sheep','孤狼'))}</span>` : (hit ? ` <span class="cl-badge" style="background:#F4C35C;color:#181123;">+1</span>` : '')}</span></div>`; }).join('')}</div><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Category','下一类别'))}</button>`}
       </div>`;
       areaEl.innerHTML = arenaWrap(majMain, railStandingsHtml(ctx, -1, true, t('Studio Podium','演播室积分')), ctx, game);
       bindQuickScoreButtons(areaEl, ctx, () => updateRailStandings(areaEl, ctx, -1, true));
       areaEl.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => {
         const a = b.getAttribute('data-action');
-        if (a === 'maj-add') { const v = (areaEl.querySelector('#clMajIn')?.value || '').trim(); if (!v) return; majEntries.push({ p: majEntries.length % names.length, val: v }); sfx(ctx, 'stamp'); renderMajorityMode(); }
-        else if (a === 'maj-reveal') { revealed = true; const c = {}; majEntries.forEach(e => { c[normText(e.val)] = (c[normText(e.val)] || 0) + 1; }); const mc = Math.max(0, ...Object.values(c)); if (mc >= 2) { majEntries.forEach(e => { if (c[normText(e.val)] === mc) award(ctx, e.p, 2); }); sfx(ctx, 'fanfare'); popConfetti(ctx, areaEl); } renderMajorityMode(); }
-        else if (a === 'next-round') { resetRound(); }
+        if (a === 'maj-add') {
+          const v = (areaEl.querySelector('#clMajIn')?.value || '').trim();
+          if (!v) return;
+          if (liveMaj && e04Li.isHost) {
+            const hId = e04Li.myId || 'host_local';
+            const hName = names[0] || t('Host', '主持');
+            e04MajById[hId] = { name: hName, val: v };
+            const existIdx = majEntries.findIndex(e => e.fromId === hId);
+            if (existIdx >= 0) majEntries[existIdx] = { p: 0, fromId: hId, name: hName, val: v };
+            else majEntries.push({ p: 0, fromId: hId, name: hName, val: v });
+            e04BroadcastHost();
+          } else {
+            majEntries.push({ p: majEntries.length % names.length, val: v });
+          }
+          sfx(ctx, 'stamp'); renderMajorityMode();
+        }
+        else if (a === 'maj-reveal') {
+          revealed = true;
+          const c = {}; majEntries.forEach(e => { c[normText(e.val)] = (c[normText(e.val)] || 0) + 1; });
+          const mc = Math.max(0, ...Object.values(c));
+          const hasSheep = Object.values(c).some(n => n === 1) && majEntries.length >= 2;
+          if (mc >= 2) { majEntries.forEach(e => { if (c[normText(e.val)] === mc && e.p >= 0) award(ctx, e.p, 1); }); sfx(ctx, 'herdCheer'); popConfetti(ctx, areaEl); }
+          if (hasSheep) sfx(ctx, 'blackSheep');
+          if (liveE04 && e04Li.isHost) e04BroadcastHost();
+          renderMajorityMode();
+        }
+        else if (a === 'next-round') { resetRound(); if (liveE04 && e04Li.isHost) e04BroadcastHost(); }
       }));
     }
 
@@ -3688,56 +4085,159 @@
 
     const e04Li = liveInfo(ctx);
     const liveDial = e04Li.isLive && variant === 'dial_spectrum';
+    const liveMaj = e04Li.isLive && (variant === 'majority_match' || game.slug === 'majority-mind');
+    const liveEst = e04Li.isLive && (variant === 'year_estimate' || variant === 'price_range' || game.slug === 'closer-year');
+    const liveRank = e04Li.isLive && (variant === 'blind_rank' || game.slug === 'blind-top-ten');
+    const liveE04 = liveDial || liveMaj || liveEst || liveRank;
     let e04Seq = 0, e04Remote = null, e04Priv = null, e04ClueDraft = '', e04LastEmit = 0;
 
+    function buildConsensusRanking() {
+      const sums = {}, cnts = {};
+      Object.values(e04RankById).forEach(entry => {
+        (entry.slots || []).forEach((item, idx) => {
+          if (!item) return;
+          sums[item] = (sums[item] || 0) + (idx + 1);
+          cnts[item] = (cnts[item] || 0) + 1;
+        });
+      });
+      return Object.keys(sums).map(item => ({ item, avgRank: sums[item] / cnts[item] })).sort((a, b) => a.avgRank - b.avgRank);
+    }
+
     function e04BroadcastHost() {
-      if (!liveDial || !e04Li.isHost) return;
-      const ps = (e04Li.livePlayers || []).filter(p => !p.role || p.role === 'player' || p.role === 'host');
-      const psychic = ps[activePlayer % Math.max(1, ps.length)] || { id: e04Li.myId, name: names[activePlayer] || names[0] };
+      if (!liveE04 || !e04Li.isHost) return;
+      const ps = liveSeatPlayers(e04Li, names);
       const priv = {};
-      if (psychic && psychic.id) priv[psychic.id] = { isPsychic: true, target: targetVal };
       e04Seq += 1;
+      if (liveMaj) {
+        const counts = {};
+        const list = Object.values(e04MajById);
+        list.forEach(e => { const k = normText(e.val); counts[k] = (counts[k] || 0) + 1; });
+        const maxC = Math.max(0, ...Object.values(counts));
+        liveBroadcast(ctx, game, e04Seq, {
+          variant: 'majority_match', round, prompt: majPrompt, revealed,
+          lockedCount: list.length, lockedIds: Object.keys(e04MajById),
+          results: revealed ? list.map(e => { const c = counts[normText(e.val)] || 0; return { name: e.name, val: e.val, isHerd: c === maxC && maxC >= 2, isSheep: c === 1 && list.length >= 2 }; }) : null
+        }, priv);
+        return;
+      }
+      if (liveEst) {
+        const target = variant === 'price_range' ? (priceItem && priceItem.price) : (factItem && factItem.metric);
+        const unit = variant === 'price_range' ? 'USD' : (factItem && factItem.unit) || '';
+        const title = variant === 'price_range' ? t(priceItem.name, priceItem.nameZh) : (factItem && factItem.item) || '';
+        const list = Object.values(e04EstById);
+        const bestDiff = list.length ? Math.min(...list.map(g => Math.abs(g.val - target))) : 0;
+        liveBroadcast(ctx, game, e04Seq, {
+          variant, round, title, unit, revealed,
+          target: revealed ? target : null,
+          lockedCount: list.length, lockedIds: Object.keys(e04EstById),
+          results: revealed ? list.map(g => ({ name: g.name, val: g.val, wager: g.wager, isWinner: Math.abs(g.val - target) === bestDiff })) : null
+        }, priv);
+        return;
+      }
+      if (liveRank) {
+        ps.forEach(p => { priv[p.id] = { slots: (e04RankById[p.id] && e04RankById[p.id].slots) || Array(slotCount).fill('') }; });
+        const done = Object.values(e04RankById).filter(r => (r.slots || []).filter(Boolean).length >= slotCount).length;
+        liveBroadcast(ctx, game, e04Seq, {
+          variant: 'blind_rank', round, rankTopic, rankCurrent, slotCount,
+          lockedCount: Object.keys(e04RankById).length, finishedCount: done,
+          consensus: (revealed || done >= ps.length) ? buildConsensusRanking() : null
+        }, priv);
+        return;
+      }
+      const psychic = ps[activePlayer % Math.max(1, ps.length)] || { id: e04Li.myId, name: names[activePlayer] || names[0] };
+      if (psychic && psychic.id) priv[psychic.id] = { isPsychic: true, target: targetVal };
       liveBroadcast(ctx, game, e04Seq, {
+        variant: 'dial_spectrum',
         phase: revealed ? 'reveal' : (clue ? 'guess' : 'clue'),
         round, psychicId: psychic.id || '', psychicName: psychic.name || names[0],
-        scale, clue, needleVal: Math.round(needleVal), revealed,
+        psychicStreak, scale, clue, needleVal: Math.round(needleVal), revealed,
+        ghostNeedles: Object.values(e04GuessMap),
         target: revealed ? targetVal : null,
         pts: revealed ? dialPoints(Math.abs(needleVal - targetVal)) : 0
       }, priv);
     }
 
     function renderE04Remote() {
-      const st = e04Remote || { phase: 'clue', round: 1, psychicName: '', scale: { left: 'Cold', right: 'Hot' }, clue: '', needleVal: 50, revealed: false, target: null, pts: 0 };
-      const shellFn = e04Li.lv && typeof e04Li.lv.renderControllerShell === 'function' ? e04Li.lv.renderControllerShell : null;
+      const st = e04Remote || { variant, phase: 'clue', round: 1, psychicName: '', scale: { left: 'Cold', right: 'Hot' }, clue: '', needleVal: 50, revealed: false, target: null, pts: 0, ghostNeedles: [] };
+      const vMode = st.variant || variant;
       const isPsychic = !!(e04Priv && e04Priv.isPsychic);
       if (e04Li.isTv || e04Li.isAudience) {
-        const b = `<div class="cl-dial-open-stage" style="text-align:center;">
-          <div class="cl-clue-marquee" style="color:#FAF5EC;">${st.clue ? `“${esc(st.clue)}”` : esc(t(`${st.psychicName || 'Psychic'} is thinking…`, `${st.psychicName || '灵媒'}正在思考线索…`))}</div>
-          <div class="cl-soc-between" style="margin-bottom:8px;"><span class="cl-endpoint-plaque" style="color:#E0F2FE;background:rgba(15,34,46,0.88);">← ${esc(st.scale.left)}</span><span class="cl-endpoint-plaque" style="color:#FEE2E2;background:rgba(46,18,22,0.88);">${esc(st.scale.right)} →</span></div>
-          <div style="font-size:28px;font-weight:900;color:#F4C35C;">${esc(t('Needle','指针'))}: ${st.needleVal}${st.revealed ? ` · ${esc(t('Target','靶心'))}: ${st.target} (+${st.pts})` : ''}</div>
-        </div>`;
+        let b = '';
+        if (vMode === 'majority_match') {
+          b = `<div style="text-align:center;"><span class="cl-badge">${esc(t('MAJORITY MIND','多数共识'))}</span><h2 style="margin:10px 0;">${esc(st.prompt || '')}</h2>`;
+          if (!st.revealed) b += `<p style="font-size:20px;font-weight:800;">${st.lockedCount || 0} ${esc(t('locked in!','已锁定！'))}</p>`;
+          else b += `<div style="display:grid;gap:8px;max-width:680px;margin:12px auto;">${(st.results || []).map(r => `<div class="cl-soc-between ${r.isHerd ? 'cl-herd-cluster' : ''}" style="padding:12px 16px;border-radius:12px;background:${r.isHerd ? '#10B981' : '#FDF6E9'};color:${r.isHerd ? '#FFFFFF' : '#1D1712'};"><strong>${esc(r.name)}</strong><span>${esc(r.val)}${r.isSheep ? ` <span class="cl-black-sheep-tag">${esc(t('Black Sheep','孤狼'))}</span>` : (r.isHerd ? ' +1' : '')}</span></div>`).join('')}</div>`;
+          b += `</div>`;
+        } else if (vMode === 'year_estimate' || vMode === 'price_range') {
+          b = `<div style="text-align:center;"><span class="cl-badge">${esc(t('CLOSER ESTIMATE','精准竞猜'))}</span><h2 style="margin:10px 0;">${esc(st.title || '')}</h2>`;
+          if (!st.revealed) b += `<p style="font-size:20px;font-weight:800;">${st.lockedCount || 0} ${esc(t('estimates locked!','已锁定猜测！'))}</p>`;
+          else b += `<div class="cl-odometer" data-role="e04-remote-odo" style="font-size:48px;font-weight:900;color:#10B981;margin:10px 0;">${esc(String(st.target))}</div><div style="display:grid;gap:6px;max-width:640px;margin:10px auto;">${(st.results || []).map(r => `<div class="cl-soc-between" style="padding:10px 14px;border-radius:12px;background:${r.isWinner ? '#F4C35C' : '#FDF6E9'};color:#1D1712;"><strong>${r.isWinner ? '★ ' : ''}${esc(r.name)}</strong><span>${esc(String(r.val))} ${esc(st.unit || '')}</span></div>`).join('')}</div>`;
+          b += `</div>`;
+        } else if (vMode === 'blind_rank') {
+          b = `<div style="text-align:center;"><span class="cl-badge">${esc(st.rankTopic || t('BLIND TOP TEN','盲排十强'))}</span><h2 style="margin:10px 0;">${esc(st.rankCurrent || '')}</h2>${(st.consensus || []).length ? `<div style="max-width:600px;margin:12px auto;display:grid;gap:6px;">${st.consensus.map((c, i) => `<div class="cl-soc-between cl-dossier-card" style="padding:10px 14px;"><strong>#${i + 1} · ${esc(c.item)}</strong><span>${c.avgRank.toFixed(1)}</span></div>`).join('')}</div>` : `<p>${st.lockedCount || 0} ${esc(t('players ranking live','位玩家实时盲排中'))}</p>`}</div>`;
+        } else {
+          const ghosts = (st.ghostNeedles || []).map((g, gi) => {
+            const p = polar(200, 186, 136, 180 - clamp(Number(g.value || 50), 0, 100) * 1.8);
+            const gcol = ['#38BDF8','#A78BFA','#34D399','#F472B6'][gi % 4];
+            return `<g class="cl-ghost-needle"><line x1="200" y1="186" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${gcol}" stroke-width="3" stroke-dasharray="5 4" opacity="0.78"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${gcol}"/></g>`;
+          }).join('');
+          const np = polar(200, 186, 142, 180 - clamp(Number(st.needleVal || 50), 0, 100) * 1.8);
+          b = `<div class="cl-dial-open-stage" style="text-align:center;">
+            ${st.psychicStreak > 0 ? `<span class="cl-badge" style="background:#F4C35C;color:#181123;">${esc(t(`Streak ×${st.psychicStreak}`,`连中 ×${st.psychicStreak}`))}</span>` : ''}
+            <div class="cl-clue-marquee" style="color:#FAF5EC;">${st.clue ? `“${esc(st.clue)}”` : esc(t(`${st.psychicName || 'Psychic'} is thinking…`, `${st.psychicName || '灵媒'}正在思考线索…`))}</div>
+            <div class="cl-soc-between" style="margin-bottom:8px;"><span class="cl-endpoint-plaque" style="color:#E0F2FE;background:rgba(15,34,46,0.88);">← ${esc(st.scale.left)}</span><span class="cl-endpoint-plaque" style="color:#FEE2E2;background:rgba(46,18,22,0.88);">${esc(st.scale.right)} →</span></div>
+            <svg class="cl-dial-svg" viewBox="0 0 400 214" style="max-width:560px;width:100%;"><path d="M 48 186 A 152 152 0 0 1 352 186 Z" fill="#1E293B" stroke="#C89B42" stroke-width="6"/>${st.revealed && st.target != null ? `<path d="${wedgePath(200,186,152,st.target-12,st.target+12)}" fill="#10B981"/><path d="${wedgePath(200,186,152,st.target-4,st.target+4)}" fill="#D94136"/>` : ''}${ghosts}<line x1="200" y1="186" x2="${np.x.toFixed(1)}" y2="${np.y.toFixed(1)}" stroke="#D93822" stroke-width="6" stroke-linecap="round"/><circle cx="200" cy="186" r="14" fill="#F4C35C"/></svg>
+            <div style="font-size:26px;font-weight:900;color:#F4C35C;">${esc(t('Needle','指针'))}: ${st.needleVal}${st.revealed ? ` · ${esc(t('Target','靶心'))}: ${st.target} (+${st.pts})` : ''}</div>
+          </div>`;
+        }
         areaEl.innerHTML = arenaWrap(b, railStandingsHtml(ctx, -1, false, t('Studio Podium','演播室积分榜')), ctx, game);
+        if ((vMode === 'year_estimate' || vMode === 'price_range') && st.revealed && st.target != null) {
+          animateOdometer(areaEl.querySelector('[data-role="e04-remote-odo"]'), Math.round(st.target * 0.65), st.target, 700, v => vMode === 'price_range' ? `$${Math.round(v)}` : `${Math.round(v)}`, tr);
+        }
         return;
       }
-      const header = shellFn ? shellFn({ title: t('Mind Dial','心电拨盘'), phase: st.phase, role: 'controller' }) : '';
-      let b = `${header}<div class="cl-phone-ctrl" style="text-align:center;display:grid;gap:12px;">`;
-      if (isPsychic && !st.revealed) {
-        b += `<div class="cl-prompt-card" data-role="private-target-card"><strong>${esc(t('ONLY YOU SEE THIS TARGET','仅你可见的靶心'))}</strong><div style="font-size:44px;font-weight:900;color:#9E2A2B;">${e04Priv.target}</div><small>${esc(st.scale.left)} ↔ ${esc(st.scale.right)}</small></div>
+
+      // Phone Controller view
+      let b = '';
+      if (vMode === 'majority_match') {
+        b = `<div class="cl-prompt-card"><h3>${esc(st.prompt || '')}</h3></div>` + (e04DraftSubmitted ? `<div class="cl-badge" style="background:#10B981;color:#FFFFFF;padding:10px;">${esc(t('Locked In! Eyes on TV.','已锁定！请看大屏。'))}</div>` : `<input id="e04HerdIn" class="cl-input" type="text" value="${esc(e04HerdDraft)}" placeholder="${esc(t('Think like the herd…','写下最常见的答案…'))}" style="min-height:52px;"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e04-send-herd" style="min-height:52px;">${esc(t('Lock Herd Answer','锁定答案'))}</button>`);
+      } else if (vMode === 'year_estimate' || vMode === 'price_range') {
+        b = `<div class="cl-prompt-card"><h3>${esc(st.title || '')}</h3></div>` + numpadHtml(e04Li, ctx, { value: e04EstDraft, unit: st.unit || '', min: 0, max: 1000000, wager: e04WagerDraft, showWager: true, submitted: e04DraftSubmitted, submitLabel: t('Lock Estimate','锁定竞猜') });
+      } else if (vMode === 'blind_rank') {
+        const mySlots = (e04Priv && e04Priv.slots) || Array(st.slotCount || 10).fill('');
+        b = `<div class="cl-prompt-card"><span class="cl-pill">${esc(st.rankTopic || '')}</span><h3>${esc(st.rankCurrent || '')}</h3></div><div style="display:grid;gap:6px;">${mySlots.map((it, si) => `<button type="button" class="cl-rank-slot cl-panel" data-e04-rank="${si}" ${it ? 'disabled' : ''} style="display:flex;align-items:center;gap:10px;padding:10px;"><span class="cl-badge">#${si + 1}</span><strong>${it ? esc(it) : esc(t('Tap to lock','点击锁定'))}</strong></button>`).join('')}</div>`;
+      } else if (isPsychic && !st.revealed) {
+        b = `<div class="cl-prompt-card" data-role="private-target-card"><strong>${esc(t('ONLY YOU SEE THIS TARGET','仅你可见的靶心'))}</strong><div style="font-size:44px;font-weight:900;color:#9E2A2B;">${e04Priv.target}</div><small>${esc(st.scale.left)} ↔ ${esc(st.scale.right)}</small></div>
         <input id="e04CtrlClue" class="cl-input" type="text" value="${esc(e04ClueDraft)}" style="min-height:52px;" placeholder="${esc(t('Type your clue…','输入你的线索…'))}"/>
         <button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e04-send-clue" style="min-height:54px;">${esc(t('Send Clue to TV','发送线索到大屏'))}</button>`;
       } else {
-        b += `<div class="cl-clue-marquee" style="color:#FAF5EC;">${st.clue ? `“${esc(st.clue)}”` : esc(t('Waiting for Psychic clue…','等待灵媒线索…'))}</div>
+        b = `<div class="cl-clue-marquee" style="color:#FAF5EC;">${st.clue ? `“${esc(st.clue)}”` : esc(t('Waiting for Psychic clue…','等待灵媒线索…'))}</div>
         <input id="e04CtrlDial" class="cl-parlor-range" type="range" min="0" max="100" value="${st.needleVal}" ${st.revealed ? 'disabled' : ''}/>
         <div style="font-size:20px;font-weight:800;color:#F4C35C;">${st.needleVal}</div>`;
       }
-      b += `</div>`;
-      areaEl.innerHTML = arenaWrap(b, '', ctx, game);
+      areaEl.innerHTML = arenaWrap(ctrlShellHtml(e04Li, ctx, game.name, st.phase || (st.revealed ? 'reveal' : 'live'), `<div style="text-align:center;display:grid;gap:12px;">${b}</div>`), '', ctx, game);
       const ci = areaEl.querySelector('#e04CtrlClue'); if (ci) ci.addEventListener('input', () => { e04ClueDraft = ci.value; });
       areaEl.querySelector('[data-action="e04-send-clue"]')?.addEventListener('click', () => {
         const val = (areaEl.querySelector('#e04CtrlClue')?.value || e04ClueDraft || '').trim();
         if (!val) return;
         e04ClueDraft = ''; liveSendInput(ctx, game, 'submit_clue', { clue: val }); sfx(ctx, 'stamp');
       });
+      const hi = areaEl.querySelector('#e04HerdIn'); if (hi) hi.addEventListener('input', () => { e04HerdDraft = hi.value; });
+      areaEl.querySelector('[data-action="e04-send-herd"]')?.addEventListener('click', () => {
+        const val = (areaEl.querySelector('#e04HerdIn')?.value || e04HerdDraft || '').trim();
+        if (!val) return;
+        e04HerdDraft = ''; e04DraftSubmitted = true; liveSendInput(ctx, game, 'submit_herd', { text: val }); sfx(ctx, 'stamp'); renderE04Remote();
+      });
+      const npv = areaEl.querySelector('[data-numpad-val]'); if (npv) npv.addEventListener('input', () => { e04EstDraft = npv.value; });
+      const npw = areaEl.querySelector('[data-numpad-wager]'); if (npw) npw.addEventListener('input', () => { e04WagerDraft = Number(npw.value || 0); });
+      areaEl.querySelector('[data-numpad-submit]')?.addEventListener('click', () => {
+        const val = Number(areaEl.querySelector('[data-numpad-val]')?.value || e04EstDraft);
+        if (!Number.isFinite(val)) return;
+        e04DraftSubmitted = true; liveSendInput(ctx, game, 'submit_estimate', { value: val, wager: e04WagerDraft }); sfx(ctx, 'stamp'); renderE04Remote();
+      });
+      areaEl.querySelectorAll('[data-e04-rank]').forEach(btn => btn.addEventListener('click', () => {
+        liveSendInput(ctx, game, 'place_rank', { slot: Number(btn.getAttribute('data-e04-rank')) }); sfx(ctx, 'stamp');
+      }));
       const di = areaEl.querySelector('#e04CtrlDial');
       if (di) di.addEventListener('input', () => {
         const now = Date.now();
@@ -3745,10 +4245,12 @@
       });
     }
 
-    if (liveDial) {
+    if (liveE04) {
       tr.onLive('stage_sync', (ev) => {
         if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e04Li.isHost) return;
+        const prevRound = e04Remote && e04Remote.round;
         e04Remote = ev.state || ev.publicPatch || e04Remote;
+        if (e04Remote && prevRound && e04Remote.round !== prevRound) e04DraftSubmitted = false;
         if (ev.privateState !== undefined) e04Priv = ev.privateState;
         renderE04Remote();
       }, ctx);
@@ -3758,7 +4260,26 @@
           if (ev.action === 'submit_clue' && ev.payload && ev.payload.clue) {
             clue = String(ev.payload.clue).slice(0, 60); editingClue = false; e04BroadcastHost(); render();
           } else if (ev.action === 'set_dial' && ev.payload && typeof ev.payload.value === 'number') {
-            needleVal = clamp(ev.payload.value, 0, 100); e04BroadcastHost(); render();
+            const v = clamp(ev.payload.value, 0, 100);
+            if (ev.fromId) e04GuessMap[ev.fromId] = { name: ev.fromName || 'P', value: v };
+            needleVal = v; e04BroadcastHost(); render();
+          } else if (ev.action === 'submit_herd' && ev.fromId && ev.payload && ev.payload.text) {
+            const tx = String(ev.payload.text).slice(0, 50);
+            e04MajById[ev.fromId] = { name: ev.fromName || 'P', val: tx };
+            const pIdx = names.indexOf(ev.fromName);
+            majEntries.push({ p: pIdx >= 0 ? pIdx : -1, name: ev.fromName || 'P', val: tx });
+            e04BroadcastHost(); render();
+          } else if (ev.action === 'submit_estimate' && ev.fromId && ev.payload && Number.isFinite(Number(ev.payload.value))) {
+            const val = Number(ev.payload.value);
+            e04EstById[ev.fromId] = { name: ev.fromName || 'P', val, wager: Number(ev.payload.wager || 0) };
+            const pIdx = names.indexOf(ev.fromName);
+            guesses.push({ playerIdx: pIdx >= 0 ? pIdx : 0, val, wager: Number(ev.payload.wager || 2) });
+            e04BroadcastHost(); render();
+          } else if (ev.action === 'place_rank' && ev.fromId && ev.payload && typeof ev.payload.slot === 'number') {
+            const si = clamp(ev.payload.slot, 0, slotCount - 1);
+            if (!e04RankById[ev.fromId]) e04RankById[ev.fromId] = { name: ev.fromName || 'P', slots: Array(slotCount).fill('') };
+            if (!e04RankById[ev.fromId].slots[si] && rankCurrent) e04RankById[ev.fromId].slots[si] = rankCurrent;
+            e04BroadcastHost(); render();
           }
         }, ctx);
       }
@@ -3771,7 +4292,7 @@
     }
 
     resetRound();
-    if (liveDial && e04Li.isHost) e04BroadcastHost();
+    if (liveE04 && e04Li.isHost) e04BroadcastHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 

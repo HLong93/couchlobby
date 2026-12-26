@@ -582,6 +582,84 @@
         roomLabel: "TABLE {code}",
       },
     },
+
+    v13: {
+      pillars: {
+        kicker: "Signature Showcase · Five Pillars",
+        title: "Our Five Live-Synced Party Pillars",
+        liveSyncBadge: "LIVE SYNC",
+        e01: {
+          name: "Social Deduction",
+          sub: "Sealed dossiers, clever cover stories, and dramatic dawn votes.",
+          cta: "Enter the Parlor",
+        },
+        e02: {
+          name: "Bluff & Comedy Stage",
+          sub: "Sharp wit duels, tug-of-war polls, and courtroom verdicts.",
+          cta: "Take the Mic",
+        },
+        e04: {
+          name: "Spectrum & Mind Games",
+          sub: "Sculpted brass dials, herd instincts, and precision estimates.",
+          cta: "Tune the Dial",
+        },
+        e06: {
+          name: "Team Word War Room",
+          sub: "Tactile letterpress grids, clue clashes, and lightning buzzers.",
+          cta: "Brief the Team",
+        },
+        e09: {
+          name: "Morning Chronicle Dailies",
+          sub: "Eight crisp daily puzzles with live multi-device race podiums.",
+          cta: "Open Chronicle",
+        },
+      },
+      night: {
+        playbill: "Tonight's Playbill",
+        actOfThree: "Act {act} of 3",
+        nextOnPlaybill: "Next on Tonight's Playbill",
+        standingsTitle: "Cumulative Night Standings",
+        printGazette: "Print Grand Night Gazette",
+        mvp: "Night MVP",
+        grandBanner: "GRAND NIGHT SPECIAL EDITION",
+      },
+      e01: {
+        placeSleuth: "Place Sleuth",
+        nightVillageNight: "Night Falls Over the Village",
+        nightVillageDawn: "Dawn Report — Somebody Lied",
+        nightVillageDay: "Town Square Vote",
+        oddQuestionOut: "Odd Question Out",
+      },
+      e02: {
+        mostLikely: "Most Likely Deck",
+        tugOfWar: "Split Dilemma Tug-of-War",
+        courtSustained: "SUSTAINED",
+        courtOverruled: "OVERRULED",
+        grandRoastDouble: "Grand Roast · 2× Points",
+      },
+      e04: {
+        theHerd: "The Herd",
+        blackSheep: "Black Sheep",
+        closerYear: "Closer Year Odometer",
+        blindTopTen: "Blind Top Ten Consensus",
+      },
+      e06: {
+        singleClueClash: "Single Clue Clash — Cancelled!",
+        forbiddenBuzz: "FORBIDDEN!",
+        foreheadGotIt: "GOT IT",
+        foreheadPass: "PASS",
+        autoAssignSpymasters: "Auto-Assign Spymasters",
+      },
+      daily: {
+        oneAway: "One Away!",
+        oneAwaySub: "Three of four belong together.",
+        liveRace: "Live Daily Race",
+        parTime: "Par Time",
+        personalBest: "Personal Best",
+        challengeFriend: "Challenge a Friend",
+        printGazette: "Print Gazette",
+      },
+    },
   };
 
   const zh = {
@@ -1154,6 +1232,84 @@
         editionSpecial: "午夜丝绒典藏号外",
         editionPrint: "棉浆新闻纸典藏版",
         roomLabel: "第 {code} 桌",
+      },
+    },
+
+    v13: {
+      pillars: {
+        kicker: "五大王牌 · 实时联机支柱",
+        title: "五大旗舰派对支柱",
+        liveSyncBadge: "实时联机",
+        e01: {
+          name: "社交推理",
+          sub: "火漆密件、机智掩饰与黎明公投。",
+          cta: "进入推理桌",
+        },
+        e02: {
+          name: "造梗与喜剧舞台",
+          sub: "机智擂台、拔河投票与幽默法庭宣判。",
+          cta: "接过麦克风",
+        },
+        e04: {
+          name: "光谱与读心局",
+          sub: "黄铜拨盘、群体心声与精准数值竞猜。",
+          cta: "转动刻度盘",
+        },
+        e06: {
+          name: "团队词阵战情室",
+          sub: "凸版词阵、撞词划销与禁词抢拍。",
+          cta: "部署情报组",
+        },
+        e09: {
+          name: "晨报每日专栏",
+          sub: "八款精巧晨题，支持多端无剧透实时竞速。",
+          cta: "展开晨报",
+        },
+      },
+      night: {
+        playbill: "今晚演出单",
+        actOfThree: "第 {act} / 3 幕",
+        nextOnPlaybill: "下一幕预告",
+        standingsTitle: "整晚累计积分榜",
+        printGazette: "印制整晚典藏号外",
+        mvp: "今晚 MVP",
+        grandBanner: "整晚盛典典藏号外",
+      },
+      e01: {
+        placeSleuth: "迷踪地点",
+        nightVillageNight: "夜幕降临村庄",
+        nightVillageDawn: "黎明快报——有人撒了谎",
+        nightVillageDay: "广场公投环节",
+        oddQuestionOut: "偏差问答",
+      },
+      e02: {
+        mostLikely: "谁最像牌",
+        tugOfWar: "二选分歧拔河",
+        courtSustained: "裁定成立",
+        courtOverruled: "裁定驳回",
+        grandRoastDouble: "终极吐槽局 · 双倍积分",
+      },
+      e04: {
+        theHerd: "多数派羊群",
+        blackSheep: "特立独行小黑羊",
+        closerYear: "年代里程表竞猜",
+        blindTopTen: "十强盲排共识",
+      },
+      e06: {
+        singleClueClash: "撞词作废——已划销！",
+        forbiddenBuzz: "踩中禁词！",
+        foreheadGotIt: "猜对了",
+        foreheadPass: "跳过",
+        autoAssignSpymasters: "随机指派队长",
+      },
+      daily: {
+        oneAway: "只差一个！",
+        oneAwaySub: "其中 3 个同属一组。",
+        liveRace: "实时每日竞速",
+        parTime: "标准用时",
+        personalBest: "个人最佳",
+        challengeFriend: "下战书给好友",
+        printGazette: "印制晨报号外",
       },
     },
   };

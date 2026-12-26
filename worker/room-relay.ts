@@ -110,7 +110,15 @@ const SOUNDBOARD_COOLDOWN_MS = 1200;
 
 const VALID_ROLES = new Set<RoomRole>(["host", "player", "tv", "audience"]);
 const VALID_SOUNDBOARD_CLIPS = new Set<string>(["rimshot", "crickets", "gavel", "gasp", "airhorn", "tada"]);
-const AUDIENCE_ACTIONS = new Set<string>(["vote_entry", "audience_vote", "nominate", "buzz_cheer"]);
+const AUDIENCE_ACTIONS = new Set<string>([
+  "vote_entry",
+  "audience_vote",
+  "nominate",
+  "buzz_cheer",
+  "vote_player",
+  "pick_side",
+  "court_verdict",
+]);
 const SLUG_ALIASES: Record<string, string> = {
   "quiz-showdown": "relay-trivia",
 };

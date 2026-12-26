@@ -1980,6 +1980,41 @@
       }
       return true;
     },
+    tileFlip: function () {
+      var j = pitchJitter();
+      playNoise({ duration: 0.026, filterType: 'bandpass', filterFreq: 1950 * j, filterQ: 1.9, volume: 0.11 });
+      playTone({ type: 'triangle', freq: 520 * j, endFreq: 210 * j, duration: 0.032, delay: 0.002, volume: 0.085, attack: 0.002 });
+    },
+    clashStrike: function () {
+      BGM.duck(280);
+      playNoise({ duration: 0.11, filterType: 'bandpass', filterFreq: 2800, filterQ: 1.1, volume: 0.14 });
+      playTone({ type: 'sawtooth', freq: 210, endFreq: 148, duration: 0.16, volume: 0.10, attack: 0.004 });
+      playTone({ type: 'triangle', freq: 296, endFreq: 196, duration: 0.16, delay: 0.02, volume: 0.09, attack: 0.004 });
+    },
+    owlGavel: function () {
+      BGM.duck(360);
+      playTone({ type: 'sine', freq: 184, endFreq: 56, duration: 0.13, delay: 0, volume: 0.24, attack: 0.002 });
+      playNoise({ duration: 0.048, delay: 0, filterType: 'bandpass', filterFreq: 720, filterQ: 1.9, volume: 0.17 });
+      playTone({ type: 'sine', freq: 172, endFreq: 52, duration: 0.15, delay: 0.18, volume: 0.22, attack: 0.002 });
+      playNoise({ duration: 0.052, delay: 0.18, filterType: 'bandpass', filterFreq: 660, filterQ: 1.9, volume: 0.16 });
+      playTone({ type: 'sine', freq: 880, duration: 0.22, delay: 0.20, volume: 0.04, attack: 0.01 });
+    },
+    herdCheer: function () {
+      BGM.duck(460);
+      var notes = [349.23, 440.0, 523.25, 698.46, 880.0];
+      for (var i = 0; i < notes.length; i++) {
+        playTone({ type: i % 2 === 0 ? 'triangle' : 'sine', freq: notes[i], duration: 0.34, delay: i * 0.055, volume: 0.095, attack: 0.012 });
+      }
+    },
+    blackSheep: function () {
+      BGM.duck(480);
+      var wah = [392.0, 349.23, 293.66, 246.94];
+      for (var i = 0; i < wah.length; i++) {
+        var last = i === wah.length - 1;
+        playTone({ type: 'sawtooth', freq: wah[i], endFreq: last ? wah[i] * 0.86 : wah[i] * 0.96, duration: last ? 0.34 : 0.13, delay: i * 0.125, volume: 0.068, attack: 0.015 });
+        playTone({ type: 'triangle', freq: wah[i] * 0.5, endFreq: last ? wah[i] * 0.43 : wah[i] * 0.48, duration: last ? 0.34 : 0.13, delay: i * 0.125, volume: 0.065, attack: 0.015 });
+      }
+    },
     heartbeat: function () {
       if (!getTensionAudio()) return;
       playTone({ type: 'sine', freq: 96, endFreq: 48, duration: 0.12, volume: 0.18, attack: 0.01 });
@@ -2655,8 +2690,36 @@
         hy += headStep;
       }
 
-      /* Horizontal divider below headline */
+      var hasNight = Boolean(o.nightSummary && Array.isArray(o.nightSummary.standings) && o.nightSummary.standings.length > 0);
+      var dailyGridLines = [];
+      if (Array.isArray(o.dailyGrid) && o.dailyGrid.length > 0) {
+        dailyGridLines = o.dailyGrid.map(function (row) { return String(row || ''); }).filter(Boolean);
+      } else if (typeof o.dailyGrid === 'string' && o.dailyGrid.trim().length > 0) {
+        dailyGridLines = o.dailyGrid.trim().split(/\r?\n/);
+      } else if (o.emojiGrid && String(o.emojiGrid).trim().length > 0) {
+        dailyGridLines = String(o.emojiGrid).trim().split(/\r?\n/);
+      }
+      var hasDailyCount = (typeof o.dailyCount === 'number' && isFinite(o.dailyCount) && o.dailyCount >= 0);
+
+      /* Horizontal divider below headline (plus optional GRAND NIGHT SPECIAL EDITION banner) */
       var bodyTop = Math.max(408, hy + 14);
+      if (hasNight) {
+        ctx.fillStyle = isPaper ? '#9E1F24' : '#F4C35C';
+        drawRoundedRect(ctx, 118, bodyTop - 6, W - 236, 44, 8);
+        ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = isPaper ? '#FFFDF8' : '#181123';
+        ctx.font = '800 19px ' + monoFont;
+        var nsTitle = String((isZh ? o.nightSummary.titleZh : o.nightSummary.titleEn) || (isZh ? '三幕盛典' : '3-ACT PLAYBILL')).toUpperCase().slice(0, 26);
+        ctx.fillText(
+          isZh
+            ? ('★ 今夜三幕盛典特刊 · ' + nsTitle + ' ★')
+            : ('★ GRAND NIGHT SPECIAL EDITION · ' + nsTitle + ' ★'),
+          W / 2,
+          bodyTop + 23
+        );
+        bodyTop += 48;
+      }
       ctx.strokeStyle = ruleCol;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -2699,14 +2762,14 @@
       ctx.fillText(String(o.statLabel || (isZh ? '本场高光成绩' : 'MATCH HIGHLIGHT')).toUpperCase(), lxCenter, statBoxY + 150);
 
       /* Sculpted Award Ribbon */
-      var awardTxt = String(o.awardTitle || (isZh ? '客厅焦点 MVP' : 'Parlor MVP'));
+      var awardTxt = String(o.awardTitle || (hasNight && o.nightSummary.mvp ? ((isZh ? '夜场 MVP · ' : 'NIGHT MVP · ') + o.nightSummary.mvp.name) : (isZh ? '客厅焦点 MVP' : 'Parlor MVP')));
       var ribY = statBoxY + 184;
       ctx.fillStyle = isPaper ? '#9E1F24' : '#F4C35C';
       drawRoundedRect(ctx, lxCenter - 196, ribY, 392, 48, 24);
       ctx.fill();
       ctx.fillStyle = isPaper ? '#FFFDF8' : '#181123';
       ctx.font = '700 21px ' + dispFont;
-      ctx.fillText('★  ' + awardTxt + '  ★', lxCenter, ribY + 32);
+      ctx.fillText('★  ' + awardTxt.slice(0, 24) + '  ★', lxCenter, ribY + 32);
 
       /* Grid / Highlights / Editorial Quote Box */
       var lowerLeftY = ribY + 78;
@@ -2718,18 +2781,37 @@
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      var hasGrid = Boolean(o.emojiGrid && String(o.emojiGrid).trim().length > 0);
-      if (hasGrid) {
+      var hasGrid = dailyGridLines.length > 0;
+      if (hasGrid || hasDailyCount) {
         ctx.fillStyle = muted;
         ctx.font = '700 17px ' + monoFont;
         ctx.fillText(isZh ? '战局轨迹' : 'BOARD DISPATCH', lxCenter, lowerLeftY + 36);
-        var gridLines = String(o.emojiGrid).trim().split(/\r?\n/).slice(0, 6);
-        var gLineH = Math.min(54, Math.floor((lowerLeftH - 80) / Math.max(1, gridLines.length)));
-        var gStartY = lowerLeftY + 70 + Math.floor((lowerLeftH - 96 - (gridLines.length - 1) * gLineH) / 2);
-        ctx.fillStyle = ink;
-        ctx.font = '600 32px "Segoe UI Emoji", "Apple Color Emoji", monospace';
-        for (var gl = 0; gl < gridLines.length; gl++) {
-          ctx.fillText(gridLines[gl], lxCenter, gStartY + gl * gLineH);
+        var reserveStampH = hasDailyCount ? 64 : 18;
+        if (hasGrid) {
+          var gridLines = dailyGridLines.slice(0, 6);
+          var availH = Math.max(80, lowerLeftH - 70 - reserveStampH);
+          var gLineH = Math.min(54, Math.floor(availH / Math.max(1, gridLines.length)));
+          var gStartY = lowerLeftY + 74 + Math.floor((availH - (gridLines.length - 1) * gLineH) / 2);
+          ctx.fillStyle = ink;
+          ctx.font = '600 32px "Segoe UI Emoji", "Apple Color Emoji", monospace';
+          for (var gl = 0; gl < gridLines.length; gl++) {
+            ctx.fillText(gridLines[gl], lxCenter, gStartY + gl * gLineH);
+          }
+        }
+        if (hasDailyCount) {
+          var dc = Math.max(0, Math.min(8, Math.floor(o.dailyCount)));
+          var barY = lowerLeftY + lowerLeftH - 56;
+          ctx.fillStyle = isPaper ? '#1B1410' : '#F4C35C';
+          drawRoundedRect(ctx, leftX + 26, barY, leftW - 52, 40, 8);
+          ctx.fill();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isPaper ? '#FBF7EE' : '#181123';
+          ctx.font = '800 18px ' + monoFont;
+          ctx.fillText(
+            isZh ? (dc + '/8 晨报进度') : (dc + '/8 MORNING CHRONICLE'),
+            lxCenter,
+            barY + 26
+          );
         }
       } else if (Array.isArray(o.highlights) && o.highlights.length > 0) {
         ctx.fillStyle = muted;
@@ -2772,7 +2854,13 @@
       ctx.textAlign = 'left';
       ctx.fillStyle = gold;
       ctx.font = '800 18px ' + monoFont;
-      ctx.fillText(isZh ? '官方桌榜记录' : 'OFFICIAL TABLE LEDGER', rightX, ry);
+      ctx.fillText(
+        hasNight
+          ? (isZh ? '三幕累计总榜 · MVP 加冕' : '3-ACT NIGHT STANDINGS · MVP')
+          : (isZh ? '官方桌榜记录' : 'OFFICIAL TABLE LEDGER'),
+        rightX,
+        ry
+      );
       ry += 12;
       ctx.strokeStyle = ruleCol;
       ctx.lineWidth = 1.2;
@@ -2782,18 +2870,25 @@
       ctx.stroke();
       ry += 22;
 
-      var hasPlayers = Array.isArray(o.players) && o.players.length > 0;
+      var ledgerRows = hasNight ? o.nightSummary.standings : null;
+      var hasPlayers = Boolean(ledgerRows && ledgerRows.length > 0) || (Array.isArray(o.players) && o.players.length > 0);
       if (hasPlayers) {
         var ranked = [];
-        for (var pi = 0; pi < o.players.length; pi++) {
-          var pObj = o.players[pi];
-          var pName = typeof pObj === 'string' ? pObj : (pObj.name || ('P' + (pi + 1)));
-          var pScore = (o.scores && typeof o.scores[pName] === 'number')
-            ? o.scores[pName]
-            : (typeof pObj === 'object' && typeof pObj.score === 'number' ? pObj.score : 0);
-          ranked.push({ name: pName, score: pScore });
+        if (ledgerRows && ledgerRows.length > 0) {
+          for (var nri = 0; nri < ledgerRows.length; nri++) {
+            ranked.push({ name: String(ledgerRows[nri].name || ('P' + (nri + 1))), score: Number(ledgerRows[nri].score) || 0 });
+          }
+        } else {
+          for (var pi = 0; pi < o.players.length; pi++) {
+            var pObj = o.players[pi];
+            var pName = typeof pObj === 'string' ? pObj : (pObj.name || ('P' + (pi + 1)));
+            var pScore = (o.scores && typeof o.scores[pName] === 'number')
+              ? o.scores[pName]
+              : (typeof pObj === 'object' && typeof pObj.score === 'number' ? pObj.score : 0);
+            ranked.push({ name: pName, score: pScore });
+          }
+          ranked.sort(function (a, b) { return b.score - a.score; });
         }
-        ranked.sort(function (a, b) { return b.score - a.score; });
         var maxScore = Math.max(1, ranked[0].score || 1);
         var showCount = Math.min(4, ranked.length);
         for (var rk = 0; rk < showCount; rk++) {

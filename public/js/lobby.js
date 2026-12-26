@@ -1,4 +1,4 @@
-/* CouchLobby 12.0 — Grand Velvet Parlor, Barnaby Owl Host, Live Soundboard, True Multi-Device Sync, Morning Chronicle & Gazette */
+/* CouchLobby 13.0 — Five-Pillar Western Ascendancy, 3-Act Night Showrunner, Morning Chronicle Live Race & Multi-Device Flagships */
 (function () {
   'use strict';
 
@@ -67,7 +67,93 @@
     '#2E9E68', '#6B9B3E', '#C98A2E', '#C96336', '#8C624A', '#5C6784'
   ];
 
-  const HEADLINER_SLUGS = ['word-mole', 'bluffopedia', 'mind-dial', 'daily-stars', 'agent-grid'];
+  const HEADLINER_SLUGS = ['word-mole', 'wit-duel', 'mind-dial', 'agent-grid', 'daily-stars'];
+  const PILLAR_ENGINES = new Set(['E01', 'E02', 'E04', 'E06', 'E09']);
+  const LIVE_SYNC_FALLBACK = new Set([
+    'word-mole', 'place-sleuth', 'night-village', 'odd-question-out',
+    'wit-duel', 'bluffopedia', 'most-likely-deck', 'split-dilemma', 'hot-take-court',
+    'mind-dial', 'majority-mind', 'closer-year', 'blind-top-ten',
+    'relay-trivia', 'flash-buzzer',
+    'agent-grid', 'single-clue-coop', 'forbidden-words', 'forehead-act',
+    'daily-five', 'daily-groups', 'daily-stars', 'daily-path', 'daily-target', 'daily-hive', 'daily-rarity', 'daily-mini',
+    'choice-wheel'
+  ]);
+  const isLiveSyncedSlug = slug => {
+    if (!slug) return false;
+    const live = LIVE();
+    if (live && typeof live.isSlugLiveSynced === 'function') {
+      try { return Boolean(live.isSlugLiveSynced(slug)); } catch (_) { /* fallback */ }
+    }
+    return LIVE_SYNC_FALLBACK.has(slug);
+  };
+  const FIVE_PILLARS = [
+    {
+      engine: 'E01', accent: '#1E4C7A', badgeEn: 'LIVE SYNC', badgeZh: '实时联机',
+      kickerEn: 'PILLAR 01 · E01', kickerZh: '支柱 01 · E01',
+      titleEn: 'Secret Identity & Bluff', titleZh: '秘密身份与欺诈',
+      subEn: 'Private roles, dawn village reveals & tense vote-outs.', subZh: '私密发牌、黎明晨报揭晓与紧张票选。',
+      ctaEn: 'Explore E01', ctaZh: '查看 E01',
+      chips: [
+        { slug: 'word-mole', labelEn: 'Word Mole', labelZh: '词海卧底' },
+        { slug: 'place-sleuth', labelEn: 'Place Sleuth', labelZh: '场景侦探' },
+        { slug: 'night-village', labelEn: 'Night Village', labelZh: '夜色村庄' },
+        { slug: 'odd-question-out', labelEn: 'Odd Question', labelZh: '异题潜伏' }
+      ]
+    },
+    {
+      engine: 'E02', accent: '#BE3325', badgeEn: 'LIVE SYNC', badgeZh: '实时联机',
+      kickerEn: 'PILLAR 02 · E02', kickerZh: '支柱 02 · E02',
+      titleEn: 'Comedy Quip & Crowd Vote', titleZh: '爆笑造梗与投票',
+      subEn: '2x Grand Roast finales, tug-of-war polls & courtroom gavels.', subZh: '双倍压轴梗战、拉锯民意与法庭裁决。',
+      ctaEn: 'Explore E02', ctaZh: '查看 E02',
+      chips: [
+        { slug: 'wit-duel', labelEn: 'Wit Duel', labelZh: '妙语对决' },
+        { slug: 'bluffopedia', labelEn: 'Bluffopedia', labelZh: '瞎编百科' },
+        { slug: 'most-likely-deck', labelEn: 'Most Likely', labelZh: '谁最可能' },
+        { slug: 'split-dilemma', labelEn: 'Split Dilemma', labelZh: '二选一拉锯' },
+        { slug: 'hot-take-court', labelEn: 'Hot Take Court', labelZh: '暴论法庭' }
+      ]
+    },
+    {
+      engine: 'E04', accent: '#C89B42', badgeEn: 'LIVE SYNC', badgeZh: '实时联机',
+      kickerEn: 'PILLAR 03 · E04', kickerZh: '支柱 03 · E04',
+      titleEn: 'Spectrum & Herd Mind', titleZh: '心电光谱与从众',
+      subEn: 'Ghost dial needles, herd clusters & blind consensus ranks.', subZh: '多端鬼影指针、多数派羊群与盲排共识。',
+      ctaEn: 'Explore E04', ctaZh: '查看 E04',
+      chips: [
+        { slug: 'mind-dial', labelEn: 'Mind Dial', labelZh: '心电拨盘' },
+        { slug: 'majority-mind', labelEn: 'Majority Mind', labelZh: '多数派' },
+        { slug: 'closer-year', labelEn: 'Closer Year', labelZh: '年份迫近' },
+        { slug: 'blind-top-ten', labelEn: 'Blind Top Ten', labelZh: '盲排十强' }
+      ]
+    },
+    {
+      engine: 'E06', accent: '#124D3A', badgeEn: 'LIVE SYNC', badgeZh: '实时联机',
+      kickerEn: 'PILLAR 04 · E06', kickerZh: '支柱 04 · E06',
+      titleEn: 'Spymaster Word Grids', titleZh: '密探词网与协作',
+      subEn: 'Private keycards, duplicate clue clashes & giant buzzer domes.', subZh: '私密密钥卡、撞词红线划除与禁词抢拍。',
+      ctaEn: 'Explore E06', ctaZh: '查看 E06',
+      chips: [
+        { slug: 'agent-grid', labelEn: 'Agent Grid', labelZh: '密探词网' },
+        { slug: 'single-clue-coop', labelEn: 'Single Clue', labelZh: '一词协作' },
+        { slug: 'forbidden-words', labelEn: 'Forbidden Words', labelZh: '禁词对决' },
+        { slug: 'forehead-act', labelEn: 'Forehead Act', labelZh: '额头猜词' }
+      ]
+    },
+    {
+      engine: 'E09', accent: '#5A3482', badgeEn: '8 DAILY + RACE', badgeZh: '8题+实时竞速',
+      kickerEn: 'PILLAR 05 · E09', kickerZh: '支柱 05 · E09',
+      titleEn: 'Morning Chronicle Dailies', titleZh: '晨报每日谜题',
+      subEn: 'Cotton-stock puzzles, 3D flips & spoiler-free live races.', subZh: '棉纸质感谜题、3D 翻牌与无剧透竞速。',
+      ctaEn: 'Explore E09', ctaZh: '查看 E09',
+      chips: [
+        { slug: 'daily-five', labelEn: 'Daily Five', labelZh: '每日五字' },
+        { slug: 'daily-groups', labelEn: 'Daily Groups', labelZh: '每日四组' },
+        { slug: 'daily-stars', labelEn: 'Daily Stars', labelZh: '每日星阵' },
+        { slug: 'daily-mini', labelEn: 'Daily Mini', labelZh: '每日小填' }
+      ]
+    }
+  ];
   const DAILY_GAMES = GAMES.filter(g => g.engine === 'E09');
   const DAILY_MOTIFS = {
     'daily-five': 'five',
@@ -97,6 +183,7 @@
   };
 
   const EDITION_STRIPES = {
+    'wit-duel': '#BE3325',
     'bluffopedia': '#BE3325',
     'mind-dial': '#C89B42',
     'daily-stars': '#432563',
@@ -105,22 +192,22 @@
 
   const MIXTAPES = [
     {
-      id: 'chaos', sideEn: 'SIDE A · 01', sideZh: 'A面 · 01', durEn: '18 min', durZh: '18 分钟',
-      titleKey: 'salon.mixtape1Title', titleEn: 'The Chaos Dinner Party', titleZh: '餐桌爆笑局',
-      subKey: 'salon.mixtape1Sub', subEn: 'Warm up with fast sketching, escalate with savage prompts, finish on the dial.', subZh: '速写破冰、脑洞造梗、心电拨盘压轴收尾。',
-      slugs: ['fake-stroke', 'wit-duel', 'mind-dial'], botMode: false
+      id: 'friday', sideEn: 'ACT 1–3 · 01', sideZh: '三幕夜 · 01', durEn: '18 min', durZh: '18 分钟',
+      titleKey: 'salon.mixtape1Title', titleEn: 'Friday Living-Room Showdown', titleZh: '周五客厅巅峰夜',
+      subKey: 'salon.mixtape1Sub', subEn: 'Start with secret word reads, escalate with sharp quips, peak on the dial.', subZh: '暗语卧底开场、妙语造梗升温、心电拨盘压轴。',
+      slugs: ['word-mole', 'wit-duel', 'mind-dial'], botMode: false
     },
     {
-      id: 'trust', sideEn: 'SIDE A · 02', sideZh: 'A面 · 02', durEn: '22 min', durZh: '22 分钟',
-      titleKey: 'salon.mixtape2Title', titleEn: 'Trust Nobody Night', titleZh: '谁在说谎夜',
-      subKey: 'salon.mixtape2Sub', subEn: 'Sealed dossiers, clever word clues, and one dramatic tabletop bluff showdown.', subZh: '火漆密件、暗语词网、外加一轮吹牛骰盅对决。',
-      slugs: ['word-mole', 'agent-grid', 'liar-dice-table'], botMode: false
+      id: 'spy', sideEn: 'ACT 1–3 · 02', sideZh: '三幕夜 · 02', durEn: '22 min', durZh: '22 分钟',
+      titleKey: 'salon.mixtape2Title', titleEn: 'Spy & Bluff Marathon', titleZh: '密探与欺诈马拉松',
+      subKey: 'salon.mixtape2Sub', subEn: 'Hunt the location spy, sell fake encyclopedia entries, crack the 25-card grid.', subZh: '追查场景密探、瞎编词条误导、破解 25 格情报网。',
+      slugs: ['place-sleuth', 'bluffopedia', 'agent-grid'], botMode: false
     },
     {
-      id: 'cozy', sideEn: 'SIDE A · 03', sideZh: 'A面 · 03', durEn: '15 min', durZh: '15 分钟',
-      titleKey: 'salon.mixtape3Title', titleEn: 'Cozy Two-Player Duel', titleZh: '双人惬意对弈',
-      subKey: 'salon.mixtape3Sub', subEn: 'Warm wooden boards, quick mind reads, and friendly bragging rights.', subZh: '胡桃木棋盘、默契刻度测试，轻松又上头。',
-      slugs: ['four-drop', 'mind-dial', 'flip-grid'], botMode: true
+      id: 'mindread', sideEn: 'ACT 1–3 · 03', sideZh: '三幕夜 · 03', durEn: '16 min', durZh: '16 分钟',
+      titleKey: 'salon.mixtape3Title', titleEn: 'Coffee to Midnight Mind-Read', titleZh: '晨报到午夜读心局',
+      subKey: 'salon.mixtape3Sub', subEn: 'Warm up on clever word groups, sync with the herd, survive the clue clash.', subZh: '四组词谜热身、多数派同频、协作避开撞词。',
+      slugs: ['daily-groups', 'majority-mind', 'single-clue-coop'], botMode: false
     }
   ];
 
@@ -142,11 +229,11 @@
   ];
 
   const MOODS = [
-    { id: 'laughs', mediaKey: 'mood_laughs', voiceKey: 'moods.laughs', titleEn: 'Chaos & Comedy', titleZh: '爆笑混乱局', subEn: 'Wild prompts, bluffs & bad drawings', subZh: '脑洞投票与离谱涂鸦', accent: '#BE3325', match: g => g.engine === 'E02' || g.engine === 'E03' },
-    { id: 'bluff', mediaKey: 'mood_bluff', voiceKey: 'moods.bluff', titleEn: 'Poker Faces Only', titleZh: '演技大赏', subEn: 'Hidden roles, alibis & sharp reads', subZh: '秘密身份与犀利审讯', accent: '#173256', match: g => g.engine === 'E01' || g.slug === 'bluffopedia' || g.slug === 'liar-dice-table' },
-    { id: 'brain', mediaKey: 'mood_brain', voiceKey: 'moods.brain', titleEn: 'Midnight Puzzles', titleZh: '深夜脑洞', subEn: 'Logic grids, stars & solo daily craft', subZh: '逻辑星阵与每日精解', accent: '#432563', match: g => g.engine === 'E06' || g.engine === 'E09' },
+    { id: 'bluff', mediaKey: 'mood_bluff', voiceKey: 'moods.bluff', titleEn: 'Identity & Bluff', titleZh: '身份与欺诈', subEn: 'Hidden moles, night villages & spy reads', subZh: '秘密身份、夜色村庄与审讯', accent: '#173256', match: g => g.engine === 'E01' || g.slug === 'liar-dice-table' },
+    { id: 'laughs', mediaKey: 'mood_laughs', voiceKey: 'moods.laughs', titleEn: 'Comedy & Crowd Vote', titleZh: '爆笑造梗局', subEn: 'Wild quips, court verdicts & bad drawings', subZh: '妙语造梗、暴论法庭与涂鸦', accent: '#BE3325', match: g => g.engine === 'E02' || g.engine === 'E03' },
+    { id: 'quick', mediaKey: 'mood_quick', voiceKey: 'moods.quick', titleEn: 'Spectrum & Herd Mind', titleZh: '光谱与从众', subEn: 'Mind dials, herd matches & fast buzzers', subZh: '心电拨盘、多数派与抢答', accent: '#AE6A10', match: g => g.engine === 'E04' || g.engine === 'E05' },
+    { id: 'brain', mediaKey: 'mood_brain', voiceKey: 'moods.brain', titleEn: 'Word Grids & Dailies', titleZh: '词网与晨报', subEn: 'Spymaster grids, clashes & 8 daily puzzles', subZh: '密探词网、撞词与每日精解', accent: '#432563', match: g => g.engine === 'E06' || g.engine === 'E09' },
     { id: 'boards', mediaKey: 'mood_boards', voiceKey: 'moods.boards', titleEn: 'Velvet Table Classics', titleZh: '丝绒桌面经典', subEn: 'Sharp duels, cards & rolling dice', subZh: '棋盘对决与纸牌骰子', accent: '#124D3A', match: g => g.engine === 'E07' || g.engine === 'E08' },
-    { id: 'quick', mediaKey: 'mood_quick', voiceKey: 'moods.quick', titleEn: 'Five-Minute Sparks', titleZh: '五分钟点火', subEn: 'Instant buzzers & fast warmups', subZh: '闪电抢答与快节奏热身', accent: '#AE6A10', match: g => g.engine === 'E05' || g.engine === 'E04' },
     { id: 'host', mediaKey: 'mood_host', voiceKey: 'moods.host', titleEn: "The Showrunner's Kit", titleZh: '主持神器箱', subEn: 'Wheels, brackets, timers & icebreakers', subZh: '转盘对阵与聚会工具', accent: '#9C3F23', match: g => g.engine === 'E10' }
   ];
 
@@ -1301,13 +1388,14 @@
 
   function tileHtml(g, extraClass, showPlayPill) {
     const th = gameTheme(g);
+    const liveSynced = isLiveSyncedSlug(g.slug);
     return `
       <button type="button" class="cl-game-card cl-tile cl-tilt-card ${extraClass || ''}" data-slug="${esc(g.slug)}" data-engine="${esc(g.engine)}" data-icon="${esc(iconKeyOf(g))}" style="--accent:${th.accent};--accent-soft:${th.soft};--accent-card:${th.card};--accent-card-hi:${th.cardHi};">
         <div class="cl-tile-art">${cardArt(g)}${showPlayPill ? `<span class="cl-bento-play-pill">${esc(t('Play','开玩'))}</span>` : ''}</div>
         <div class="cl-tile-meta">
           <div class="cl-tile-title">${esc(gameTitle(g))}</div>
           <div class="cl-tile-cue">${esc(cueText(g))}</div>
-          <div class="cl-tile-players">${esc(formatPlayers(g))}</div>
+          <div class="cl-tile-players" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;"><span>${esc(formatPlayers(g))}</span>${liveSynced ? `<span class="cl-live-sync-badge">${esc(g.engine === 'E09' ? t('DAILY','晨报') : v('v13.pillars.liveBadge','LIVE SYNC','实时联机'))}</span>` : ''}</div>
         </div>
       </button>
     `;
@@ -1341,27 +1429,32 @@
     });
     if (f.sort === 'alpha') rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name));
     else if (f.sort === 'quick') rows = rows.slice().sort((a, b) => (a.minPlayers - b.minPlayers) || a.name.localeCompare(b.name));
-    else rows = rows.slice().sort((a, b) => (a.batch === 'P0' ? 0 : 1) - (b.batch === 'P0' ? 0 : 1));
+    else {
+      const rank = g => (isLiveSyncedSlug(g.slug) ? 0 : PILLAR_ENGINES.has(g.engine) ? 1 : g.batch === 'P0' ? 2 : 3);
+      rows = rows.slice().sort((a, b) => (rank(a) - rank(b)) || ((a.batch === 'P0' ? 0 : 1) - (b.batch === 'P0' ? 0 : 1)));
+    }
     return rows;
   }
   const isHubFiltered = () => Boolean(ui.filters.q.trim() || ui.filters.who !== 'ALL' || ui.filters.eng !== 'ALL' || ui.filters.mood !== 'ALL');
 
+  function rankActCandidate(g) {
+    return (isLiveSyncedSlug(g.slug) ? 0 : 2) + (PILLAR_ENGINES.has(g.engine) ? 0 : 2) + (g.batch === 'P0' ? 0 : 1);
+  }
   function buildPlaylist(prefs) {
     let pool = GAMES.slice();
     if (prefs.size === '2') pool = pool.filter(g => g.minPlayers <= 2 && g.maxPlayers >= 2);
     else if (prefs.size === '3-4') pool = pool.filter(g => g.minPlayers <= 4 && g.maxPlayers >= 3);
     else pool = pool.filter(g => g.maxPlayers >= 5);
     if (prefs.setting === 'phone') { const pp = pool.filter(g => Array.isArray(g.modes) && g.modes.includes('pass_and_play')); if (pp.length >= 3) pool = pp; }
-    const byEng = engs => pool.filter(g => engs.includes(g.engine));
-    const sets = prefs.vibe === 'laughs' ? [byEng(['E03','E10','E05']), byEng(['E02']), byEng(['E04','E05'])]
-      : prefs.vibe === 'deduction' ? [byEng(['E06','E04']), byEng(['E01']), byEng(['E07','E02'])]
-      : prefs.vibe === 'chill' ? [byEng(['E09','E06']), byEng(['E04','E08']), byEng(['E06','E07'])]
-      : [byEng(['E05','E10']), byEng(['E04','E03']), byEng(['E05','E07'])];
+    const byEng = engs => pool.filter(g => engs.includes(g.engine)).sort((a, b) => rankActCandidate(a) - rankActCandidate(b));
+    const sets = prefs.vibe === 'laughs' ? [byEng(['E01','E04']), byEng(['E02']), byEng(['E04','E06'])]
+      : prefs.vibe === 'deduction' ? [byEng(['E06','E04']), byEng(['E01']), byEng(['E02','E09'])]
+      : prefs.vibe === 'chill' ? [byEng(['E09','E06']), byEng(['E04','E02']), byEng(['E06','E01'])]
+      : [byEng(['E01','E04']), byEng(['E02','E06']), byEng(['E04','E09'])];
     const usedIcons = new Set(), usedSlugs = new Set();
     return sets.map(arr => {
       const filtered = arr.filter(g => !usedSlugs.has(g.slug) && !usedIcons.has(iconKeyOf(g)));
-      const p0 = filtered.filter(g => g.batch === 'P0');
-      const choice = p0[0] || filtered[0] || GAMES.find(g => !usedSlugs.has(g.slug)) || GAMES[0];
+      const choice = filtered[0] || GAMES.find(g => !usedSlugs.has(g.slug) && isLiveSyncedSlug(g.slug)) || GAMES.find(g => !usedSlugs.has(g.slug)) || GAMES[0];
       usedSlugs.add(choice.slug); usedIcons.add(iconKeyOf(choice));
       return choice;
     });
@@ -1387,16 +1480,15 @@
     else if (p.crew === '3-5') pool = pool.filter(g => g.minPlayers <= 5 && g.maxPlayers >= 3);
     else pool = pool.filter(g => g.maxPlayers >= 6);
     if (pool.length < 3) pool = GAMES.slice();
-    const byEng = engs => pool.filter(g => engs.includes(g.engine));
-    const acts = p.vibe === 'icebreaker' ? [byEng(['E10','E05']), byEng(['E03','E02']), byEng(['E04','E01'])]
-      : p.vibe === 'brainy' ? [byEng(['E06','E09']), byEng(['E04','E08']), byEng(['E01','E07'])]
-      : p.vibe === 'chill' ? [byEng(['E09','E06']), byEng(['E08','E04']), byEng(['E07','E10'])]
-      : [byEng(['E03','E05','E10']), byEng(['E02']), byEng(['E04','E07'])];
+    const byEng = engs => pool.filter(g => engs.includes(g.engine)).sort((a, b) => rankActCandidate(a) - rankActCandidate(b));
+    const acts = p.vibe === 'icebreaker' ? [byEng(['E09','E06']), byEng(['E02','E01']), byEng(['E04'])]
+      : p.vibe === 'brainy' ? [byEng(['E06','E09']), byEng(['E04']), byEng(['E01','E02'])]
+      : p.vibe === 'chill' ? [byEng(['E09']), byEng(['E04','E06']), byEng(['E01','E02'])]
+      : [byEng(['E01','E06']), byEng(['E02']), byEng(['E04'])];
     const used = new Set(), usedIcons = new Set();
     return acts.map(arr => {
       const cands = arr.filter(g => !used.has(g.slug) && !usedIcons.has(iconKeyOf(g)));
-      const p0 = cands.filter(g => g.batch === 'P0');
-      const pickG = p0[0] || cands[0] || pool.find(g => !used.has(g.slug)) || GAMES[0];
+      const pickG = cands[0] || pool.find(g => !used.has(g.slug) && isLiveSyncedSlug(g.slug)) || pool.find(g => !used.has(g.slug)) || GAMES[0];
       used.add(pickG.slug); usedIcons.add(iconKeyOf(pickG));
       return pickG;
     });
@@ -1474,6 +1566,7 @@
       const th = gameTheme(g);
       const stripe = EDITION_STRIPES[g.slug] || '#C89B42';
       const num = `NO. 0${idx + 2}`;
+      const liveSynced = isLiveSyncedSlug(g.slug);
       return `
         <button type="button" class="cl-game-card cl-tile cl-tilt-card" data-slug="${esc(g.slug)}" data-engine="${esc(g.engine)}" data-icon="${esc(iconKeyOf(g))}" style="--accent:${th.accent};--accent-soft:${th.soft};--accent-card:${th.card};--accent-card-hi:${th.cardHi};">
           <span class="cl-edition-stripe" style="background:${stripe};" aria-hidden="true"></span>
@@ -1482,7 +1575,7 @@
           <div class="cl-tile-meta">
             <div class="cl-tile-title">${esc(gameTitle(g))}</div>
             <div class="cl-tile-cue">${esc(cueText(g))}</div>
-            <div class="cl-tile-players">${esc(formatPlayers(g))}</div>
+            <div class="cl-tile-players" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;"><span>${esc(formatPlayers(g))}</span>${liveSynced ? `<span class="cl-live-sync-badge">${esc(g.engine === 'E09' ? t('DAILY','晨报') : v('v13.pillars.liveBadge','LIVE SYNC','实时联机'))}</span>` : ''}</div>
           </div>
         </button>
       `;
@@ -1551,6 +1644,35 @@
           })()}
         </section>
 
+        <section class="cl-pillars-band" data-band="pillars" aria-label="${esc(v('v13.pillars.title','Five Pillars of Game Night','聚会五大支柱'))}">
+          <div class="cl-band-head">
+            <div class="cl-band-head-copy">
+              <span class="cl-band-kicker">${esc(v('v13.pillars.kicker','00 · Live Multi-Device Flagships','00 · 多端实时五大支柱'))}</span>
+              <h2 class="cl-band-title">${esc(v('v13.pillars.title','Five Pillars of Game Night','聚会五大支柱'))}</h2>
+            </div>
+          </div>
+          <div class="cl-pillars-grid">
+            ${FIVE_PILLARS.map(pl => {
+              const cnt = GAMES.filter(g => g.engine === pl.engine).length;
+              return `
+                <article class="cl-pillar-card" style="--pillar-accent:${pl.accent};">
+                  <span class="cl-pillar-stripe" style="background:${pl.accent};" aria-hidden="true"></span>
+                  <div class="cl-pillar-top" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <span class="cl-pillar-kicker">${esc(t(pl.kickerEn, pl.kickerZh))}</span>
+                    <span class="cl-live-sync-badge">${esc(t(pl.badgeEn, pl.badgeZh))}</span>
+                  </div>
+                  <h3 class="cl-pillar-title">${esc(t(pl.titleEn, pl.titleZh))}</h3>
+                  <p class="cl-pillar-sub">${esc(t(pl.subEn, pl.subZh))}</p>
+                  <div class="cl-pillar-chips">
+                    ${pl.chips.map(ch => `<button type="button" class="cl-pillar-chip" data-pillar-launch="${esc(ch.slug)}">${esc(t(ch.labelEn, ch.labelZh))}</button>`).join('')}
+                  </div>
+                  <button type="button" class="cl-pillar-cta" data-pillar-filter="${esc(pl.engine)}">${esc(t(`${pl.ctaEn} (${cnt})`, `${pl.ctaZh} (${cnt})`))} →</button>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
         <section class="cl-salon-band" data-shelf="headliners">
           <div class="cl-band-head">
             <div class="cl-band-head-copy">
@@ -1563,7 +1685,7 @@
             ${featHead ? (() => {
               const featBg = heroUri(`hero_${featHead.slug.replace(/-/g, '_')}`) || heroUri('hero_word_mole') || heroUri('hero_lounge');
               const ctaLabel = featHead.slug === 'word-mole' ? t('Open Case Desk','打开案卷台') : t(`Play ${featHead.name}`,`开玩 ${gameTitle(featHead)}`);
-              return `<button type="button" class="cl-bento-feature cl-tilt-card" data-slug="${esc(featHead.slug)}" data-engine="${esc(featHead.engine)}" data-icon="${esc(iconKeyOf(featHead))}" style="--accent:${gameTheme(featHead).accent};--accent-card:${gameTheme(featHead).card};--accent-card-hi:${gameTheme(featHead).cardHi};">${featBg ? `<img class="cl-bento-feat-bg" src="${featBg}" alt="" loading="lazy" decoding="async">` : ''}<div class="cl-bento-feat-scrim" aria-hidden="true"></div><span class="cl-edition-num">NO. 01</span><div class="cl-bento-mini-ico">${cardArt(featHead)}</div><div class="cl-bento-feat-body"><div style="font-size:11.5px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#F4C35C;">${esc(cueText(featHead))} · ${esc(formatPlayers(featHead))}</div><h3>${esc(gameTitle(featHead))}</h3><p>${esc(state.lang==='zh'?featHead.zhSummary:featHead.tagline)}</p><span class="cl-bento-cta-pill cl-btn-gold cl-btn-3d">${esc(ctaLabel)}</span></div></button>`;
+              return `<button type="button" class="cl-bento-feature cl-tilt-card" data-slug="${esc(featHead.slug)}" data-engine="${esc(featHead.engine)}" data-icon="${esc(iconKeyOf(featHead))}" style="--accent:${gameTheme(featHead).accent};--accent-card:${gameTheme(featHead).card};--accent-card-hi:${gameTheme(featHead).cardHi};">${featBg ? `<img class="cl-bento-feat-bg" src="${featBg}" alt="" loading="lazy" decoding="async">` : ''}<div class="cl-bento-feat-scrim" aria-hidden="true"></div><span class="cl-edition-num">NO. 01</span><div class="cl-bento-mini-ico">${cardArt(featHead)}</div><div class="cl-bento-feat-body"><div style="font-size:11.5px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#F4C35C;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>${esc(cueText(featHead))} · ${esc(formatPlayers(featHead))}</span>${isLiveSyncedSlug(featHead.slug)?`<span class="cl-live-sync-badge">${esc(featHead.engine==='E09'?t('DAILY CHRONICLE','晨报'):v('v13.pillars.liveBadge','LIVE SYNC','实时联机'))}</span>`:''}</div><h3>${esc(gameTitle(featHead))}</h3><p>${esc(state.lang==='zh'?featHead.zhSummary:featHead.tagline)}</p><span class="cl-bento-cta-pill cl-btn-gold cl-btn-3d">${esc(ctaLabel)}</span></div></button>`;
             })() : ''}
             <div class="cl-bento-quad">${quadHeads.map((g, i) => quadEditionHtml(g, i)).join('')}</div>
           </div>
@@ -1688,7 +1810,8 @@
             const m = ART.ENGINE_META && ART.ENGINE_META[id];
             const lbl = id === 'ALL' ? t('All','全部') : (m ? (state.lang==='zh' ? m.shortZh : m.shortEn) : id);
             const catCount = id === 'ALL' ? GAMES.length : GAMES.filter(g => g.engine === id).length;
-            return `<button type="button" class="cl-cat-tab ${f.eng===id?'is-active':''}" data-cat-tab="${id}" role="tab" aria-selected="${f.eng===id?'true':'false'}">${esc(lbl)} <span class="cl-cat-count" style="opacity:0.65;font-variant-numeric:tabular-nums;">${catCount}</span></button>`;
+            const isPillar = PILLAR_ENGINES.has(id);
+            return `<button type="button" class="cl-cat-tab ${f.eng===id?'is-active':''} ${isPillar?'is-pillar':''}" data-cat-tab="${id}" role="tab" aria-selected="${f.eng===id?'true':'false'}">${isPillar?'<span aria-hidden="true" style="color:#F4C35C;margin-right:3px;">★</span>':''}${esc(lbl)} <span class="cl-cat-count" style="opacity:0.65;font-variant-numeric:tabular-nums;">${catCount}</span></button>`;
           }).join('')}
         </div>
         <div class="cl-catalog-grid cl-tile-grid" id="catalogGrid">${catalogRows.length ? catalogRows.map(g => tileHtml(g,'gcard')).join('') : `<div class="cl-empty-box"><p style="margin:0 0 12px;">${esc(t('No matching games found.','没有找到匹配的游戏。'))}</p><button type="button" class="cl-cta-secondary" id="emptyResetBtn" style="width:auto;padding:0 22px;">${esc(t('Show all 100 games','显示全部 100 款'))}</button></div>`}</div>
@@ -1756,15 +1879,29 @@
     if (bandGauntlet) bandGauntlet.onclick = () => { ui.dailyGauntlet = true; ui.playlist = null; safeSFX.fanfare(); launchGame(firstUnsolved, false); };
     const openCustomMix = document.getElementById('openCustomMixtapeBtn');
     if (openCustomMix) openCustomMix.onclick = () => { safeSFX.spin(); openOverlay({ type: 'concierge' }); };
+    lobby.querySelectorAll('[data-pillar-launch]').forEach(btn => {
+      btn.onclick = () => {
+        const g = GAMES.find(x => x.slug === btn.dataset.pillarLaunch);
+        if (g) { safeSFX.press(); launchGame(g, false); }
+      };
+    });
+    lobby.querySelectorAll('[data-pillar-filter]').forEach(btn => {
+      btn.onclick = () => {
+        safeSFX.tap();
+        ui.filters.eng = btn.dataset.pillarFilter;
+        ui.filters.mood = 'ALL';
+        ui.filters.who = 'ALL';
+        renderLobby();
+        const catEl = document.getElementById('allCatalogSec');
+        if (catEl) catEl.scrollIntoView({ behavior: 'smooth' });
+      };
+    });
     lobby.querySelectorAll('[data-mixtape-idx]').forEach(btn => {
       btn.onclick = () => {
         const mx = MIXTAPES[Number(btn.dataset.mixtapeIdx) || 0];
         const list = mx.slugs.map(s => GAMES.find(g => g.slug === s)).filter(Boolean);
         if (!list.length) return;
-        ui.playlist = { games: list, index: 0 };
-        ui.dailyGauntlet = false;
-        safeSFX.fanfare();
-        launchGame(list[0], Boolean(mx.botMode));
+        startNightPlaylist(list, mx, Boolean(mx.botMode));
       };
     });
     lobby.querySelectorAll('[data-ft-tab]').forEach(btn => {
@@ -1797,10 +1934,7 @@
     if (concStart) concStart.onclick = () => {
       const trio = buildConcierge3Act(ui.conciergeBar);
       if (!trio.length) return;
-      ui.playlist = { games: trio, index: 0 };
-      ui.dailyGauntlet = false;
-      safeSFX.fanfare();
-      launchGame(trio[0], ui.conciergeBar.crew === '1' || ui.conciergeBar.crew === '2');
+      startNightPlaylist(trio, { id: 'concierge', titleEn: "Tonight's Playbill", titleZh: '今晚三幕剧目' }, ui.conciergeBar.crew === '1' || ui.conciergeBar.crew === '2');
     };
 
     const ddTypeBtn = document.getElementById('ddTypeBtn'), ddSortBtn = document.getElementById('ddSortBtn');
@@ -2707,13 +2841,10 @@
       document.getElementById('ovClose').onclick = closeOverlay;
       root.querySelectorAll('[data-cs]').forEach(btn => { btn.onclick = () => { ui.conciergePrefs[btn.dataset.cs] = btn.dataset.cv; safeSFX.tap(); renderOverlay(); }; });
       document.getElementById('startPlaylistBtn').onclick = () => {
-        ui.playlist = { games: list, index: 0 };
-        ui.dailyGauntlet = false;
         safeSFX.fanfare();
         closeOverlay();
         if (p.setting === 'tv') toggleTvMode(true);
-        const useBots = p.size === '2';
-        launchGame(list[0], useBots);
+        startNightPlaylist(list, { id: 'concierge-modal', titleEn: "Tonight's Game Night", titleZh: '今晚聚会三幕局' }, p.size === '2');
       };
       return;
     }
@@ -3061,7 +3192,7 @@
       root.innerHTML = `<div class="cl-sheet-backdrop" id="ovBackdrop"><div class="cl-modal-card cl-leave-sheet" role="dialog" aria-modal="true" style="max-width:380px;text-align:center;"><h2 style="margin:0 0 8px;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:24px;">${esc(t('Leave this game?','要退出本局吗？'))}</h2><p style="margin:0 0 18px;font-size:14px;color:var(--cl-muted);">${esc(t('Your current round progress will reset if you head back.','返回大厅将重置当前回合进度。'))}</p><div class="cl-cta-stack"><button type="button" class="cl-cta-gold" id="leaveKeepBtn">${esc(t('Keep playing','继续游戏'))}</button><button type="button" class="cl-cta-secondary" id="leaveExitBtn">${esc(t('Leave game','返回大厅'))}</button></div></div></div>`;
       document.getElementById('ovBackdrop').onclick = e => { if (e.target.id === 'ovBackdrop') closeOverlay(); };
       document.getElementById('leaveKeepBtn').onclick = () => { safeSFX.tap(); closeOverlay(); };
-      document.getElementById('leaveExitBtn').onclick = () => { safeSFX.tap(); ui.playlist = null; ui.dailyGauntlet = false; closeOverlay(); exitToHub(); };
+      document.getElementById('leaveExitBtn').onclick = () => { safeSFX.tap(); ui.playlist = null; ui.dailyGauntlet = false; clearNightSessionSafe(); closeOverlay(); exitToHub(); };
     }
   }
 
@@ -3120,17 +3251,122 @@
     return `<div class="cl-host-mini" style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;"><div style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="cl-crew-stack">${crewHtml}</span><span style="font-weight:700;letter-spacing:0.1em;font-variant-numeric:tabular-nums;">${esc(state.roomCode)}</span></div><span style="color:var(--cl-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nextPl?esc(t(`Next: ${nextPl.name}`,`下局：${gameTitle(nextPl)}`)):esc(t(`${state.players.length} players`,`${state.players.length} 位玩家`))}</span></div>`;
   }
 
+  function scoresByNameFrom(roster, scoresArr) {
+    const out = {};
+    (roster || []).forEach((name, idx) => {
+      const key = String(name || `Player ${idx + 1}`).trim();
+      if (!key) return;
+      const val = Number(scoresArr && scoresArr[idx]);
+      out[key] = Number.isFinite(val) ? Math.round(val) : 0;
+    });
+    return out;
+  }
+  function clearNightSessionSafe() {
+    const api = V10();
+    if (api && typeof api.clearNightSession === 'function') {
+      try { api.clearNightSession(); } catch (_) { /* optional */ }
+    }
+  }
+  function startNightPlaylist(list, mixtapeMeta, botMode) {
+    const mx = mixtapeMeta || { id: 'night', titleEn: "Tonight's Playbill", titleZh: '今晚三幕剧目' };
+    ui.playlist = { games: list.slice(), index: 0, mixtape: mx };
+    ui.dailyGauntlet = false;
+    const api = V10();
+    if (api && typeof api.startNightSession === 'function') {
+      try {
+        api.startNightSession({
+          id: mx.id || 'night',
+          titleEn: mx.titleEn || "Tonight's Playbill",
+          titleZh: mx.titleZh || '今晚三幕剧目',
+          slugs: list.map(g => g.slug),
+          titles: list.map(g => gameTitle(g)),
+          totalActs: list.length
+        });
+      } catch (_) { /* optional */ }
+    }
+    safeSFX.fanfare();
+    launchGame(list[0], Boolean(botMode));
+  }
+  function recordAndGetNightSummary(g, roster, scoresArr) {
+    if (!ui.playlist || !Array.isArray(ui.playlist.games) || !ui.playlist.games.length) return null;
+    const api = V10();
+    const sMap = scoresByNameFrom(roster, scoresArr);
+    if (api && typeof api.recordNightAct === 'function') {
+      try { api.recordNightAct(g.slug, sMap); } catch (_) { /* optional */ }
+    }
+    if (api && typeof api.getNightSummary === 'function') {
+      try {
+        const sum = api.getNightSummary();
+        if (sum && typeof sum === 'object') return sum;
+      } catch (_) { /* optional */ }
+    }
+    const standings = Object.entries(sMap).map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+    return {
+      titleEn: (ui.playlist.mixtape && ui.playlist.mixtape.titleEn) || "Tonight's Playbill",
+      titleZh: (ui.playlist.mixtape && ui.playlist.mixtape.titleZh) || '今晚三幕剧目',
+      actsCompleted: ui.playlist.index + 1,
+      totalActs: ui.playlist.games.length,
+      standings,
+      mvp: standings[0] ? standings[0].name : ''
+    };
+  }
+  function mountPlaybillCeremonyBar(g, nightSummary, nextGame, finalPlayers, finalScores) {
+    setTimeout(() => {
+      const card = document.querySelector('.cl-story-modal, .cl-victory-card, .cl-ceremony-card, [data-role="victory-ceremony"], .cl-modal-card');
+      if (!card || card.querySelector('.cl-playbill-next-bar')) return;
+      const bar = document.createElement('div');
+      bar.className = 'cl-playbill-next-bar';
+      const standings = (nightSummary && Array.isArray(nightSummary.standings)) ? nightSummary.standings.slice(0, 4) : [];
+      const actNum = ui.playlist ? ui.playlist.index + 1 : 1;
+      const totalActs = ui.playlist ? ui.playlist.games.length : 3;
+      const standingsHtml = standings.length
+        ? `<div class="cl-playbill-standings" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;">${standings.map((r, i) => `<span>${i === 0 ? '👑 ' : ''}${esc(r.name)} <strong>${esc(String(r.total != null ? r.total : r.score || 0))}</strong></span>`).join(' · ')}</div>`
+        : '';
+      bar.innerHTML = `
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#F4C35C;">${esc(t(`Act ${actNum} of ${totalActs} · Cumulative Night Standings`, `第 ${actNum}/${totalActs} 幕 · 整夜累计总榜`))}</div>
+        ${standingsHtml}
+        ${nextGame
+          ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d cl-btn-sm" id="clPlaybillNextBtn">${esc(t(`Next on Tonight's Playbill: ${nextGame.name}`, `下一幕剧目：${gameTitle(nextGame)}`))} ›</button>`
+          : `<button type="button" class="cl-btn cl-btn-gold cl-btn-3d cl-btn-sm" id="clGrandGazetteBtn">📰 ${esc(t('Print Grand Night Gazette', '打印整夜特别号外'))}</button>`}
+      `;
+      card.appendChild(bar);
+      const nb = bar.querySelector('#clPlaybillNextBtn');
+      if (nb && nextGame) nb.onclick = () => {
+        const backdrop = card.closest('.cl-story-backdrop, .cl-modal-backdrop, .cl-sheet-backdrop, .cl-victory-backdrop');
+        if (backdrop) backdrop.remove();
+        ui.playlist.index += 1;
+        safeSFX.fanfare();
+        launchGame(nextGame, Boolean(ui.botMode));
+      };
+      const gb = bar.querySelector('#clGrandGazetteBtn');
+      if (gb) gb.onclick = () => {
+        if (ART.downloadBragCard && typeof ART.downloadBragCard === 'function') {
+          ART.downloadBragCard({
+            gameName: (nightSummary && (state.lang === 'zh' ? nightSummary.titleZh : nightSummary.titleEn)) || gameTitle(g),
+            players: finalPlayers,
+            scores: finalScores,
+            roomCode: getActiveRoomCode(),
+            nightSummary,
+            superlatives: computeGameSuperlatives(g, finalPlayers, finalScores),
+            lang: state.lang,
+            world: worldFor(g)
+          });
+        }
+      };
+    }, 30);
+  }
+
   function renderPlaylistBar() {
     const stage = document.getElementById('stageView'); if (!stage) return;
     const existing = document.getElementById('clPlaylistBar');
     if (!ui.playlist || !Array.isArray(ui.playlist.games) || !ui.playlist.games.length) { if (existing) existing.remove(); return; }
     const { games, index } = ui.playlist, nextGame = games[index + 1];
     const bar = existing || document.createElement('div'); bar.id = 'clPlaylistBar'; bar.className = 'cl-playlist-bar';
-    bar.innerHTML = `<span>${esc(t(`Game Night · ${index+1} of ${games.length}`,`聚会歌单 · 第 ${index+1}/${games.length} 局`))}</span>${nextGame?`<button type="button" class="cl-playlist-next" id="plNextBtn">${esc(t(`Next: ${nextGame.name} ›`,`下一局：${gameTitle(nextGame)} ›`))}</button>`:`<button type="button" class="cl-playlist-next" id="plDoneBtn">${esc(t('Finish Night ✓','结束聚会 ✓'))}</button>`}`;
+    bar.innerHTML = `<span>${esc(t(`Act ${index+1} of ${games.length} · Tonight's Playbill`,`第 ${index+1}/${games.length} 幕 · 今晚剧目`))}</span>${nextGame?`<button type="button" class="cl-playlist-next" id="plNextBtn">${esc(t(`Next: ${nextGame.name} ›`,`下一幕：${gameTitle(nextGame)} ›`))}</button>`:`<button type="button" class="cl-playlist-next" id="plDoneBtn">${esc(t('Finish Night ✓','结束聚会 ✓'))}</button>`}`;
     if (!existing) stage.prepend(bar);
     const nb = document.getElementById('plNextBtn'), db = document.getElementById('plDoneBtn');
-    if (nb) nb.onclick = () => { ui.playlist.index += 1; safeSFX.fanfare(); launchGame(nextGame, true); };
-    if (db) db.onclick = () => { ui.playlist = null; safeSFX.win(); exitToHub(); };
+    if (nb) nb.onclick = () => { ui.playlist.index += 1; safeSFX.fanfare(); launchGame(nextGame, Boolean(ui.botMode)); };
+    if (db) db.onclick = () => { ui.playlist = null; clearNightSessionSafe(); safeSFX.win(); exitToHub(); };
   }
 
   function closeTableMenu() {
@@ -3239,7 +3475,7 @@
 
   function nextGameForCeremony(g) {
     if (ui.playlist && ui.playlist.games[ui.playlist.index + 1]) {
-      return () => { ui.playlist.index += 1; launchGame(ui.playlist.games[ui.playlist.index], true); };
+      return () => { ui.playlist.index += 1; launchGame(ui.playlist.games[ui.playlist.index], Boolean(ui.botMode)); };
     }
     if (ui.dailyGauntlet && g.engine === 'E09') {
       const nextDaily = DAILY_GAMES.find(d => d.slug !== g.slug && !state.dailyTodaySlugs.includes(d.slug));
@@ -3324,11 +3560,14 @@
         if (ART.openVictoryCeremony && typeof ART.openVictoryCeremony === 'function') {
           const finalPlayers = (opts && Array.isArray(opts.players)) ? opts.players : roster;
           const finalScores = (opts && Array.isArray(opts.scores)) ? opts.scores : state.scores.slice();
-          return ART.openVictoryCeremony(Object.assign({
+          const nightSummary = recordAndGetNightSummary(g, finalPlayers, finalScores);
+          const nextPlGame = (ui.playlist && Array.isArray(ui.playlist.games)) ? ui.playlist.games[ui.playlist.index + 1] : null;
+          const res = ART.openVictoryCeremony(Object.assign({
             gameName: gameTitle(g),
             players: finalPlayers,
             scores: finalScores,
             roomCode: activeCode,
+            nightSummary: nightSummary || undefined,
             superlatives: (opts && opts.superlatives) || computeGameSuperlatives(g, finalPlayers, finalScores),
             lang: state.lang,
             world: worldFor(g),
@@ -3337,6 +3576,8 @@
             onNextGame: nextGameForCeremony(g),
             onVoteNext: openVoteNextGame
           }, opts || {}));
+          if (nightSummary) mountPlaybillCeremonyBar(g, nightSummary, nextPlGame, finalPlayers, finalScores);
+          return res;
         }
         return null;
       },

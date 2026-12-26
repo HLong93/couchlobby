@@ -484,10 +484,25 @@
     { id: 'tada', emoji: '🎉', labelEn: 'Ta-da', labelZh: '盛大揭晓' }
   ];
   var SLUG_ALIASES = { 'quiz-showdown': 'relay-trivia' };
+  var LIVE_SYNC_SLUGS = [
+    'word-mole', 'place-sleuth', 'night-village', 'odd-question-out',
+    'wit-duel', 'bluffopedia', 'most-likely-deck', 'split-dilemma', 'hot-take-court',
+    'mind-dial', 'majority-mind', 'closer-year', 'blind-top-ten',
+    'relay-trivia', 'flash-buzzer',
+    'agent-grid', 'single-clue-coop', 'forbidden-words', 'forehead-act',
+    'daily-five', 'daily-groups', 'daily-stars', 'daily-path',
+    'daily-target', 'daily-hive', 'daily-rarity', 'daily-mini',
+    'choice-wheel'
+  ];
+  var LIVE_SYNC_SET = new Set(LIVE_SYNC_SLUGS);
 
   function resolveSlugAlias(slug) {
     var s = String(slug || '').trim().toLowerCase();
     return SLUG_ALIASES[s] || s;
+  }
+
+  function isSlugLiveSynced(slug) {
+    return LIVE_SYNC_SET.has(resolveSlugAlias(slug));
   }
 
   function isPlainObject(v) {
@@ -1520,7 +1535,75 @@
     }
   }
 
+  function renderBinaryPads(opts) {
+    var o = opts || {};
+    var dis = o.disabled ? ' disabled' : '';
+    var pA = o.picked === 'A';
+    var pB = o.picked === 'B';
+    return (
+      '<div class="cl-binary-pads" role="group">' +
+        '<button type="button" class="cl-binary-pad cl-binary-pad--a' + (pA ? ' is-picked' : '') + '" data-binary-pick="A" aria-pressed="' + (pA ? 'true' : 'false') + '"' + dis + '>' +
+          '<span class="cl-binary-label">' + escapeAttr(o.labelA || 'A') + '</span>' +
+          (o.subA ? '<span class="cl-binary-sub">' + escapeAttr(o.subA) + '</span>' : '') +
+        '</button>' +
+        '<button type="button" class="cl-binary-pad cl-binary-pad--b' + (pB ? ' is-picked' : '') + '" data-binary-pick="B" aria-pressed="' + (pB ? 'true' : 'false') + '"' + dis + '>' +
+          '<span class="cl-binary-label">' + escapeAttr(o.labelB || 'B') + '</span>' +
+          (o.subB ? '<span class="cl-binary-sub">' + escapeAttr(o.subB) + '</span>' : '') +
+        '</button>' +
+      '</div>'
+    );
+  }
+
+  function renderAvatarVoteGrid(opts) {
+    var o = opts || {};
+    var list = Array.isArray(o.players) ? o.players : [];
+    var myId = String(o.myId || '');
+    var excludeSelf = o.excludeSelf !== false;
+    var pickedId = String(o.pickedId || '');
+    var dis = Boolean(o.disabled);
+    var cards = list.map(function (p) {
+      var pid = String(p && p.id != null ? p.id : p);
+      var pname = String(p && p.name != null ? p.name : p);
+      if (excludeSelf && myId && pid === myId) return '';
+      var isPicked = Boolean(pickedId && pickedId === pid);
+      var init = pname.trim().slice(0, 1).toUpperCase() || '?';
+      return (
+        '<button type="button" class="cl-vote-avatar-btn' + (isPicked ? ' is-picked' : '') + '" data-vote-player="' + escapeAttr(pid) + '" aria-pressed="' + (isPicked ? 'true' : 'false') + '"' + (dis ? ' disabled' : '') + '>' +
+          '<span class="cl-vote-avatar-disc" aria-hidden="true">' + escapeAttr(init) + '</span>' +
+          '<span class="cl-vote-avatar-name">' + escapeAttr(pname) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+    return '<div class="cl-vote-avatar-grid" role="group">' + cards + '</div>';
+  }
+
+  function renderNumpadInput(opts) {
+    var o = opts || {};
+    var val = o.value !== undefined && o.value !== null ? String(o.value) : '';
+    var unit = o.unit ? ' ' + escapeAttr(o.unit) : '';
+    var minAttr = o.min !== undefined ? ' min="' + escapeAttr(o.min) + '"' : '';
+    var maxAttr = o.max !== undefined ? ' max="' + escapeAttr(o.max) + '"' : '';
+    var dis = o.submitted ? ' disabled' : '';
+    var wager = o.wager !== undefined ? String(o.wager) : '0';
+    var wagerHtml = o.showWager
+      ? '<label class="cl-numpad-wager"><span>Wager</span><input type="number" class="cl-numpad-wager-input" data-numpad-wager value="' + escapeAttr(wager) + '" min="0" max="500" step="25"' + dis + ' /></label>'
+      : '';
+    var btnLabel = o.submitLabel || (o.submitted ? 'Locked In' : 'Lock In');
+    return (
+      '<div class="cl-numpad-box">' +
+        '<div class="cl-numpad-row">' +
+          '<input type="number" inputmode="numeric" class="cl-numpad-input" data-numpad-val value="' + escapeAttr(val) + '"' + minAttr + maxAttr + dis + ' />' +
+          (unit ? '<span class="cl-numpad-unit">' + unit + '</span>' : '') +
+        '</div>' +
+        wagerHtml +
+        '<button type="button" class="cl-btn cl-btn--primary cl-numpad-submit" data-numpad-submit' + dis + '>' + escapeAttr(btnLabel) + '</button>' +
+      '</div>'
+    );
+  }
+
   global.CL_LIVE = {
+    LIVE_SYNC_SLUGS: LIVE_SYNC_SLUGS,
+    isSlugLiveSynced: isSlugLiveSynced,
     renderQrSvg: renderQrSvg,
     buildJoinUrl: buildJoinUrl,
     connect: connect,
@@ -1545,6 +1628,9 @@
     getPlayers: getPlayers,
     isLiveMultiplayer: isLiveMultiplayer,
     getLastStageSync: getLastStageSync,
-    renderControllerShell: renderControllerShell
+    renderControllerShell: renderControllerShell,
+    renderBinaryPads: renderBinaryPads,
+    renderAvatarVoteGrid: renderAvatarVoteGrid,
+    renderNumpadInput: renderNumpadInput
   };
 })(typeof window !== 'undefined' ? window : globalThis);
