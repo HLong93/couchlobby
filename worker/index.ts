@@ -315,6 +315,38 @@ function renderOgSvg(origin: string, slug: string): string {
 </svg>`;
 }
 
+function renderSprintGuide(game: GameDefinition): string {
+  return `<article id="clSprintGuide" lang="en" aria-label="Category Sprint instructions">
+    <section>
+      <h2>How to play a round</h2>
+      <p>Category Sprint is a category word game you play out loud. To play this categories game online with friends, share your screen on a call so everyone can see the same prompt.</p>
+      <ol>
+        <li>Draw a letter first. Everyone uses that starting letter.</li>
+        <li>Reveal the category and get ready to name something that fits.</li>
+        <li>Call out answers while the clock counts down. Stop when time runs out.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>Which answers count?</h2>
+      <p>A word counts if it fits the category, starts with the drawn letter and hasn't already been said this round. If an answer is debatable, decide together.</p>
+      <div id="clSprintPractice">
+        <p><strong>Try it: Fruits · A</strong></p>
+        <p>Someone has already said <strong data-sprint-used>Apple</strong>. Apricot counts, Apple is a repeat, and Banana starts with the wrong letter.</p>
+        <label for="clSprintAnswer">Try another fruit starting with <strong data-sprint-letter>A</strong></label>
+        <input class="cl-input" id="clSprintAnswer" type="text" value="Apricot" maxlength="40" autocomplete="off" aria-describedby="clSprintFeedback clSprintPracticeNote" />
+        <output id="clSprintFeedback" for="clSprintAnswer" aria-live="polite">Valid — Apricot is a fruit starting with A and hasn't been said yet.</output>
+        <p id="clSprintPracticeNote">This example checks the first letter and repeats. Your group decides whether a word fits. Practice won't change your round.</p>
+      </div>
+    </section>
+    <section>
+      <h2>Play another round</h2>
+      <p>When the timer ends, compare the words you heard. Draw another letter, reveal the next category and start fresh.</p>
+      <a href="#stageSurface">Back to the game</a>
+    </section>
+    <p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p>
+  </article>`;
+}
+
 function injectAppSeo(html: string, origin: string, game?: GameDefinition): string {
   const isHome = !game;
   const slug = game ? game.slug : "home";
@@ -421,7 +453,53 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
   }
 
   out = out.replace(/<\/head>/i, `${metaTags}\n</head>`);
-  out = out.replace(/<body([^>]*)>/i, `<body$1>\n${noscriptHtml}`);
+  if (game?.slug === "category-sprint") {
+    // Keep editorial content outside playArea: the lazy engine owns that subtree.
+    const hint = "Draw a letter, reveal the category and call out answers before time runs out.";
+    const styles = `<style id="clSprintStyles">
+      #stageView[data-sprint] {height:auto;max-height:none;overflow:visible;min-width:0}
+      #stageView[data-sprint] #stageSurface {scroll-margin-top:5rem;min-width:0}
+      #stageView[data-sprint] #clSprintHint {margin:3px 0 0;font-size:.9rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+      #stageView[data-sprint] #gameMeta {display:none}
+      #stageView[data-sprint] .cl-stage-title-wrap {min-width:0;overflow:visible;white-space:normal}
+      #stageView[data-sprint] #gameTitle {white-space:normal;margin-block:0}
+      #clSprintGuide {box-sizing:border-box;width:100%;max-width:760px;margin:0 auto;padding:8px 16px 6rem;line-height:1.6;grid-column:1/-1;flex:none;overflow-wrap:anywhere}
+      #clSprintGuide h2 {font-family:var(--font-display,Georgia,serif);font-size:1.35rem;line-height:1.25;margin:1.4em 0 .45em}
+      #clSprintGuide p {margin:.5em 0 1em}
+      #clSprintGuide ol {padding-inline-start:1.4em;margin:.5em 0}
+      #clSprintGuide li {margin:.35em 0}
+      #clSprintGuide a {color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+      #clSprintPractice {border:1px solid currentColor;border-radius:14px;padding:12px 16px}
+      #clSprintPractice label,#clSprintPractice output {display:block}
+      #clSprintPractice input {box-sizing:border-box;display:block;width:100%;max-width:24rem;min-height:44px;margin:8px 0;padding:8px 12px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:16px}
+      #clSprintFeedback {font-weight:700}
+      #clSprintPracticeNote {font-size:.9rem;margin-bottom:0}
+      @media(max-width:600px),(max-height:650px){
+        #stageView[data-sprint] {padding-block-start:0;gap:8px}
+        #stageView[data-sprint] #stageHead {height:auto;min-height:0;padding-block:6px;gap:6px;flex-wrap:wrap}
+        #stageView[data-sprint] .cl-stage-chrome-left {min-width:0;flex:1 1 100%;gap:8px}
+        #stageView[data-sprint] #gameTitle {font-size:1.25rem;line-height:1.15}
+        #stageView[data-sprint] #clSprintHint {font-size:.82rem;line-height:1.3}
+        #stageView[data-sprint] #stageActions {max-width:100%;min-width:0;gap:5px;flex-wrap:nowrap;overflow-x:auto}
+        #stageView[data-sprint] #stageActions > * {flex-shrink:0}
+        #stageView[data-sprint] #stageSurface {padding:8px;min-height:0;height:auto;align-items:start;align-content:start}
+        #stageView[data-sprint] #playArea {min-height:0;min-width:0;margin-block-start:0;padding-block-start:0}
+        #stageView[data-sprint] #playArea > :first-child {margin-block-start:0;min-height:0}
+        #clSprintGuide {padding-inline:8px}
+      }
+    </style>`;
+    out = out.replace("</head>", `${styles}\n</head>`)
+      .replace('<section class="cl-stage" id="stageView" style="display:none;">', '<section class="cl-stage" id="stageView" data-sprint>')
+      .replace('<h1 id="gameTitle">Game Name</h1>', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1><p id="clSprintHint" lang="en">${hint}</p>`)
+      .replace('<div class="cl-table-surface" id="stageSurface">', '<div class="cl-table-surface" id="stageSurface" tabindex="-1">')
+      .replace(/(<div id="playArea"><\/div>\s*<\/div>)/, (_, surface: string) => `${surface}\n${renderSprintGuide(game)}`)
+      .replace('/js/data-mount.js?v=14', '/js/data-mount.js?v=14-sprint-1');
+    // Preserve the existing no-script links without a second title or generic E05 rules.
+    const links = related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("");
+    out = out.replace('</article>', `</article><noscript class="cl-seo-noscript"><p><a href="/category-sprint/rules">Read Full Printable Rulebook</a></p>${links ? `<h2>Related Games</h2><ul>${links}</ul>` : ""}</noscript>`);
+  } else {
+    out = out.replace(/<body([^>]*)>/i, `<body$1>\n${noscriptHtml}`);
+  }
   return out;
 }
 
