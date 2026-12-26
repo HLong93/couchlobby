@@ -293,6 +293,7 @@ function jsonResponse(data: unknown, status = 200): Response {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-couchlobby-version": "11.0.0",
     },
   });
 }
@@ -303,6 +304,7 @@ function htmlResponse(html: string, status = 200): Response {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "public, max-age=300",
+      "x-couchlobby-version": "11.0.0",
     },
   });
 }
