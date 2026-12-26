@@ -762,14 +762,14 @@ function renderSitemap(origin: string): string {
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-couchlobby-version": "14.0.0" },
   });
 }
 
 function htmlResponse(html: string, status = 200, cache = "public, max-age=300"): Response {
   return new Response(html, {
     status,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache, "x-couchlobby-version": "14.0.0" },
   });
 }
 
