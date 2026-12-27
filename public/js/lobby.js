@@ -3266,7 +3266,26 @@
     }
   }
 
+  // Each mounted round owns its outcome callbacks. A replaced engine cannot
+  // finish a newer round, and multiple settlement hooks count only once.
+  let measuredRound = null;
+  let previousAttemptSlug = null;
+  function beginMeasuredRound(round) {
+    if (!round || round !== measuredRound || round.started || round.finished) return;
+    round.started = true;
+    const retry = previousAttemptSlug === round.slug;
+    previousAttemptSlug = round.slug;
+    window.CL_MEASUREMENT?.track('task_start', { retry });
+  }
+  function finishMeasuredRound(round, reason) {
+    if (!round || round !== measuredRound || !round.started || round.finished || !round.mounted) return;
+    round.finished = true;
+    if (reason) window.CL_MEASUREMENT?.track('task_error', { reason });
+    else window.CL_MEASUREMENT?.track('task_complete');
+  }
+
   function runCleanup() {
+    measuredRound = null;
     if (typeof ui.currentCleanup === 'function') { try { ui.currentCleanup(); } catch (err) { console.warn('Cleanup error:', err); } }
     ui.currentCleanup = null;
   }
@@ -3421,6 +3440,7 @@
             lang: state.lang,
             world: worldFor(g)
           });
+          window.CL_MEASUREMENT?.track('export');
         }
       };
     }, 30);
@@ -3642,7 +3662,7 @@
     setTimeout(() => { if (el.parentNode) el.remove(); }, 2200);
   }
 
-  function makeCtx(g) {
+  function makeCtx(g, round) {
     const live = LIVE();
     const st = getLiveStatus();
     const liveMode = getLiveMode();
@@ -3687,7 +3707,10 @@
       screenShake: (px, ms) => { const a = ATMO(); if (a && a.screenShake) a.screenShake(px, ms); },
       activeChallenge: ui.activeChallenge && ui.activeChallenge.slug === g.slug ? ui.activeChallenge : null,
       activeAsync: ui.activeAsync && ui.activeAsync.slug === g.slug ? ui.activeAsync : null,
-      recordMatch: payload => recordMatchPassport(Object.assign({ slug: g.slug, engine: g.engine, players: roster }, payload || {})),
+      recordMatch: payload => {
+        finishMeasuredRound(round);
+        return recordMatchPassport(Object.assign({ slug: g.slug, engine: g.engine, players: roster }, payload || {}));
+      },
       openChallengeShare: opts => openChallengeShare(Object.assign({ slug: g.slug }, opts || {})),
       openAsyncPass: opts => openAsyncPass(Object.assign({ slug: g.slug }, opts || {})),
       openVoteNextGame,
@@ -3722,27 +3745,46 @@
             onNextGame: nextGameForCeremony(g),
             onVoteNext: openVoteNextGame
           }, opts || {}));
+          finishMeasuredRound(round);
           if (nightSummary) mountPlaybillCeremonyBar(g, nightSummary, nextPlGame, finalPlayers, finalScores);
           return res;
         }
         return null;
       },
-      markDailySolved: (slug, day, seconds, shareText) => markDailySolved(slug || g.slug, day, seconds, shareText),
+      markDailySolved: (slug, day, seconds, shareText) => {
+        markDailySolved(slug || g.slug, day, seconds, shareText);
+        if (!slug || slug === g.slug) finishMeasuredRound(round);
+      },
       getDailySolved: slug => getDailySolved(slug || g.slug),
-      onRoundEnd: summary => { if (g.engine === 'E09') markDailySolved(g.slug, 1, 0, ''); if (summary && typeof summary === 'string') showToast(summary); }
+      onRoundEnd: summary => {
+        if (g.engine === 'E09') markDailySolved(g.slug, 1, 0, '');
+        finishMeasuredRound(round);
+        if (summary && typeof summary === 'string') showToast(summary);
+      }
     };
   }
 
-  function mountEngine(g) {
+  function mountEngine(g, source = 'restart') {
+    const previous = measuredRound;
     runCleanup();
     const atmo = ATMO();
     if (atmo && atmo.setDanger) { try { atmo.setDanger(0); } catch (_) { /* optional */ } }
     const area = document.getElementById('playArea'); if (!area) return;
     area.innerHTML = '';
     const fn = ENGINES[g.engine];
-    if (typeof fn !== 'function') { area.innerHTML = `<div class="cl-panel" style="text-align:center;padding:32px;">${esc(t(`Engine ${g.engine} unavailable`,`引擎 ${g.engine} 暂未加载`))}</div>`; return; }
-    try { const cl = fn(area, g, makeCtx(g)); if (typeof cl === 'function') ui.currentCleanup = cl; }
-    catch (err) { console.error(`Engine mount failed for ${g.slug}:`, err); area.innerHTML = `<div class="cl-panel" style="text-align:center;padding:28px;"><h3>${esc(t('Round could not start','本局启动失败'))}</h3><p>${esc(String(err && err.message || err))}</p></div>`; }
+    const round = source === 'render' && previous
+      ? { ...previous, mounted: false }
+      : { slug: g.slug, started: false, finished: false, mounted: false };
+    measuredRound = round;
+    if (source === 'launch' || source === 'restart') beginMeasuredRound(round);
+    if (typeof fn !== 'function') { round.mounted = true; finishMeasuredRound(round, 'engine_unavailable'); area.innerHTML = `<div class="cl-panel" style="text-align:center;padding:32px;">${esc(t(`Engine ${g.engine} unavailable`,`引擎 ${g.engine} 暂未加载`))}</div>`; return; }
+    try {
+      const cl = fn(area, g, makeCtx(g, round));
+      if (typeof cl === 'function') ui.currentCleanup = cl;
+      // Initial rendering (including restored daily results) is not a win.
+      round.mounted = true;
+    }
+    catch (err) { round.mounted = true; finishMeasuredRound(round, 'engine_mount_failed'); console.error(`Engine mount failed for ${g.slug}:`, err); area.innerHTML = `<div class="cl-panel" style="text-align:center;padding:28px;"><h3>${esc(t('Round could not start','本局启动失败'))}</h3><p>${esc(String(err && err.message || err))}</p></div>`; }
   }
 
   function launchGame(gOrSlug, botMode, opts) {
@@ -3768,7 +3810,7 @@
       renderCinemaHero(); applyStageTheme(g);
       safeBGM.setWorld(worldFor(g));
       if (ui.bgmArmed && safeBGM.isPlaying()) safeBGM.start();
-      renderStageChrome(g); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g); scrollTopInstant();
+      renderStageChrome(g); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g, fromLive || skipCurtain ? 'automatic' : 'launch'); scrollTopInstant();
       if (!fromLive && g.engine !== 'E09') {
         const live = LIVE();
         const st = getLiveStatus();
@@ -3835,7 +3877,7 @@
   function renderAll() {
     document.documentElement.dataset.theme = state.theme;
     renderTopbar();
-    if (ui.currentGame) { applyStageTheme(ui.currentGame); renderStageChrome(ui.currentGame); ensureReactionBar(); mountEngine(ui.currentGame); }
+    if (ui.currentGame) { applyStageTheme(ui.currentGame); renderStageChrome(ui.currentGame); ensureReactionBar(); mountEngine(ui.currentGame, 'render'); }
     else switchTab(ui.activeTab);
     renderDock();
     if (ui.overlay) renderOverlay();
@@ -3882,6 +3924,21 @@
       }
     }
   });
+  // Deep links and live synchronization can open a stage without a player
+  // action. Wait for an actual game control, never a preload or room echo.
+  function observeGameAction(e) {
+    if (!e.isTrusted || !ui.currentGame || !measuredRound?.mounted || measuredRound.started) return;
+    const area = document.getElementById('playArea');
+    if (!area || !area.contains(e.target) || e.target.closest?.('.cl-phone-soundboard, [data-shipsite-export], a[download]')) return;
+    const control = e.target.closest?.('button, input, select, textarea, canvas, [role="button"]');
+    if (!control || control.matches(':disabled, [aria-disabled="true"]')) return;
+    if (e.type === 'pointerdown' && control.tagName !== 'CANVAS') return;
+    if (['tv', 'audience'].includes(getLiveMode())) return;
+    beginMeasuredRound(measuredRound);
+  }
+  document.addEventListener('click', observeGameAction, true);
+  document.addEventListener('input', observeGameAction, true);
+  document.addEventListener('pointerdown', observeGameAction, true);
   document.addEventListener('pointerdown', e => { const a = document.getElementById('playArea'); if (ui.currentGame && a && a.contains(e.target)) ui.stageInteracted = true; });
   window.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
