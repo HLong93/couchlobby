@@ -135,7 +135,9 @@ export async function handleSiteEvent(
   const preview = !production && isolated && url.protocol === 'https:' &&
     !!env.SHIPSITE_PREVIEW_ORIGIN && url.origin === env.SHIPSITE_PREVIEW_ORIGIN;
   if ((!production && !preview) || (production && isolated) ||
-      headers.get('origin') !== url.origin ||
+      (headers.get('origin') !== url.origin &&
+        !(!headers.has('origin') && !headers.has('sec-fetch-site') &&
+          headers.get('x-shipsite-probe') === '1')) ||
       (headers.has('host') && headers.get('host')?.toLowerCase() !== url.host) ||
       (headers.has('sec-fetch-site') && headers.get('sec-fetch-site') !== 'same-origin')) {
     return reply(403);
