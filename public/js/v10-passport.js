@@ -1637,7 +1637,25 @@
     }
   ];
 
+  var passPlan = {products:[], grants:[]};
+  function refreshPass() {
+    if (!global.fetch) return;
+    global.fetch('/api/pay/plan',{cache:'no-store'}).then(function(r){return r.json()}).then(function(plan){
+      if(!Array.isArray(plan.grants)) return;
+      passPlan=plan;
+      var paid=plan.grants.includes('weekend');
+      if(document.body)document.body.classList.toggle('is-host-pass-preview',paid || isHostPassPreview());
+      document.querySelectorAll('.cl-ad-slot').forEach(function(el){el.hidden=paid});
+    }).catch(function(){});
+  }
+  if(global.document && global.addEventListener){
+    refreshPass();global.addEventListener('focus',refreshPass);
+    global.setInterval(refreshPass,60000);
+    if(global.location.search.includes('waffo=return'))[2000,5000,10000].forEach(function(ms){global.setTimeout(refreshPass,ms)});
+  }
   function isHostPassPreview() {
+    if(passPlan.grants.includes('weekend'))return true;
+    if(passPlan.products.includes('weekend'))return false;
     var val = readStore(HOST_PASS_PREVIEW_KEY);
     return val === '1' || val === 'true';
   }
@@ -1824,6 +1842,7 @@
         '<p class="cl-hp-promise">' + tr('Core 100 games & 8 dailies stay 100% free forever — zero popups, zero pay-to-win.', '全部 100 款核心游戏与 8 款每日谜题永久免费——零弹窗、零氪金优势。') + '</p>' +
         '<div class="cl-hp-grid">' +
           HOST_PASS_TIERS.map(function (tier) {
+            var sale=tier.id==='weekend' && passPlan.products.includes('weekend');
             var perks = isZh ? tier.perksZh : tier.perksEn;
             return (
               '<div class="cl-hp-card' + (tier.popular ? ' is-popular' : '') + '">' +
@@ -1832,8 +1851,8 @@
                 '<div class="cl-hp-price">' + escHtml(isZh ? tier.priceZh : tier.priceEn) + '</div>' +
                 '<div class="cl-hp-period">' + escHtml(isZh ? tier.periodZh : tier.periodEn) + '</div>' +
                 '<ul class="cl-hp-perks">' + perks.map(function (p) { return '<li>' + escHtml(p) + '</li>'; }).join('') + '</ul>' +
-                '<button type="button" class="cl-btn ' + (tier.popular ? 'cl-btn-gold' : 'cl-btn-ghost') + '" data-hp-preview="1">' +
-                  escHtml(activePreview ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : (isZh ? tier.ctaZh : tier.ctaEn)) +
+                '<button type="button" class="cl-btn ' + (tier.popular ? 'cl-btn-gold' : 'cl-btn-ghost') + '" '+(sale?'data-weekend="1"':'data-hp-preview="1"')+'>' +
+                  escHtml(sale ? (passPlan.grants.includes('weekend')?tr('Weekend Pass active','周末通行证已生效'):tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')) : activePreview ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : (isZh ? tier.ctaZh : tier.ctaEn)) +
                 '</button>' +
               '</div>'
             );
@@ -1862,6 +1881,16 @@
       if (ev.target === backdrop) { close(); return; }
       var btn = ev.target.closest('button');
       if (!btn) return;
+      if(btn.hasAttribute('data-weekend')){
+        if(passPlan.grants.includes('weekend'))return;
+        btn.disabled=true;
+        global.fetch('/api/pay/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sku:'weekend'})})
+          .then(function(r){return r.json()}).then(function(r){
+            if(new URL(r.redirect).origin!=='https://pancake.waffo.ai')throw Error();
+            global.location.assign(r.redirect);
+          }).catch(function(){btn.disabled=false;btn.textContent=tr('Checkout unavailable','暂时无法结账')});
+        return;
+      }
       if (btn.hasAttribute('data-hp-close')) { close(); return; }
       if (btn.hasAttribute('data-hp-preview') || btn.hasAttribute('data-hp-toggle')) {
         var next = btn.hasAttribute('data-hp-preview') ? true : !isHostPassPreview();
