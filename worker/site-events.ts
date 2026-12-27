@@ -1,0 +1,178 @@
+// CouchLobby measures anonymous counts only. No browser identifier is stored.
+export interface SiteEventEnv {
+  DB?: {
+    prepare(sql: string): {
+      bind(...values: string[]): { run(): Promise<{ success?: boolean }> };
+    };
+  };
+  ENVIRONMENT?: string;
+  SHIPSITE_PREVIEW_ORIGIN?: string;
+}
+
+const PRODUCTION_ORIGIN = 'https://couchlobby.com';
+const MAX_BYTES = 4096;
+const EVENT_NAMES = new Set(['page_view', 'task_start', 'task_complete', 'task_error', 'export']);
+const ERROR_REASONS = new Set(['engine_unavailable', 'engine_mount_failed']);
+const CAMPAIGN_KEYS = new Set(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
+const ENVELOPE_KEYS = new Set(['name', 'path', 'props', 'sid']);
+const VERSION = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+
+type JsonRecord = Record<string, unknown>;
+type Props = Record<string, string | number | boolean>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function reply(status: number): Response {
+  return new Response(null, {
+    status,
+    headers: {
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-couchlobby-version': '15.0.0',
+      ...(status === 405 ? { allow: 'POST' } : {}),
+    },
+  });
+}
+
+// Bounded, isolate-local rate limits. Keys are transient and never enter D1.
+const buckets = new Map<string, { until: number; count: number }>();
+function withinLimit(headers: Headers): boolean {
+  const now = Date.now();
+  const qa = headers.get('x-shipsite-qa-visit');
+  const key = qa && /^[a-zA-Z0-9_-]{1,96}$/.test(qa)
+    ? 'qa:' + qa
+    : 'ip:' + (headers.get('cf-connecting-ip') || 'unknown').slice(0, 64);
+  const current = buckets.get(key);
+  if (current && current.until > now) {
+    if (current.count >= 120) return false;
+    current.count++;
+    return true;
+  }
+  if (buckets.size >= 4096) {
+    for (const [id, bucket] of buckets) {
+      if (bucket.until <= now) buckets.delete(id);
+    }
+    if (buckets.size >= 4096 && !buckets.has(key)) return false;
+  }
+  buckets.set(key, { until: now + 60000, count: 1 });
+  return true;
+}
+
+async function readEvent(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const bytes = new Uint8Array(MAX_BYTES);
+  let length = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (chunk.value.byteLength > MAX_BYTES - length) {
+        await reader.cancel();
+        throw new RangeError('Body too large');
+      }
+      bytes.set(chunk.value, length);
+      length += chunk.value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length)));
+}
+
+function campaignLabel(key: string, value: unknown): value is string {
+  if (typeof value !== 'string' || /[0-9]{7}|[a-f0-9]{16}/i.test(value)) return false;
+  if (key === 'utm_content') return /^ss_[a-z0-9]{1,24}$/.test(value);
+  return /^[a-z][a-z0-9_-]{0,31}$/i.test(value) || (key === 'utm_source' && value === 'chatgpt.com');
+}
+
+function validatedProps(name: string, raw: JsonRecord, forcedProbe: boolean): Props | null {
+  const props: Props = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'probe') {
+      if (!forcedProbe && value !== 1 && value !== true && value !== 0 && value !== false) return null;
+      if (value === 1 || value === true) props.probe = 1;
+    } else if (key === 'site_version_id') {
+      if (typeof value !== 'string' || !VERSION.test(value)) return null;
+      props.site_version_id = value;
+    } else if (key === 'entrance' && name === 'page_view' && value === true) {
+      props.entrance = true;
+    } else if (CAMPAIGN_KEYS.has(key) && name === 'page_view' && raw.entrance === true) {
+      if (!campaignLabel(key, value)) return null;
+      props[key] = value;
+    } else if (key === 'retry' && name === 'task_start' && value === true) {
+      props.retry = true;
+    } else if (key === 'reason' && name === 'task_error' && typeof value === 'string' && ERROR_REASONS.has(value)) {
+      props.reason = value;
+    } else {
+      return null;
+    }
+  }
+  if (name === 'task_error' && !props.reason) return null;
+  if (forcedProbe) props.probe = 1;
+  return props;
+}
+
+function eventId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return 'evt_' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function handleSiteEvent(
+  request: Request,
+  env: SiteEventEnv,
+  knownPath: (path: string) => boolean,
+): Promise<Response> {
+  if (request.method !== 'POST') return reply(405);
+  const url = new URL(request.url);
+  const headers = request.headers;
+  const production = url.origin === PRODUCTION_ORIGIN;
+  // Never infer a preview host from a visitor-controlled header or a version id.
+  // Only the isolated preview runtime may supply its exact hosted origin and local DB.
+  const isolated = env.ENVIRONMENT === 'preview' || env.ENVIRONMENT === 'local';
+  const preview = !production && isolated && url.protocol === 'https:' &&
+    !!env.SHIPSITE_PREVIEW_ORIGIN && url.origin === env.SHIPSITE_PREVIEW_ORIGIN;
+  if ((!production && !preview) || (production && isolated) ||
+      headers.get('origin') !== url.origin ||
+      (headers.has('host') && headers.get('host')?.toLowerCase() !== url.host) ||
+      (headers.has('sec-fetch-site') && headers.get('sec-fetch-site') !== 'same-origin')) {
+    return reply(403);
+  }
+  if (/^(1|yes)$/i.test(headers.get('dnt') || '') || headers.get('sec-gpc') === '1' ||
+      /^(0|false|denied|none)$/i.test(headers.get('x-shipsite-analytics-consent') || '')) {
+    return reply(403);
+  }
+  if (!withinLimit(headers)) return reply(429);
+  const type = (headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json' && type !== 'text/plain') return reply(415);
+  if (Number(headers.get('content-length')) > MAX_BYTES) return reply(413);
+  let body: unknown;
+  try {
+    body = await readEvent(request);
+  } catch (error) {
+    return reply(error instanceof RangeError ? 413 : 400);
+  }
+  if (!isRecord(body) || Object.keys(body).some(key => !ENVELOPE_KEYS.has(key))) return reply(400);
+  const { name, path, props: raw = {}, sid = '' } = body;
+  if (typeof name !== 'string' || !EVENT_NAMES.has(name) || typeof path !== 'string' ||
+      path.length > 128 || !knownPath(path) || !isRecord(raw) || sid !== '') return reply(400);
+
+  const forcedProbe = headers.get('x-shipsite-probe') === '1' || headers.has('x-shipsite-qa-visit') ||
+    /HeadlessChrome|HeadlessShell|Playwright|Puppeteer|WebDriver|Selenium/i.test(headers.get('user-agent') || '');
+  const props = validatedProps(name, raw, forcedProbe);
+  if (!props) return reply(400);
+  if (preview && props.probe !== 1) return reply(403);
+  if (!env.DB || typeof env.DB.prepare !== 'function') return reply(503);
+  try {
+    const result = await env.DB.prepare(
+      'INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(eventId(), name, path, JSON.stringify(props), new Date().toISOString(), '').run();
+    if (result?.success === false) return reply(503);
+    return reply(204);
+  } catch {
+    // A missing migration or unavailable D1 must not fall back to a different binding.
+    return reply(503);
+  }
+}

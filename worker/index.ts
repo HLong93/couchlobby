@@ -7,6 +7,7 @@ import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
+import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
 
 export { PartyRoomDO };
 
@@ -35,7 +36,7 @@ interface CollectionDef {
   filter: (g: GameDefinition) => boolean;
 }
 
-interface WorkerEnv {
+interface WorkerEnv extends SiteEventEnv {
   PARTY_ROOM: {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(request: Request): Promise<Response> };
@@ -94,6 +95,16 @@ const COLLECTIONS: CollectionDef[] = [
   { slug: "quick-5-minute-games", title: "Quick 5-Minute Spark Games", kicker: "FAST ROUNDS", description: "Jump straight into buzzers, quick sketches, and snap polls when you only have five minutes.", filter: (g) => g.engine === "E05" || g.engine === "E09" || g.engine === "E10" || g.batch === "P0" },
   { slug: "live-multiplayer-games", title: "Live Multi-Device Synced Party Games", kicker: "LIVE ROOMS", description: "Every game featuring real-time WebSocket phone controllers, secret card isolation, and TV sync.", filter: (g) => LIVE_SYNC_SET.has(g.slug) },
 ];
+
+// Only public, known page paths may enter aggregate measurement. In particular,
+// never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
+const EVENT_PATHS = new Set<string>([
+  "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
+  ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
+  ...GAMES_REGISTRY.flatMap(game => [`/${game.slug}`, `/${game.slug}/rules`]),
+  ...COLLECTIONS.map(collection => `/collections/${collection.slug}`),
+  ...GUIDES.map(guide => `/guides/${guide.slug}`),
+]);
 
 function escapeHtml(raw: unknown): string {
   return String(raw ?? "")
@@ -770,15 +781,53 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function htmlResponse(html: string, status = 200, cache = "public, max-age=300"): Response {
-  return new Response(html, {
-    status,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": cache,
-      "x-couchlobby-version": "15.0.0",
-    },
-  });
+function htmlResponse(html: string, status = 200, cache = "public, max-age=300", assetHeaders?: Headers): Response {
+  const headers = new Headers(assetHeaders);
+  // The injected document is no longer byte-identical to the original asset.
+  for (const key of ["content-length", "content-encoding", "etag", "last-modified", "content-md5", "digest"]) {
+    headers.delete(key);
+  }
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", cache);
+  headers.set("x-couchlobby-version", "15.0.0");
+  return new Response(html, { status, headers });
+}
+
+const PLAUSIBLE_ORIGIN = "https://plausible.shipsolo.io";
+
+function productionCsp(policy: string | null): string {
+  if (!policy) {
+    // Keep inline app bootstrap, Google analytics and the live room WebSocket working.
+    return [
+      `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com ${PLAUSIBLE_ORIGIN}`,
+      `connect-src 'self' wss://couchlobby.com https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com ${PLAUSIBLE_ORIGIN}`,
+    ].join("; ");
+  }
+  // Multiple enforced policies intersect. Extend each independently, inheriting
+  // default-src where necessary, without changing unrelated directives.
+  return policy.split(",").map(part => {
+    const directives = part.split(";").map(item => item.trim()).filter(Boolean);
+    const find = (name: string) => directives.findIndex(item => item.split(/\s+/)[0].toLowerCase() === name);
+    for (const name of ["script-src", "script-src-elem", "connect-src"]) {
+      const index = find(name);
+      if (index < 0 && name === "script-src-elem") continue;
+      const source = index >= 0 ? index : find("default-src");
+      if (source < 0) continue;
+      const values = directives[source].split(/\s+/).slice(1).filter(value => value !== "'none'");
+      if (!values.includes(PLAUSIBLE_ORIGIN)) values.push(PLAUSIBLE_ORIGIN);
+      const updated = [name, ...values].join(" ");
+      if (index < 0) directives.push(updated);
+      else directives[index] = updated;
+    }
+    return directives.join("; ");
+  }).join(", ");
+}
+
+function withProductionCsp(response: Response): Response {
+  if (!/^text\/html(?:;|$)/i.test(response.headers.get("content-type") || "")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("content-security-policy", productionCsp(headers.get("content-security-policy")));
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 function isVersionedStatic(pathname: string, url: URL): boolean {
@@ -791,6 +840,18 @@ export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    if (pathname === "/api/_site/events") {
+      return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
+    }
+    const response = await serveSite(request, env, url, pathname);
+    if (url.origin !== "https://couchlobby.com" || pathname.startsWith("/api/") || response.status === 101) {
+      return response;
+    }
+    return withProductionCsp(response);
+  },
+};
+
+async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: string): Promise<Response> {
     const origin = url.origin;
 
     if (pathname === "/api/health") {
@@ -921,7 +982,7 @@ export default {
       if (appResp.ok) {
         const rawHtml = await appResp.text();
         const injected = injectAppSeo(rawHtml, origin, matchedGame);
-        return htmlResponse(injected, 200, "public, max-age=120");
+        return htmlResponse(injected, 200, "public, max-age=120", appResp.headers);
       }
     }
 
@@ -936,5 +997,4 @@ export default {
       ),
       200
     );
-  },
-};
+}
