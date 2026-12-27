@@ -799,8 +799,8 @@ function productionCsp(policy: string | null): string {
   if (!policy) {
     // Keep inline app bootstrap, Google analytics and the live room WebSocket working.
     return [
-      `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com ${PLAUSIBLE_ORIGIN}`,
-      `connect-src 'self' wss://couchlobby.com https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com ${PLAUSIBLE_ORIGIN}`,
+      `script-src 'self' https://www.clarity.ms https://scripts.clarity.ms 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com ${PLAUSIBLE_ORIGIN}`,
+      `connect-src 'self' https://*.clarity.ms wss://couchlobby.com https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com ${PLAUSIBLE_ORIGIN}`,
     ].join("; ");
   }
   // Multiple enforced policies intersect. Extend each independently, inheriting
@@ -815,6 +815,7 @@ function productionCsp(policy: string | null): string {
       if (source < 0) continue;
       const values = directives[source].split(/\s+/).slice(1).filter(value => value !== "'none'");
       if (!values.includes(PLAUSIBLE_ORIGIN)) values.push(PLAUSIBLE_ORIGIN);
+      values.push(...(name === "connect-src" ? ["https://*.clarity.ms"] : ["https://www.clarity.ms", "https://scripts.clarity.ms"]));
       const updated = [name, ...values].join(" ");
       if (index < 0) directives.push(updated);
       else directives[index] = updated;
