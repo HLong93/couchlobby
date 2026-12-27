@@ -19,3 +19,9 @@ run_worker_first = true
 
 [vars]
 ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "couchlobby-events"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
