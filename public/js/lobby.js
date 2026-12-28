@@ -1719,7 +1719,7 @@
             <div class="cl-hiw-step"><span class="cl-hiw-num">2</span><div><strong>${esc(v('v14.hiw.step2Title','Scan 4-Letter Code','扫码四位房号'))}</strong><small>${esc(v('v14.hiw.step2Sub','Friends join in 2 seconds from any smartphone.','好友用任意手机两秒扫码入座。'))}</small></div></div>
             <div class="cl-hiw-step"><span class="cl-hiw-num">3</span><div><strong>${esc(v('v14.hiw.step3Title','Phones Become Secret Controllers','手机变身私密手柄'))}</strong><small>${esc(v('v14.hiw.step3Sub','Private roles, buzzers & live TV reveal drama.','私密身份、抢答键与大屏揭晓联动。'))}</small></div></div>
           </div>
-          <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc(v('v14.hostPass.cta','Host Pass preview','主持通行证预览'))}</button>
+          <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc(v('v14.hostPass.cta','Host Pass','主持通行证'))}</button>
         </section>
 
         ${hasHostPassPreview ? '' : '<div class="cl-ad-slot" data-ad-slot="between-bands" aria-hidden="true"></div>'}
@@ -1883,7 +1883,7 @@
           <button type="button" class="cl-colophon-link" id="ftSupporterBtn">${esc(t('Supporter Atelier','支持者工坊'))}</button>
           <button type="button" class="cl-colophon-link" id="ftGuidesBtn">${esc(t('Party Guides','派对指南'))}</button>
           <a class="cl-colophon-link" href="/collections">${esc(t('Collections','专题合集'))}</a>
-          <a class="cl-colophon-link" href="/pricing">${esc(t('Host Pass preview','主持通行证预览'))}</a>
+          <a class="cl-colophon-link" href="/pricing">${esc(t('Host Pass','主持通行证'))}</a>
           <button type="button" class="cl-colophon-link" id="ftHostPassBtn">${esc(t('Preview Host Pass','预览通行证'))}</button>
           <a class="cl-colophon-link" href="/about">${esc(t('About','关于我们'))}</a>
           <a class="cl-colophon-link" href="/privacy">${esc(t('Privacy','隐私政策'))}</a>
@@ -1983,7 +1983,7 @@
       const api = V10();
       if (api && typeof api.openHostPassModal === 'function') api.openHostPassModal();
       else if (location.protocol === 'http:' || location.protocol === 'https:') location.href = '/pricing';
-      else showToast(t('Host Pass preview ready online at /pricing', '主持通行证详情请访问 /pricing'));
+      else showToast(t('Host Pass ready online at /pricing', '主持通行证详情请访问 /pricing'));
     };
     const hiwHp = document.getElementById('btnHowHostPass');
     if (hiwHp) hiwHp.onclick = openHpModal;
@@ -3016,14 +3016,14 @@
                 </div>
               </div>
             ` : `
-              <p style="margin:12px 0;font-size:13.5px;color:var(--cl-muted);">${esc(t('All 100 games, daily puzzles, and live rooms are free forever. Host Pass plans are coming soon. Only a free local preview is available.','全部 100 款游戏、每日题库与实时联机永久免费。通行证尚未开售，目前仅可免费预览。'))}</p>
+              <p style="margin:12px 0;font-size:13.5px;color:var(--cl-muted);">${esc(t('All 100 games, daily puzzles, and live rooms are free forever. Weekend Party Pass costs $4.99 once for 72 hours in this browser. Annual plans are coming soon.','全部 100 款游戏、每日题库与实时联机永久免费。周末派对通行证单次支付 4.99 美元，在当前浏览器生效 72 小时。年付方案暂未开售。'))}</p>
               <div class="cl-supporter-grid">
                 <div class="cl-supporter-col">
                   <strong>${esc(t('Forever Free','永久免费'))}</strong>
                   <ul>${freePerks.map(pk => `<li>${esc(typeof pk === 'string' ? pk : t(pk.en, pk.zh))}</li>`).join('')}</ul>
                 </div>
                 <div class="cl-supporter-col">
-                  <strong>${esc(t('Host Pass · Coming soon','房主礼遇 · 尚未开售'))}</strong>
+                  <strong>${esc(t('Host Pass','房主礼遇'))}</strong>
                   <ul>${passPerks.map(pk => `<li>${esc(typeof pk === 'string' ? pk : t(pk.en, pk.zh))}</li>`).join('')}</ul>
                 </div>
               </div>

@@ -671,7 +671,7 @@
         step2Sub: "Friends scan the brass table QR and drop right into your room with no account.",
         step3Title: "Phones Become Secret Controllers",
         step3Sub: "Private words, buzzers, and ballots stay sealed on each phone while the TV puts on the show.",
-        hostPassCta: "Preview Host Pass",
+        hostPassCta: "Explore Host Pass",
       },
       welcome: {
         greeting: "Welcome back, {name}.",
@@ -692,7 +692,7 @@
       },
       hostPass: {
         title: "CouchLobby Host Pass",
-        sub: "Every game and daily stays free. Paid plans are coming soon. The local preview is free.",
+        sub: "Every game and daily stays free. Weekend Party Pass costs $4.99 once for 72 hours in this browser. Annual plans are coming soon.",
         freePromise: "All 100 core games & 8 daily puzzles remain 100% free forever — zero ads on the table.",
         popularTag: "Planned",
         previewOn: "Preview Pro Parlor (Active)",
@@ -1422,7 +1422,7 @@
       },
       hostPass: {
         title: "CouchLobby 主持通行证",
-        sub: "全部核心游戏与每日挑战永久免费。通行证尚未开售，当前仅可免费预览。",
+        sub: "全部核心游戏与每日挑战永久免费。周末派对通行证单次支付 4.99 美元，在当前浏览器生效 72 小时。年付方案暂未开售。",
         freePromise: "全部 100 款核心游戏与 8 款每日谜题永久免费——牌桌上绝不插播烦人广告。",
         popularTag: "计划中",
         previewOn: "预览专业沙龙（已开启）",

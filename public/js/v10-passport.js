@@ -1839,9 +1839,9 @@
     backdrop.innerHTML =
       '<div class="cl-modal-card cl-host-pass-modal" role="dialog" aria-modal="true" aria-label="' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '">' +
         '<button type="button" class="cl-sheet-close" data-hp-close="1" aria-label="' + tr('Close', '关闭') + '">✕</button>' +
-        '<div class="cl-hp-kicker">' + tr('HOST PASS PREVIEW · COMING SOON', '通行证预览 · 尚未开售') + '</div>' +
+        '<div class="cl-hp-kicker">' + tr('HOST PASS', '房主通行证') + '</div>' +
         '<h2 class="cl-hp-title">' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '</h2>' +
-        '<p class="cl-hp-promise">' + tr('Paid plans are not yet available. Prices and benefits are proposed. The local preview is free.', '通行证尚未开售，价格和权益为计划内容，本地预览免费。') + '</p>' +
+        '<p class="cl-hp-promise">' + tr('Weekend Party Pass costs $4.99 once for 72 hours in this browser. Annual plans are coming soon.', '周末派对通行证单次支付 4.99 美元，在当前浏览器生效 72 小时。年付方案暂未开售。') + '</p>' +
         '<div class="cl-hp-grid">' +
           HOST_PASS_TIERS.map(function (tier) {
             var sale=tier.id==='weekend' && passPlan.products.includes('weekend');
