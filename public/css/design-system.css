@@ -5,6 +5,10 @@
    5 Distinct Material Bands · Stage Theme Isolation · 100% Zero-CDN.
    ========================================================================== */
 
+body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true'])) > aside[aria-label='Optional analytics'] {
+  display: none;
+}
+
 :root,
 [data-theme="plum"],
 [data-theme="night"] {
