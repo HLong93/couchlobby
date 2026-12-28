@@ -1839,22 +1839,22 @@
     backdrop.innerHTML =
       '<div class="cl-modal-card cl-host-pass-modal" role="dialog" aria-modal="true" aria-label="' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '">' +
         '<button type="button" class="cl-sheet-close" data-hp-close="1" aria-label="' + tr('Close', '关闭') + '">✕</button>' +
-        '<div class="cl-hp-kicker">' + tr('SUPPORTER ATELIER · OPTIONAL UPGRADE', '工坊赞助计划 · 纯自愿升级') + '</div>' +
+        '<div class="cl-hp-kicker">' + tr('HOST PASS PREVIEW · COMING SOON', '通行证预览 · 尚未开售') + '</div>' +
         '<h2 class="cl-hp-title">' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '</h2>' +
-        '<p class="cl-hp-promise">' + tr('Core 100 games & 8 dailies stay 100% free forever — zero popups, zero pay-to-win.', '全部 100 款核心游戏与 8 款每日谜题永久免费——零弹窗、零氪金优势。') + '</p>' +
+        '<p class="cl-hp-promise">' + tr('Paid plans are not yet available. Prices and benefits are proposed. The local preview is free.', '通行证尚未开售，价格和权益为计划内容，本地预览免费。') + '</p>' +
         '<div class="cl-hp-grid">' +
           HOST_PASS_TIERS.map(function (tier) {
             var sale=tier.id==='weekend' && passPlan.products.includes('weekend');
             var perks = isZh ? tier.perksZh : tier.perksEn;
             return (
               '<div class="cl-hp-card' + (tier.popular ? ' is-popular' : '') + '">' +
-                (tier.popular ? '<span class="cl-hp-badge">' + escHtml(isZh ? tier.badgeZh : tier.badgeEn) + '</span>' : '') +
+                (tier.popular ? '<span class="cl-hp-badge">' + tr('Planned','计划中') + '</span>' : '') +
                 '<h3 class="cl-hp-name">' + escHtml(isZh ? tier.nameZh : tier.nameEn) + '</h3>' +
                 '<div class="cl-hp-price">' + escHtml(isZh ? tier.priceZh : tier.priceEn) + '</div>' +
                 '<div class="cl-hp-period">' + escHtml(isZh ? tier.periodZh : tier.periodEn) + '</div>' +
                 '<ul class="cl-hp-perks">' + perks.map(function (p) { return '<li>' + escHtml(p) + '</li>'; }).join('') + '</ul>' +
                 '<button type="button" class="cl-btn ' + (tier.popular ? 'cl-btn-gold' : 'cl-btn-ghost') + '" '+(sale?'data-weekend="1"':'data-hp-preview="1"')+'>' +
-                  escHtml(sale ? (passPlan.grants.includes('weekend')?tr('Weekend Pass active','周末通行证已生效'):tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')) : activePreview ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : (isZh ? tier.ctaZh : tier.ctaEn)) +
+                  escHtml(sale ? (passPlan.grants.includes('weekend')?tr('Weekend Pass active','周末通行证已生效'):tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')) : activePreview ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : tr('Free preview only','仅免费预览')) +
                 '</button>' +
               '</div>'
             );

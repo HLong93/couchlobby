@@ -223,7 +223,7 @@ ${ldTags}
     <nav class="nav-links">
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
-      <a href="/pricing">Host Pass</a>
+      <a href="/pricing">Host Pass preview</a>
       <a class="cta cta-sm" href="/">Open Lobby</a>
     </nav>
   </header>
@@ -233,7 +233,7 @@ ${ldTags}
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
       <a href="/about">About</a>
-      <a href="/pricing">Host Pass</a>
+      <a href="/pricing">Host Pass preview</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
     </div>
@@ -410,7 +410,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     : [];
 
   const noscriptHtml = isHome
-    ? `<noscript class="cl-seo-noscript"><main><h1>CouchLobby — 100 Free Browser Party Games</h1><p>${escapeHtml(description)}</p><nav><a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></main></noscript>`
+    ? `<noscript class="cl-seo-noscript"><main><h1>CouchLobby — 100 Free Browser Party Games</h1><p>${escapeHtml(description)}</p><nav><a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/pricing">Host Pass preview</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></main></noscript>`
     : `<noscript class="cl-seo-noscript"><main><h1>${escapeHtml(game.name)}</h1><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</main></noscript>`;
 
   let out = html;
@@ -685,18 +685,18 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
   if (kind === "pricing") {
     return pageLayout(
       "Host Pass Pricing — CouchLobby",
-      "All 100 games and 8 daily puzzles stay free forever. Upgrade optionally with a Weekend Party Pass, Pro Host, or Team & School pass.",
+      "All 100 games and 8 daily puzzles stay free forever. Host Pass plans are coming soon. All paid checkout is currently closed.",
       `${origin}/pricing`,
       og,
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
-      `<div class="kicker">TRANSPARENT HOST PASS</div><h1>Free Forever. Upgrade Only When Hosting Big.</h1>
-       <p class="lead">All 100 original games, 8 Morning Chronicle daily puzzles, and live 16-player rooms stay 100% free with zero paywalls.</p>
+      `<div class="kicker">TRANSPARENT HOST PASS</div><h1>Host Pass preview · Coming soon</h1>
+       <p class="lead">Paid plans are not available for purchase. Prices and features below are planned. All 100 original games, 8 Morning Chronicle daily puzzles, and live 16-player rooms stay 100% free with zero paywalls.</p>
        <div class="card-grid">
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ONE-OFF EVENT</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players</li><li>Unlimited audience voting</li><li>Zero hub ad slots</li><li>Seasonal prompts and Gazette crest</li></ul></div>
-         <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">MOST POPULAR</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Billed annually</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED ONE-OFF EVENT</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players</li><li>Zero hub ad slots</li><li>Seasonal prompts and Gazette crest</li></ul></div>
+         <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED FOR ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Proposed annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
-       <div class="cta-box"><div><strong>Preview Pro Parlor free inside the lobby</strong><div class="card-meta">Checkout links launch cleanly without interrupting any free game.</div></div><a class="cta" href="/">Open CouchLobby &rarr;</a></div>`
+       <div class="cta-box"><div><strong>Preview Pro Parlor free inside the lobby</strong><div class="card-meta">The free preview does not start a subscription or take payment.</div></div><a class="cta" href="/">Open CouchLobby &rarr;</a></div>`
     );
   }
   if (kind === "privacy") {
@@ -712,7 +712,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
        <p>Your display name, avatar, custom decks, daily streaks, and Party Passport live directly in your browser's local storage. You can export or clear them anytime.</p>
        <h2>Ephemeral Live Rooms</h2>
        <p>When you open a 4-letter live room, temporary game state and reconnect tokens are held only to keep devices synchronized and automatically expire after four hours of inactivity.</p>
-       <h2>Third-Party Trackers</h2>
+       <h2>Host Pass preview</h2><p>Paid Host Pass plans are coming soon. A local preview does not collect payment information. If checkout opens, Waffo will process payments and a secure cookie will link the purchasing browser to the order. We will store order references and payment status for delivery and refunds.</p><h2>Third-Party Trackers</h2>
        <p>CouchLobby ships zero external font CDNs and zero mandatory third-party trackers. Optional ad slots remain collapsed at 0px unless explicitly enabled by an operator.</p>`
     );
   }
@@ -724,8 +724,12 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
     [{ "@context": "https://schema.org", "@type": "WebPage", name: "Terms of Use", url: `${origin}/terms` }],
     `<div class="kicker">TERMS</div><h1>Terms of Use</h1>
      <p class="lead">Welcome to CouchLobby. By playing or hosting a room, you agree to keep game nights welcoming, respectful, and family-safe.</p>
-     <h2>Weekend Party Pass and refunds</h2>
-     <p>The $4.99 one-time pass lasts 72 hours from payment in the purchasing browser. Start a new room after purchase. Clearing cookies may remove access. Email <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a> with your order reference and issue, preferably during the pass period so we can restore access. Report duplicates and delivery failures even after expiry. We verify delivery and billing, reply by email and issue approved refunds via Waffo to the original method. Refunds end pass access. Mandatory consumer rights are unaffected.</p>
+     <h2>Fees and billing cycles</h2>
+     <p>All games are free. Host Pass checkout is closed. These plans are coming soon. The proposed Weekend Party Pass costs USD 4.99 once for 72 hours. Pro Host (USD 29 per year) and Team &amp; School (USD 49 per year) are proposals only. No paid plans can be purchased today.</p>
+     <h2>Automatic renewal and cancellation</h2>
+     <p>No plan currently bills or renews automatically. The planned Weekend Party Pass expires automatically after 72 hours without renewal. Close checkout before confirming payment to cancel. There are no active subscriptions to cancel. For a billing question or refund request, contact hello@couchlobby.com.</p>
+     <h2>Planned Weekend Party Pass and refunds</h2>
+     <p>When available, the $4.99 one-time pass will last 72 hours from payment in the purchasing browser. Start a new room after purchase. Clearing cookies may remove access. Email <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a> with your order reference and issue, preferably during the pass period so we can restore access. Report duplicates and delivery failures even after expiry. We verify delivery and billing, reply by email and issue approved refunds via Waffo to the original method. Refunds end pass access. Mandatory consumer rights are unaffected.</p>
      <h2>Service limits</h2><p>Live rooms depend on network availability and may disconnect. Save results before leaving. We may remove disruptive content, close abusive rooms or suspend access for violations. Contact support to appeal. These limitations apply only where permitted by law.</p>
      <h2>Acceptable Use</h2>
      <p>Do not use custom decks, room names, or player display names to harass others, share unlawful content, or disrupt live room services. Hosts may remove disruptive guests at any time.</p>

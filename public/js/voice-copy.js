@@ -671,7 +671,7 @@
         step2Sub: "Friends scan the brass table QR and drop right into your room with no account.",
         step3Title: "Phones Become Secret Controllers",
         step3Sub: "Private words, buzzers, and ballots stay sealed on each phone while the TV puts on the show.",
-        hostPassCta: "Explore Host Pass",
+        hostPassCta: "Preview Host Pass",
       },
       welcome: {
         greeting: "Welcome back, {name}.",
@@ -692,9 +692,9 @@
       },
       hostPass: {
         title: "CouchLobby Host Pass",
-        sub: "Every game and daily stays free. Upgrade only when you want custom branding, grand rooms, and print kits.",
+        sub: "Every game and daily stays free. Paid plans are coming soon. The local preview is free.",
         freePromise: "All 100 core games & 8 daily puzzles remain 100% free forever — zero ads on the table.",
-        popularTag: "Most Popular",
+        popularTag: "Planned",
         previewOn: "Preview Pro Parlor (Active)",
         previewOff: "Preview Pro Parlor (Free Local Preview)",
         closeBtn: "Back to Parlor",
@@ -704,9 +704,9 @@
             price: "$4.99",
             cadence: "72 hours · one-time",
             perks: [
-              "Up to 24 live room seats + audience gallery",
-              "Custom room vanity code & printable party kits",
-              "Grand Night Gazette high-res export packs",
+              "Up to 32 players in a new room",
+              "Seasonal prompt packs",
+              "Custom Host crest on Gazettes",
             ],
           },
           pro: {
@@ -1422,9 +1422,9 @@
       },
       hostPass: {
         title: "CouchLobby 主持通行证",
-        sub: "全部核心游戏与每日挑战永久免费。仅在需要超大房间、定制题库与典藏打印包时再升级。",
+        sub: "全部核心游戏与每日挑战永久免费。通行证尚未开售，当前仅可免费预览。",
         freePromise: "全部 100 款核心游戏与 8 款每日谜题永久免费——牌桌上绝不插播烦人广告。",
-        popularTag: "最受欢迎",
+        popularTag: "计划中",
         previewOn: "预览专业沙龙（已开启）",
         previewOff: "预览专业沙龙（本地免费体验）",
         closeBtn: "返回沙龙",
@@ -1434,9 +1434,9 @@
             price: "$4.99",
             cadence: "72 小时 · 单次买断",
             perks: [
-              "最高 24 人实时同局外加观战席",
-              "自定义房间短码与实体派对打印包",
-              "整晚盛典号外高清导出套装",
+              "新建房间最多 32 位玩家",
+              "周末限定题包",
+              "号外战报专属主理人印章",
             ],
           },
           pro: {
