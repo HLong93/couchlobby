@@ -74,7 +74,7 @@ export async function payment(req,env){
   if(req.method==='GET'){
     const products=enabled?catalog:[]
     return reply({ready:enabled,keysBound:bound,mode:installed?config.mode:'setup',project:env.SHIPSITE_PROJECT_ID,
-      products,grants:active,credits,active:!!active.length,plan:active[0]||'free'})
+      weekendUntil:Math.max(0,...grants.filter(g=>g.sku==="weekend").map(g=>g.until_ms)),products,grants:active,credits,active:!!active.length,plan:active[0]||'free'})
   }
   if(!installed)return error('not_ready',503)
   let body

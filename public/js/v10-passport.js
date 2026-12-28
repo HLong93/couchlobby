@@ -1574,13 +1574,13 @@
       ctaZh: '体验周末版权益',
       perksEn: [
         'Ad-free TV & living-room stage',
-        'Expanded room audience capacity',
+        'Up to 32 active players in a new room',
         'Weekend seasonal prompt packs',
         'Custom Host crest on Gazettes'
       ],
       perksZh: [
         '电视大屏与客厅舞台零广告',
-        '更大房间观众席互动容量',
+        '新建房间最多 32 位活跃玩家',
         '周末限定主题扩充题包',
         '号外战报专属主理人印章'
       ]
@@ -1638,6 +1638,8 @@
   ];
 
   var passPlan = {products:[], grants:[]};
+  function weekendActive(){return passPlan.grants.includes('weekend') && passPlan.weekendUntil>Date.now()}
+  function hostCrest(){return weekendActive() ? ['★','♛','◆','☀'][Number(readStore('cl.crest'))||0] || '★' : ''}
   function refreshPass() {
     if (!global.fetch) return;
     global.fetch('/api/pay/plan',{cache:'no-store'}).then(function(r){return r.json()}).then(function(plan){
@@ -1831,7 +1833,7 @@
     var prev = global.document.querySelector('.cl-hp-backdrop');
     if (prev) prev.remove();
 
-    var activePreview = isHostPassPreview();
+    var activePreview = isHostPassPreview() && !weekendActive();
     var backdrop = global.document.createElement('div');
     backdrop.className = 'cl-modal-backdrop cl-hp-backdrop';
     backdrop.innerHTML =
@@ -1868,6 +1870,25 @@
       '</div>';
     global.document.body.appendChild(backdrop);
 
+    if(weekendActive()){
+      var footer=backdrop.querySelector('.cl-hp-footer');
+      footer.innerHTML='<section><label>Gazette crest <select aria-label="Gazette crest"><option>★</option><option>♛</option><option>◆</option><option>☀</option></select></label><p aria-live="polite"></p><button type="button" class="cl-btn cl-btn-gold">Next seasonal prompt</button></section>';
+      var picker=footer.querySelector('select');
+      picker.selectedIndex=Number(readStore('cl.crest'))||0;
+      picker.onchange=function(){if(weekendActive())writeStore('cl.crest',String(picker.selectedIndex))};
+      var cards=[
+       ['Spring','Act out a seed sprouting in a storm.','Name a flower for each player and say why.','Invent a new rainy-day sport.'],
+       ['Summer','Mime melting ice cream without speaking.','Pitch a beach trip to the moon.','Build a sunscreen jingle together.'],
+       ['Autumn','Pretend to rake invisible leaves.','Give a pumpkin a campaign speech.','Describe a forest using only sounds.'],
+       ['Winter','Design a snow fort with three rooms.','Act out a frozen door lock.','Name a gift that costs nothing.']];
+      var start=Math.floor(((new Date().getMonth()+10)%12)/3), turn=0;
+      function nextCard(){
+        if(!weekendActive()){close();return}
+        var deck=cards[(start+Math.floor(turn/3))%4];
+        footer.querySelector('p').textContent=deck[0]+' — '+deck[1+turn%3];turn++;
+      }
+      nextCard();footer.querySelector('button').onclick=nextCard;
+    }
     function close() {
       global.document.removeEventListener('keydown', onKey);
       if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
@@ -1928,6 +1949,7 @@
     clearNightSession: clearNightSession,
     analyzeMatch: analyzeMatch,
     formatViralShare: formatViralShare,
+    hostCrest: hostCrest,
     HOST_PASS_TIERS: HOST_PASS_TIERS,
     isHostPassPreview: isHostPassPreview,
     setHostPassPreview: setHostPassPreview,

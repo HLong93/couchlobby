@@ -17,6 +17,7 @@ import {
 export type RoomRole = "host" | "player" | "tv" | "audience";
 
 interface Attachment {
+  weekendUntil?: number;
   playerId: string;
   name: string;
   isHost: boolean;
@@ -101,7 +102,7 @@ interface WebSocketLike {
 }
 
 const MAX_PLAYERS_FREE = 16;
-const MAX_PLAYERS_HOST_PASS = 50;
+const MAX_PLAYERS_HOST_PASS = 32;
 const IDLE_EXPIRE_MS = 1000 * 60 * 60 * 4; // 4 hours
 const HOST_GRACE_MS = 15000;
 const MAX_CONTROLLER_PAYLOAD_BYTES = 16384; // 16 KB
@@ -425,9 +426,13 @@ export class PartyRoomDO {
     requestedRole: RoomRole,
     cleanName: string,
     avatarIdx: number,
-    options: { hostPass?: boolean; allowAudience?: boolean } = {}
+    options: { allowAudience?: boolean } = {}
   ): { ok: true; role: RoomRole; autoSeatedAudience: boolean } | { ok: false; message: string } {
-    const maxPlayers = options.hostPass === true ? MAX_PLAYERS_HOST_PASS : MAX_PLAYERS_FREE;
+    const hasPass = this.ctx.getWebSockets().some(socket => {
+      const host = socket.deserializeAttachment() as Attachment | null;
+      return host?.isHost && (host.weekendUntil || 0) > Date.now();
+    });
+    const maxPlayers = hasPass ? MAX_PLAYERS_HOST_PASS : MAX_PLAYERS_FREE;
     const allowAudience = options.allowAudience !== false;
     let role: RoomRole = requestedRole;
     let autoSeatedAudience = false;
@@ -611,6 +616,7 @@ export class PartyRoomDO {
     }
 
     const att: Attachment = {
+      weekendUntil: Number(url.searchParams.get("weekendUntil")) || 0,
       playerId,
       name: cleanName,
       isHost: false,
@@ -680,7 +686,7 @@ export class PartyRoomDO {
       const avatarIdx = msg.avatarIdx !== undefined ? normalizeAvatarIdx(msg.avatarIdx) : (att.avatarIdx ?? 0);
       const allowAudience = msg.allowAudience !== false;
       const seated = this.seatMember(room, ws, att, requestedRole, cleanName, avatarIdx, {
-        hostPass: msg.hostPass === true,
+
         allowAudience,
       });
       if (!seated.ok) {

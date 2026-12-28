@@ -1887,7 +1887,7 @@
           <button type="button" class="cl-colophon-link" id="ftHostPassBtn">${esc(t('Preview Host Pass','预览通行证'))}</button>
           <a class="cl-colophon-link" href="/about">${esc(t('About','关于我们'))}</a>
           <a class="cl-colophon-link" href="/privacy">${esc(t('Privacy','隐私政策'))}</a>
-          <a class="cl-colophon-link" href="/terms">${esc(t('Terms','服务条款'))}</a>
+          <a class="cl-colophon-link" href="mailto:hello@couchlobby.com">hello@couchlobby.com</a> <a class="cl-colophon-link" href="/terms">${esc(t('Terms','服务条款'))}</a>
         </nav>
         <div class="cl-colophon-meta">
           <span>${esc(t('Edition No. 09 · Zero Installs · 100% Family-Safe','第九典藏版 · 零下载 · 全年龄友好'))}</span>
@@ -3432,6 +3432,7 @@
         if (ART.downloadBragCard && typeof ART.downloadBragCard === 'function') {
           ART.downloadBragCard({
             gameName: (nightSummary && (state.lang === 'zh' ? nightSummary.titleZh : nightSummary.titleEn)) || gameTitle(g),
+            hostCrest: V10()?.hostCrest?.() || "",
             players: finalPlayers,
             scores: finalScores,
             roomCode: getActiveRoomCode(),

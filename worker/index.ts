@@ -235,7 +235,7 @@ ${ldTags}
       <a href="/about">About</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
+      <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
     </div>
     <span>CouchLobby &middot; 100 Free Original Browser Party Games</span>
   </footer>
@@ -692,7 +692,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
       `<div class="kicker">TRANSPARENT HOST PASS</div><h1>Free Forever. Upgrade Only When Hosting Big.</h1>
        <p class="lead">All 100 original games, 8 Morning Chronicle daily puzzles, and live 16-player rooms stay 100% free with zero paywalls.</p>
        <div class="card-grid">
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ONE-OFF EVENT</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players</li><li>Unlimited audience voting</li><li>Zero hub ad slots</li><li>Custom deck cloud backup</li></ul></div>
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ONE-OFF EVENT</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players</li><li>Unlimited audience voting</li><li>Zero hub ad slots</li><li>Seasonal prompts and Gazette crest</li></ul></div>
          <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">MOST POPULAR</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Billed annually</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
          <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
@@ -724,6 +724,9 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
     [{ "@context": "https://schema.org", "@type": "WebPage", name: "Terms of Use", url: `${origin}/terms` }],
     `<div class="kicker">TERMS</div><h1>Terms of Use</h1>
      <p class="lead">Welcome to CouchLobby. By playing or hosting a room, you agree to keep game nights welcoming, respectful, and family-safe.</p>
+     <h2>Weekend Party Pass and refunds</h2>
+     <p>The $4.99 one-time pass lasts 72 hours from payment in the purchasing browser. Start a new room after purchase. Clearing cookies may remove access. Email <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a> with your order reference and issue, preferably during the pass period so we can restore access. Report duplicates and delivery failures even after expiry. We verify delivery and billing, reply by email and issue approved refunds via Waffo to the original method. Refunds end pass access. Mandatory consumer rights are unaffected.</p>
+     <h2>Service limits</h2><p>Live rooms depend on network availability and may disconnect. Save results before leaving. We may remove disruptive content, close abusive rooms or suspend access for violations. Contact support to appeal. These limitations apply only where permitted by law.</p>
      <h2>Acceptable Use</h2>
      <p>Do not use custom decks, room names, or player display names to harass others, share unlawful content, or disrupt live room services. Hosts may remove disruptive guests at any time.</p>
      <h2>Original Content</h2>
@@ -892,6 +895,12 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
       const doUrl = new URL(request.url);
       doUrl.searchParams.set("code", code);
+      doUrl.searchParams.delete("weekendUntil");
+      if (request.headers.get("Origin") === origin && request.headers.has("Cookie")) {
+        const plan = await payment(new Request(origin + "/api/pay/plan", {headers: {cookie: request.headers.get("Cookie")!}}), env);
+        const access = await plan.json() as {weekendUntil?: number};
+        if (access.weekendUntil && access.weekendUntil > Date.now()) doUrl.searchParams.set("weekendUntil", String(access.weekendUntil));
+      }
       return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(doUrl.toString(), request));
     }
 

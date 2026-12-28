@@ -2652,7 +2652,7 @@
 
       ctx.fillStyle = ink;
       ctx.font = '900 ' + (isZh ? 58 : 50) + 'px ' + dispFont;
-      ctx.fillText(isZh ? '客厅沙龙号外' : 'THE COUCHLOBBY GAZETTE', W / 2, 208);
+      ctx.fillText((o.hostCrest ? o.hostCrest + ' ' : '') + (isZh ? '客厅沙龙号外' : 'THE COUCHLOBBY GAZETTE'), W / 2, 208, W-156);
 
       ctx.fillStyle = gold;
       ctx.font = '700 18px ' + bodyFont;
