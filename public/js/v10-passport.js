@@ -1296,14 +1296,15 @@
     var stats = (o.stats && typeof o.stats === 'object') ? o.stats : {};
 
     var roster = [];
-    for (var i = 0; i < Math.min(12, rawPlayers.length); i++) {
+    for (var i = 0; i < rawPlayers.length; i++) {
       var rp = rawPlayers[i];
       var name = typeof rp === 'string'
         ? sanitizeText(rp, 24)
         : sanitizeText((rp && (rp.name || rp.label || rp.id)) || ('Player ' + (i + 1)), 24);
       if (!name) name = tr('Player ', '玩家 ') + (i + 1);
-      var sc = (typeof scoreMap[name] === 'number' && isFinite(scoreMap[name]))
-        ? scoreMap[name]
+      var seat = Array.isArray(scoreMap) ? i : name;
+      var sc = (typeof scoreMap[seat] === 'number' && isFinite(scoreMap[seat]))
+        ? scoreMap[seat]
         : (rp && typeof rp === 'object' && typeof rp.score === 'number' && isFinite(rp.score) ? rp.score : 0);
       roster.push({ name: name, score: sc, idx: i });
     }
@@ -1531,7 +1532,7 @@
       var prev = sess.acts[matchedIdx].scores || {};
       var prevKeys = Object.keys(prev);
       for (var p = 0; p < prevKeys.length; p++) {
-        sess.totals[prevKeys[p]] = Math.max(0, (Number(sess.totals[prevKeys[p]]) || 0) - (Number(prev[prevKeys[p]]) || 0));
+        sess.totals[prevKeys[p]] = (Number(sess.totals[prevKeys[p]]) || 0) - (Number(prev[prevKeys[p]]) || 0);
       }
       sess.acts[matchedIdx].played = true;
       sess.acts[matchedIdx].scores = cleanScores;
@@ -1637,40 +1638,146 @@
     }
   ];
 
-  var passPlan = {products:[], grants:[]};
-  function weekendActive(){return passPlan.grants.includes('weekend') && passPlan.weekendUntil>Date.now()}
-  function hostCrest(){return weekendActive() ? ['★','♛','◆','☀'][Number(readStore('cl.crest'))||0] || '★' : ''}
-  function refreshPass() {
-    if (!global.fetch) return;
-    global.fetch('/api/pay/plan',{cache:'no-store'}).then(function(r){return r.json()}).then(function(plan){
-      if(!Array.isArray(plan.grants)) return;
-      passPlan=plan;
-      var paid=plan.grants.includes('weekend');
-      if(document.body)document.body.classList.toggle('is-host-pass-preview',paid || isHostPassPreview());
-      document.querySelectorAll('.cl-ad-slot').forEach(function(el){el.hidden=paid});
-    }).catch(function(){});
+  var passPlan = {products:[], grants:[], weekendUntil:0};
+  var passState = 'loading';
+  var receiptKey = 'checkout.ref.v1';
+  var refreshing, refreshTimer, expiryTimer, checkoutBusy = false, activeSheet = null;
+  var passOffset = 0, refreshAttempts = 0, paymentNotice = '';
+  var passSearch = new URLSearchParams(global.location && global.location.search || '');
+  var passReturn = passSearch.get('waffo') === 'return';
+  var wantsPass = passReturn || passSearch.get('pass') === 'weekend';
+
+  function weekendActive(){
+    return passPlan.grants.includes('weekend') && passPlan.weekendUntil > Date.now()+passOffset;
   }
-  if(global.document && global.addEventListener){
-    refreshPass();global.addEventListener('focus',refreshPass);
-    global.setInterval(refreshPass,60000);
-    if(global.location.search.includes('waffo=return'))[2000,5000,10000].forEach(function(ms){global.setTimeout(refreshPass,ms)});
+  function hostCrest(){
+    return weekendActive() ? ['★','♛','◆','☀'][Number(readStore('cl.crest'))||0] || '★' : '';
   }
   function isHostPassPreview() {
-    if(passPlan.grants.includes('weekend'))return true;
-    if(passPlan.products.includes('weekend'))return false;
+    if (weekendActive()) return true;
+    if (passState !== 'ready' || passPlan.mode !== 'setup') return false;
     var val = readStore(HOST_PASS_PREVIEW_KEY);
     return val === '1' || val === 'true';
   }
-
   function setHostPassPreview(enabled) {
-    var flag = Boolean(enabled);
+    var flag = Boolean(enabled) && passPlan.mode === 'setup';
     writeStore(HOST_PASS_PREVIEW_KEY, flag ? '1' : '0');
-    try {
-      if (global.document && global.document.body && global.document.body.classList) {
-        global.document.body.classList.toggle('is-host-pass-preview', flag);
-      }
-    } catch (e) {}
+    syncPass();
     return flag;
+  }
+  function syncPass() {
+    if (!global.document || !global.document.body) return;
+    var paid = weekendActive();
+    global.document.body.classList.toggle('is-host-pass-preview', isHostPassPreview());
+    global.document.querySelectorAll('.cl-ad-slot').forEach(function(el){el.hidden=paid});
+    var zh = global.CL_STATE && global.CL_STATE.lang === 'zh';
+    var opener = global.document.getElementById('btnHowHostPass');
+    if (opener) opener.textContent = paid ? (zh ? '👑 周末通行证已生效' : '👑 Weekend Pass active') :
+      (zh ? '👑 主持通行证' : '👑 Host Pass');
+    if (activeSheet && activeSheet.key !== sheetKey()) openHostPassModal(activeSheet.options);
+  }
+  function sheetKey() {
+    return [weekendActive(), passPlan.weekendUntil, passPlan.products.includes('weekend'),
+      passState, paymentNotice, passReturn].join('|');
+  }
+  async function getPass(ref) {
+    var response = await global.fetch('/api/pay/plan', {
+      cache:'no-store', headers:ref ? {'X-Checkout-Ref':ref} : {}, signal:AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw Error('plan unavailable');
+    var plan=await response.json();
+    if (!Array.isArray(plan.grants) || !Array.isArray(plan.products) || !Number.isFinite(plan.weekendUntil)) {
+      throw Error('invalid plan');
+    }
+    return plan;
+  }
+  function refreshPass() {
+    if (!global.fetch || refreshing) return refreshing;
+    var ref;
+    if (passReturn) {
+      try { ref=global.sessionStorage.getItem(receiptKey); } catch(e) {}
+    }
+    refreshing=getPass(ref).then(function(plan){
+      var hadPass=passPlan.grants.includes('weekend');
+      passPlan=plan;
+      passState='ready';
+      passOffset=plan.serverNow ? plan.serverNow-Date.now() : 0;
+      if (passReturn) {
+        paymentNotice=plan.receiptStatus || (weekendActive() ? 'confirmed' : 'pending');
+        if (paymentNotice !== 'pending') {
+          passReturn=false;
+          try { global.sessionStorage.removeItem(receiptKey); } catch(e) {}
+          var clean=new URL(global.location.href);
+          clean.searchParams.delete('waffo');
+          global.history.replaceState(global.history.state,'',clean);
+        }
+      } else if (hadPass && !weekendActive()) paymentNotice='ended';
+      global.clearTimeout(expiryTimer);
+      if (weekendActive()) {
+        expiryTimer=global.setTimeout(function(){
+          paymentNotice='ended';
+          syncPass();
+          refreshPass();
+        },Math.max(1,plan.weekendUntil-Date.now()-passOffset+25));
+      }
+      syncPass();
+    }).catch(function(){
+      passState='unavailable';
+      syncPass();
+    }).finally(function(){
+      refreshing=null;
+      global.clearTimeout(refreshTimer);
+      refreshTimer=global.setTimeout(refreshPass,passReturn && refreshAttempts++ < 18 ? 2500 : 60000);
+    });
+    return refreshing;
+  }
+  if (global.document && global.addEventListener) {
+    var startPass = function(){
+      if (wantsPass) openHostPassModal();
+      refreshPass();
+    };
+    if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded',startPass,{once:true});
+    else startPass();
+    global.addEventListener('focus',refreshPass);
+    global.addEventListener('pageshow',function(ev){
+      if (!ev.persisted) return;
+      checkoutBusy=false;
+      if (activeSheet) openHostPassModal(activeSheet.options);
+      refreshPass();
+    });
+  }
+
+  async function buyWeekend(btn, tr) {
+    if (checkoutBusy || weekendActive() || passReturn || passState !== 'ready') return;
+    checkoutBusy=true;
+    btn.disabled=true;
+    btn.textContent=tr('Opening checkout…','正在打开收银台…');
+    var reason=tr('Enable cookies and tab storage to keep your pass.','请允许本站使用 Cookie 和标签页存储以恢复通行证。');
+    try {
+      if (!global.navigator.cookieEnabled) throw Error('cookies');
+      global.sessionStorage.removeItem(receiptKey);
+      reason=tr('Checkout unavailable. Try again.','结账暂时不可用，请重试。');
+      var response=await global.fetch('/api/pay/checkout',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sku:'weekend'}),
+        signal:AbortSignal.timeout(25000)
+      });
+      if (!response.ok) throw Error('checkout');
+      var data=await response.json();
+      var target=new URL(data.redirect);
+      if (target.origin !== 'https://pancake.waffo.ai' || !/^[a-f0-9-]{36}$/.test(data.ref)) throw Error('invalid');
+      var check=await getPass(data.ref);
+      if (check.receiptStatus !== 'pending') {
+        reason=tr('Allow first-party cookies and try again.','请允许本站使用 Cookie 后重试。');
+        throw Error('purchase browser not linked');
+      }
+      global.sessionStorage.setItem(receiptKey,data.ref);
+      global.location.assign(target.href);
+    } catch(e) {
+      checkoutBusy=false;
+      btn.disabled=false;
+      btn.textContent=reason;
+      refreshPass();
+    }
   }
 
   function analyzeMatch(opts) {
@@ -1824,113 +1931,129 @@
   }
 
   function openHostPassModal(opts) {
-    var o = opts || {};
-    var isZh = (o.lang || (global.CL_STATE && global.CL_STATE.lang)) === 'zh';
-    var tr = function (en, zh) { return isZh ? zh : en; };
-    if (typeof global.document === 'undefined') {
-      return { close: function () {} };
+    if (!global.document || !global.document.body) return {close:function(){}};
+    var o=opts || {};
+    var isZh=(o.lang || (global.CL_STATE && global.CL_STATE.lang)) === 'zh';
+    var tr=function(en,zh){return isZh ? zh : en;};
+    var prev=activeSheet;
+    var lastFocus=prev ? prev.lastFocus : global.document.activeElement;
+    if (prev) prev.destroy();
+    var paid=weekendActive();
+    var ready=passState==='ready' && passPlan.products.includes('weekend');
+    var backdrop=global.document.createElement('div');
+    backdrop.className='cl-modal-backdrop cl-hp-backdrop';
+    var title=paid ? tr('Weekend Pass active','周末通行证已生效') : tr('CouchLobby Host Pass','CouchLobby 主理人通行证');
+    var notice='';
+    if (passState==='unavailable') notice=tr('Could not refresh access. Check again before paying.','暂时无法核实权益，请先重新查询，避免重复支付。');
+    else if (passReturn) notice=tr('Waiting for payment confirmation. Keep this tab open and do not pay again.','正在等待支付确认。请保留此标签页，无需再次付款。');
+    else if (paymentNotice==='unknown') notice=tr('Check the browser used at checkout or contact us with your receipt.','请回到下单时的浏览器，或凭付款收据联系我们。');
+    else if (passState==='loading') notice=tr('Checking this browser for a pass…','正在查询本浏览器的通行证…');
+    else if (paid) {
+      var expires=new Date(passPlan.weekendUntil).toLocaleString(isZh?'zh-CN':'en-US',{
+        dateStyle:'medium', timeStyle:'long'
+      });
+      notice=tr('Active until ','有效期至 ')+expires+tr('. No automatic renewal. Start a new live room for up to 32 active players including the host.','，不会自动续费。新建联机房间最多可容纳 32 位活跃玩家，含房主。');
     }
-    var prev = global.document.querySelector('.cl-hp-backdrop');
-    if (prev) prev.remove();
-
-    var activePreview = isHostPassPreview() && !weekendActive();
-    var backdrop = global.document.createElement('div');
-    backdrop.className = 'cl-modal-backdrop cl-hp-backdrop';
-    backdrop.innerHTML =
-      '<div class="cl-modal-card cl-host-pass-modal" role="dialog" aria-modal="true" aria-label="' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '">' +
-        '<button type="button" class="cl-sheet-close" data-hp-close="1" aria-label="' + tr('Close', '关闭') + '">✕</button>' +
-        '<div class="cl-hp-kicker">' + tr('HOST PASS', '房主通行证') + '</div>' +
-        '<h2 class="cl-hp-title">' + tr('CouchLobby Host Pass', 'CouchLobby 主理人通行证') + '</h2>' +
-        '<p class="cl-hp-promise">' + tr('Weekend Party Pass costs $4.99 once for 72 hours in this browser. Annual plans are coming soon.', '周末派对通行证单次支付 4.99 美元，在当前浏览器生效 72 小时。年付方案暂未开售。') + '</p>' +
-        '<div class="cl-hp-grid">' +
-          HOST_PASS_TIERS.map(function (tier) {
-            var sale=tier.id==='weekend' && passPlan.products.includes('weekend');
-            var perks = isZh ? tier.perksZh : tier.perksEn;
-            return (
-              '<div class="cl-hp-card' + (tier.popular ? ' is-popular' : '') + '">' +
-                (tier.popular ? '<span class="cl-hp-badge">' + tr('Planned','计划中') + '</span>' : '') +
-                '<h3 class="cl-hp-name">' + escHtml(isZh ? tier.nameZh : tier.nameEn) + '</h3>' +
-                '<div class="cl-hp-price">' + escHtml(isZh ? tier.priceZh : tier.priceEn) + '</div>' +
-                '<div class="cl-hp-period">' + escHtml(isZh ? tier.periodZh : tier.periodEn) + '</div>' +
-                '<ul class="cl-hp-perks">' + perks.map(function (p) { return '<li>' + escHtml(p) + '</li>'; }).join('') + '</ul>' +
-                '<button type="button" class="cl-btn ' + (tier.popular ? 'cl-btn-gold' : 'cl-btn-ghost') + '" '+(sale?'data-weekend="1"':'data-hp-preview="1"')+'>' +
-                  escHtml(sale ? (passPlan.grants.includes('weekend')?tr('Weekend Pass active','周末通行证已生效'):tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')) : activePreview ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : tr('Free preview only','仅免费预览')) +
-                '</button>' +
-              '</div>'
-            );
-          }).join('') +
-        '</div>' +
-        '<div class="cl-hp-footer">' +
-          '<button type="button" class="cl-btn cl-btn-sm ' + (activePreview ? 'cl-btn-primary' : 'cl-btn-ghost') + '" data-hp-toggle="1">' +
-            (activePreview
-              ? tr('Disable Pro Parlor Preview', '关闭专业版免费本地预览')
-              : tr('Preview Pro Parlor (Free Local Preview)', '免费本地预览专业版客厅')) +
-          '</button>' +
-        '</div>' +
-      '</div>';
+    else if (paymentNotice==='ended' || paymentNotice==='expired' || paymentNotice==='refunded')
+      notice=tr('Your previous pass has ended. Free games and 16-player rooms remain available.','原通行证已失效。免费游戏和 16 人房间仍可使用。');
+    else if (!ready) notice=tr('Checkout is temporarily unavailable.','收银台暂时不可用。');
+    else notice=tr('All games are free. The optional pass is $4.99 once for 72 hours, with no automatic renewal. Use this browser and keep your receipt.','所有游戏免费。周末通行证单次支付 4.99 美元，有效期 72 小时，不自动续费。请使用当前浏览器并保留收据。');
+    var needCheck=passReturn || passState==='unavailable' || paymentNotice==='unknown' || (!paid && !ready && passState!=='loading');
+    var cards=paid ? '' : '<div class="cl-hp-grid">'+HOST_PASS_TIERS.map(function(tier) {
+      var weekend=tier.id==='weekend';
+      var perks=isZh ? tier.perksZh : tier.perksEn;
+      return '<div class="cl-hp-card'+(weekend ? ' is-popular':'')+'">'+
+        (!weekend ? '<span class="cl-hp-badge">'+tr('Planned','计划中')+'</span>':'')+
+        '<h3 class="cl-hp-name">'+escHtml(isZh?tier.nameZh:tier.nameEn)+'</h3>'+
+        '<div class="cl-hp-price">'+escHtml(isZh?tier.priceZh:tier.priceEn)+'</div>'+
+        '<div class="cl-hp-period">'+escHtml(isZh?tier.periodZh:tier.periodEn)+'</div>'+
+        '<ul class="cl-hp-perks">'+perks.map(function(p){return '<li>✦ '+escHtml(p)+'</li>';}).join('')+'</ul>'+
+        (weekend && ready && !needCheck
+          ? '<button type="button" class="cl-btn cl-btn-gold" data-weekend="1" '+(checkoutBusy?'disabled':'')+'>'+
+             tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')+'</button>'
+          : '')+'</div>';
+    }).join('')+'</div>';
+    var perks=paid ? '<section class="cl-hp-tools">'+
+      '<button type="button" class="cl-btn cl-btn-gold" data-hp-room>'+tr('Open room setup','打开房间设置')+'</button>'+
+      '<h3 class="cl-hp-name">'+tr('Your party extras','派对专属工具')+'</h3>'+
+      '<label>'+tr('Gazette crest','战报印章')+' <select aria-label="'+tr('Gazette crest','战报印章')+'"><option>★</option><option>♛</option><option>◆</option><option>☀</option></select></label>'+
+      '<p class="cl-hp-season" aria-live="polite"></p>'+
+      '<button type="button" class="cl-btn cl-btn-ghost" data-hp-season>'+tr('Next seasonal prompt','下一道季节题')+'</button>'+
+      '</section>' : '';
+    backdrop.innerHTML='<div class="cl-modal-card cl-host-pass-modal" role="dialog" aria-modal="true" aria-label="'+tr('CouchLobby Host Pass','CouchLobby 主理人通行证')+'">'+
+      '<button type="button" class="cl-sheet-close" data-hp-close="1" aria-label="'+tr('Close','关闭')+'">✕</button>'+
+      '<div class="cl-hp-kicker">'+tr('HOST PASS','房主通行证')+'</div>'+
+      '<h2 class="cl-hp-title">'+title+'</h2>'+
+      '<p role="status" class="cl-hp-promise">'+escHtml(notice)+'</p>'+
+      (needCheck ? '<div class="cl-hp-help"><button type="button" class="cl-btn cl-btn-ghost" data-hp-retry>'+tr('Check again','重新查询')+
+        '</button> <a href="mailto:hello@couchlobby.com">'+tr('Help with a receipt','凭收据寻求帮助')+'</a></div>':'')+
+      perks+cards+'</div>';
     global.document.body.appendChild(backdrop);
 
-    if(weekendActive()){
-      var footer=backdrop.querySelector('.cl-hp-footer');
-      footer.innerHTML='<section><label>Gazette crest <select aria-label="Gazette crest"><option>★</option><option>♛</option><option>◆</option><option>☀</option></select></label><p aria-live="polite"></p><button type="button" class="cl-btn cl-btn-gold">Next seasonal prompt</button></section>';
-      var picker=footer.querySelector('select');
+    if (paid) {
+      var picker=backdrop.querySelector('select');
       picker.selectedIndex=Number(readStore('cl.crest'))||0;
       picker.onchange=function(){if(weekendActive())writeStore('cl.crest',String(picker.selectedIndex))};
-      var cards=[
-       ['Spring','Act out a seed sprouting in a storm.','Name a flower for each player and say why.','Invent a new rainy-day sport.'],
-       ['Summer','Mime melting ice cream without speaking.','Pitch a beach trip to the moon.','Build a sunscreen jingle together.'],
-       ['Autumn','Pretend to rake invisible leaves.','Give a pumpkin a campaign speech.','Describe a forest using only sounds.'],
-       ['Winter','Design a snow fort with three rooms.','Act out a frozen door lock.','Name a gift that costs nothing.']];
+      var prompts=isZh ? [
+        ['春季','用动作表演一粒种子在暴雨中发芽。','为每位玩家选一种花，说说理由。','发明一种适合雨天的运动。'],
+        ['夏季','不用说话，表演融化中的冰淇淋。','向大家推荐一次月球海滩之旅。','用一句话为防晒霜做广告。'],
+        ['秋季','假装把看不见的落叶扫成一堆。','替一颗南瓜做竞选演讲。','只用声音表现一片森林。'],
+        ['冬季','设计一座有三个房间的雪堡。','表演打开冻住的门锁。','说出一件不花钱的礼物。']
+      ] : [
+        ['Spring','Act out a seed sprouting in a storm.','Name a flower for each player and say why.','Invent a new rainy-day sport.'],
+        ['Summer','Mime melting ice cream without speaking.','Pitch a beach trip to the moon.','Give a one-line sales pitch for sunscreen.'],
+        ['Autumn','Pretend to rake invisible leaves.','Give a pumpkin a campaign speech.','Describe a forest using only sounds.'],
+        ['Winter','Design a snow fort with three rooms.','Act out a frozen door lock.','Name a gift that costs nothing.']
+      ];
       var start=Math.floor(((new Date().getMonth()+10)%12)/3), turn=0;
-      function nextCard(){
-        if(!weekendActive()){close();return}
-        var deck=cards[(start+Math.floor(turn/3))%4];
-        footer.querySelector('p').textContent=deck[0]+' — '+deck[1+turn%3];turn++;
-      }
-      nextCard();footer.querySelector('button').onclick=nextCard;
+      var nextCard=function(){
+        if (!weekendActive()) {syncPass();return;}
+        var deck=prompts[(start+Math.floor(turn/3))%4];
+        backdrop.querySelector('.cl-hp-season').textContent=deck[0]+' — '+deck[1+turn%3];
+        turn++;
+      };
+      nextCard();
+      backdrop.querySelector('[data-hp-season]').onclick=nextCard;
+    }
+    function destroy() {
+      global.document.removeEventListener('keydown',onKey);
+      backdrop.remove();
+      if (activeSheet && activeSheet.node===backdrop) activeSheet=null;
     }
     function close() {
-      global.document.removeEventListener('keydown', onKey);
-      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
-      if (typeof o.onClose === 'function') o.onClose(isHostPassPreview());
+      if (!backdrop.isConnected) return;
+      destroy();
+      if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true});
+      if (typeof o.onClose === 'function') o.onClose(weekendActive());
     }
     function onKey(ev) {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
-    }
-    global.document.addEventListener('keydown', onKey);
-    backdrop.addEventListener('click', function (ev) {
-      if (ev.target === backdrop) { close(); return; }
-      var btn = ev.target.closest('button');
-      if (!btn) return;
-      if(btn.hasAttribute('data-weekend')){
-        if(passPlan.grants.includes('weekend'))return;
-        btn.disabled=true;
-        global.fetch('/api/pay/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sku:'weekend'})})
-          .then(function(r){return r.json()}).then(function(r){
-            if(new URL(r.redirect).origin!=='https://pancake.waffo.ai')throw Error();
-            global.location.assign(r.redirect);
-          }).catch(function(){btn.disabled=false;btn.textContent=tr('Checkout unavailable','暂时无法结账')});
-        return;
+      if (ev.key==='Escape') { ev.preventDefault(); close(); }
+      if (ev.key==='Tab') {
+        var fields=backdrop.querySelectorAll('select,button:not(:disabled),a[href]');
+        var first=fields[0],last=fields[fields.length-1];
+        if (fields.length && (ev.shiftKey ? global.document.activeElement===first : global.document.activeElement===last)) {
+          ev.preventDefault();(ev.shiftKey ? last : first).focus();
+        }
       }
-      if (btn.hasAttribute('data-hp-close')) { close(); return; }
-      if (btn.hasAttribute('data-hp-preview') || btn.hasAttribute('data-hp-toggle')) {
-        var next = btn.hasAttribute('data-hp-preview') ? true : !isHostPassPreview();
-        setHostPassPreview(next);
-        if (typeof o.onToggle === 'function') o.onToggle(next);
-        var tg = backdrop.querySelector('[data-hp-toggle]');
-        if (tg) {
-          tg.textContent = next
-            ? tr('Disable Pro Parlor Preview', '关闭专业版免费本地预览')
-            : tr('Preview Pro Parlor (Free Local Preview)', '免费本地预览专业版客厅');
-          tg.className = 'cl-btn cl-btn-sm ' + (next ? 'cl-btn-primary' : 'cl-btn-ghost');
-        }
-        var pbtns = backdrop.querySelectorAll('[data-hp-preview]');
-        for (var i = 0; i < pbtns.length; i++) {
-          pbtns[i].textContent = next ? tr('Pro Preview Active ✓', '专业预览已开启 ✓') : (isZh ? HOST_PASS_TIERS[i].ctaZh : HOST_PASS_TIERS[i].ctaEn);
-        }
+    }
+    activeSheet={key:sheetKey(),options:o,destroy:destroy,node:backdrop,lastFocus:lastFocus};
+    global.document.addEventListener('keydown',onKey);
+    backdrop.addEventListener('click',function(ev) {
+      if (ev.target===backdrop) {close();return;}
+      var btn=ev.target.closest('button');
+      if (!btn) return;
+      if (btn.hasAttribute('data-hp-close')) close();
+      if (btn.hasAttribute('data-weekend')) buyWeekend(btn,tr);
+      if (btn.hasAttribute('data-hp-retry')) refreshPass();
+      if (btn.hasAttribute('data-hp-room')) {
+        if (!weekendActive()) {syncPass();return;}
+        close();
+        var room=global.document.querySelector('[data-top-tab="room"]');
+        if (room) room.click();
       }
     });
-    return { close: close };
+    backdrop.querySelector('[data-hp-close]').focus({preventScroll:true});
+    return {close:close};
   }
 
   global.CL_V10 = {
@@ -1950,6 +2073,7 @@
     analyzeMatch: analyzeMatch,
     formatViralShare: formatViralShare,
     hostCrest: hostCrest,
+    weekendActive: weekendActive,
     HOST_PASS_TIERS: HOST_PASS_TIERS,
     isHostPassPreview: isHostPassPreview,
     setHostPassPreview: setHostPassPreview,

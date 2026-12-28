@@ -1719,7 +1719,7 @@
             <div class="cl-hiw-step"><span class="cl-hiw-num">2</span><div><strong>${esc(v('v14.hiw.step2Title','Scan 4-Letter Code','扫码四位房号'))}</strong><small>${esc(v('v14.hiw.step2Sub','Friends join in 2 seconds from any smartphone.','好友用任意手机两秒扫码入座。'))}</small></div></div>
             <div class="cl-hiw-step"><span class="cl-hiw-num">3</span><div><strong>${esc(v('v14.hiw.step3Title','Phones Become Secret Controllers','手机变身私密手柄'))}</strong><small>${esc(v('v14.hiw.step3Sub','Private roles, buzzers & live TV reveal drama.','私密身份、抢答键与大屏揭晓联动。'))}</small></div></div>
           </div>
-          <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc(v('v14.hostPass.cta','Host Pass','主持通行证'))}</button>
+          <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc((V10()?.weekendActive?.() ? t('Weekend Pass active','周末通行证已生效') : v('v14.hostPass.cta','Host Pass','主持通行证')))}</button>
         </section>
 
         ${hasHostPassPreview ? '' : '<div class="cl-ad-slot" data-ad-slot="between-bands" aria-hidden="true"></div>'}
@@ -1884,7 +1884,7 @@
           <button type="button" class="cl-colophon-link" id="ftGuidesBtn">${esc(t('Party Guides','派对指南'))}</button>
           <a class="cl-colophon-link" href="/collections">${esc(t('Collections','专题合集'))}</a>
           <a class="cl-colophon-link" href="/pricing">${esc(t('Host Pass','主持通行证'))}</a>
-          <button type="button" class="cl-colophon-link" id="ftHostPassBtn">${esc(t('Preview Host Pass','预览通行证'))}</button>
+          <button type="button" class="cl-colophon-link" id="ftHostPassBtn">${esc(t('Manage Host Pass','管理通行证'))}</button>
           <a class="cl-colophon-link" href="/about">${esc(t('About','关于我们'))}</a>
           <a class="cl-colophon-link" href="/privacy">${esc(t('Privacy','隐私政策'))}</a>
           <a class="cl-colophon-link" href="mailto:hello@couchlobby.com">hello@couchlobby.com</a> <a class="cl-colophon-link" href="/terms">${esc(t('Terms','服务条款'))}</a>
@@ -2186,8 +2186,7 @@
       const nm = String(m.name || `Player ${i + 1}`).trim();
       const nmKey = nm.toLowerCase();
       if (mid && seenIds.has(mid)) return;
-      if (st.selfId && mid === st.selfId && seenNames.has(nmKey)) return;
-      if (m.role === 'host' && seenNames.has(nmKey)) return;
+      if (!mid && seenNames.has(nmKey)) return;
       if (mid) seenIds.add(mid);
       seenNames.add(nmKey);
       dedupedLive.push({ name: nm, role: m.role || (i === 0 ? 'host' : 'player'), avatarIdx: m.avatarIdx != null ? m.avatarIdx : i, empty: false, connected: m.connected !== false });
@@ -2224,6 +2223,11 @@
             </div>
           </div>
 
+          ${dedupedLive.length ? `
+            <section class="cl-live-roster" aria-label="${esc(t('Active players','活跃玩家'))}">
+              <strong>${esc(t('Active players','活跃玩家'))} · ${dedupedLive.length}</strong>
+              <ol>${dedupedLive.map((m,i) => `<li><span>${i+1}</span> ${esc(m.name)}${m.role==='host'?' 👑':''}</li>`).join('')}</ol>
+            </section>` : ''}
           ${(liveAud.length || st.tvCount > 0) ? `
             <div class="cl-balcony-row" aria-label="${esc(v('v11.table.balcony','Balcony Spectators','观战包厢'))}">
               <span style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#F4C35C;">${esc(v('v11.table.balcony','Balcony Spectators','观战包厢'))}</span>
@@ -2616,6 +2620,13 @@
     live.on('soundboard', ev => {
       if (!ev || !ev.clip) return;
       playSoundboardClip(ev.clip, ev.fromName || ev.senderName || '');
+    });
+    live.on('game_ended', () => {
+      if (getLiveMode() === 'host') return;
+      ui.playlist = null;
+      ui.activeTab = 'room';
+      if (ui.overlay) closeOverlay();
+      if (ui.currentGame) exitToHub();
     });
     live.on('game_switch', ev => {
       const slug = resolveSlug(ev && (ev.slug || ev.gameSlug));
@@ -3335,17 +3346,22 @@
       const todayCount = state.dailyTodaySlugs.length;
       return `<div class="cl-daily-seal" data-role="daily-gold-seal"><span class="cl-daily-seal-badge" aria-hidden="true">✦</span><div><strong>${esc(t(`Daily Streak · ${todayCount}/${DAILY_GAMES.length} Today`,`每日连胜 · 今日 ${todayCount}/${DAILY_GAMES.length}`))}</strong><span>${esc(t('Free 10-Day Archive','免费 10 天题库'))}</span></div></div>`;
     }
-    const crewHtml = state.players.slice(0, 4).map((p, i) => avatarHtml(p, i === 0 ? state.profileAvatarIdx : i, 24)).join('');
+    const st = getLiveStatus();
+    const crew = st.connected && st.players?.length ? st.players
+      : state.players.map((name, i) => ({name, avatarIdx: i === 0 ? state.profileAvatarIdx : i}));
+    const crewHtml = crew.slice(0, 4).map((p, i) => avatarHtml(p.name, p.avatarIdx ?? i, 24)).join('');
     const nextPl = ui.playlist && ui.playlist.games[ui.playlist.index + 1];
-    return `<div class="cl-host-mini" style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;"><div style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="cl-crew-stack">${crewHtml}</span><span style="font-weight:700;letter-spacing:0.1em;font-variant-numeric:tabular-nums;">${esc(state.roomCode)}</span></div><span style="color:var(--cl-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nextPl?esc(t(`Next: ${nextPl.name}`,`下局：${gameTitle(nextPl)}`)):esc(t(`${state.players.length} players`,`${state.players.length} 位玩家`))}</span></div>`;
+    return `<div class="cl-host-mini" style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;"><div style="display:flex;align-items:center;gap:8px;min-width:0;"><span class="cl-crew-stack">${crewHtml}</span><span style="font-weight:700;letter-spacing:0.1em;font-variant-numeric:tabular-nums;">${esc(state.roomCode)}</span></div><span style="color:var(--cl-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nextPl?esc(t(`Next: ${nextPl.name}`,`下局：${gameTitle(nextPl)}`)):esc(t(`${crew.length} players`,`${crew.length} 位玩家`))}</span></div>`;
   }
 
   function scoresByNameFrom(roster, scoresArr) {
     const out = {};
     (roster || []).forEach((name, idx) => {
-      const key = String(name || `Player ${idx + 1}`).trim();
+      const base = String(name || 'Player ' + (idx + 1)).trim();
+      let key = base, copy = 1;
+      while (Object.prototype.hasOwnProperty.call(out, key)) key = base + ' #' + (++copy);
       if (!key) return;
-      const val = Number(scoresArr && scoresArr[idx]);
+      const val = Number(scoresArr && scoresArr[Array.isArray(scoresArr) ? idx : base]);
       out[key] = Number.isFinite(val) ? Math.round(val) : 0;
     });
     return out;
@@ -3432,7 +3448,6 @@
         if (ART.downloadBragCard && typeof ART.downloadBragCard === 'function') {
           ART.downloadBragCard({
             gameName: (nightSummary && (state.lang === 'zh' ? nightSummary.titleZh : nightSummary.titleEn)) || gameTitle(g),
-            hostCrest: V10()?.hostCrest?.() || "",
             players: finalPlayers,
             scores: finalScores,
             roomCode: getActiveRoomCode(),
@@ -3663,6 +3678,8 @@
     setTimeout(() => { if (el.parentNode) el.remove(); }, 2200);
   }
 
+  // Keep scores for the current game by player ID across renders and reconnects.
+  const livePoints = new Map();
   function makeCtx(g, round) {
     const live = LIVE();
     const st = getLiveStatus();
@@ -3674,8 +3691,18 @@
     const useBotRoster = !useLiveRoster && ui.botMode && g.engine !== 'E09' && g.engine !== 'E10';
     const roster = useLiveRoster ? livePlayers.map(p => p.name || 'Player') : (useBotRoster ? [state.profileName, ...BOT_NAMES] : state.players);
     const activeCode = getActiveRoomCode();
+    const seatKeys = useLiveRoster ? livePlayers.map(p => activeCode + '/' + p.id) : [];
+    const roundScores = useLiveRoster ? seatKeys.map(id => livePoints.get(id) || 0) : state.scores;
+    function awardSeat(index, points) {
+      if (!useLiveRoster) return addScore(index, points);
+      const i = Number(index), delta = Number(points);
+      if (!Number.isInteger(i) || i < 0 || i >= seatKeys.length || !Number.isFinite(delta)) return;
+      roundScores[i] = Math.round(roundScores[i] + delta);
+      livePoints.set(seatKeys[i], roundScores[i]);
+    }
+    const readScores = useLiveRoster ? () => roundScores.slice() : getScores;
     return {
-      decks: getMergedDecks(), players: roster, scores: state.scores, botMode: ui.botMode,
+      decks: getMergedDecks(), players: roster, scores: roundScores, botMode: !useLiveRoster && ui.botMode,
       playMode: state.playMode,
       liveMode, livePlayers, liveAudience, myId,
       isHost: liveMode === 'host',
@@ -3717,7 +3744,7 @@
       openVoteNextGame,
       showDuelVerdict,
       openDeckStudio: () => openOverlay({ type: 'deckStudio' }),
-      addScore, getScores, roomCode: activeCode, lang: state.lang,
+      addScore: awardSeat, getScores: readScores, roomCode: activeCode, lang: state.lang,
       t, esc, pick, shuffle, SFX: safeSFX, confetti: safeConfetti,
       UI_ICONS: ART.UI_ICONS || {}, voice: VOICE,
       avatarHtml: (player, idx, size) => avatarHtml(player, idx === 0 ? state.profileAvatarIdx : idx, size || 30),
@@ -3726,7 +3753,7 @@
       openVictoryCeremony: opts => {
         if (ART.openVictoryCeremony && typeof ART.openVictoryCeremony === 'function') {
           const finalPlayers = (opts && Array.isArray(opts.players)) ? opts.players : roster;
-          const finalScores = (opts && Array.isArray(opts.scores)) ? opts.scores : state.scores.slice();
+          const finalScores = (opts && Array.isArray(opts.scores)) ? opts.scores : readScores();
           const nightSummary = recordAndGetNightSummary(g, finalPlayers, finalScores);
           const nextPlGame = (ui.playlist && Array.isArray(ui.playlist.games)) ? ui.playlist.games[ui.playlist.index + 1] : null;
           const res = ART.openVictoryCeremony(Object.assign({
@@ -3795,7 +3822,9 @@
     const skipCurtain = Boolean(opts && opts.skipCurtain);
     const isSwitchingOrEntering = !ui.currentGame || ui.currentGame.slug !== g.slug;
     const doSwap = () => {
-      if (!ui.playlist) {
+      // The night summary adds each act once. Each game starts with its own scores.
+      livePoints.clear();
+      if (getLiveMode() === 'local' || g.engine === 'E09') {
         state.scores = state.players.map(() => 0);
         saveState();
       }
@@ -3811,7 +3840,6 @@
       renderCinemaHero(); applyStageTheme(g);
       safeBGM.setWorld(worldFor(g));
       if (ui.bgmArmed && safeBGM.isPlaying()) safeBGM.start();
-      renderStageChrome(g); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g, fromLive || skipCurtain ? 'automatic' : 'launch'); scrollTopInstant();
       if (!fromLive && g.engine !== 'E09') {
         const live = LIVE();
         const st = getLiveStatus();
@@ -3819,6 +3847,9 @@
           try { live.switchGame(g.slug); } catch (_) { /* ignore */ }
         }
       }
+      // The relay clears previous stage data on switch, so select first
+      // and only then let the new engine send its initial state.
+      renderStageChrome(g); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g, fromLive || skipCurtain ? 'automatic' : 'launch'); scrollTopInstant();
     };
     const atmo = ATMO();
     const proceedLaunch = () => {
@@ -3859,6 +3890,9 @@
 
   function requestLeaveGame() { if (ui.stageInteracted) openOverlay({ type: 'leave' }); else { ui.playlist = null; ui.dailyGauntlet = false; exitToHub(); } }
   function exitToHub() {
+    if (ui.currentGame && ui.currentGame.engine !== 'E09' && getLiveMode() === 'host') {
+      LIVE()?.returnToRoom?.();
+    }
     runCleanup(); closeAudioPopover(); closeRulesDrawer(); closeTableMenu(); hideHostCorner();
     const atmo = ATMO();
     if (atmo) {

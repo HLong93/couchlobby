@@ -254,7 +254,7 @@ export class PartyRoomDO {
     if (existing) {
       return {
         roomCode: existing.roomCode ?? "NEW1",
-        gameSlug: existing.gameSlug ?? "word-mole",
+        gameSlug: existing.gameSlug ?? "",
         players: Array.isArray(existing.players) ? existing.players : [],
         audience: Array.isArray(existing.audience) ? existing.audience : [],
         tvCount: typeof existing.tvCount === "number" ? existing.tvCount : 0,
@@ -269,7 +269,7 @@ export class PartyRoomDO {
     }
     return {
       roomCode: "NEW1",
-      gameSlug: "word-mole",
+      gameSlug: "",
       players: [],
       audience: [],
       tvCount: 0,
@@ -929,6 +929,18 @@ export class PartyRoomDO {
         tally,
         ts: Date.now(),
       });
+      return;
+    }
+
+    if (msgType === "return_to_room") {
+      if (!att.isHost) return;
+      room.gameSlug = "";
+      room.state = null;
+      room.lastStageSync = null;
+      room.audiencePoll = null;
+      room.voteState = null;
+      await this.saveRoom(room);
+      this.broadcast(room);
       return;
     }
 

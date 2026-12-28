@@ -2547,6 +2547,26 @@
     ctx.restore();
   }
 
+  function scoreForSeat(scores, i, player) {
+    var key = Array.isArray(scores) ? i : typeof player === 'string' ? player : player.name;
+    var value = scores && scores[key];
+    return Number.isFinite(value) ? value : (Number.isFinite(player.score) ? player.score : 0);
+  }
+
+  function dailyResult(o, zh) {
+    if (o.engine !== 'E09' && !(o.world === 'morning-paper' && Number.isFinite(o.dailyCount))) return null;
+    function clock(n) {
+      return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+    }
+    var rows = [];
+    if (Number.isFinite(o.seconds)) rows.push([zh ? '通关用时' : 'Solve time', clock(o.seconds)]);
+    if (Number.isFinite(o.parSec)) rows.push([zh ? '标准用时' : 'Par time', clock(o.parSec)]);
+    if (Number.isFinite(o.score)) rows.push([zh ? '得分' : 'Points', String(o.score)]);
+    if (Number.isFinite(o.dailyCount)) rows.push([zh ? '今日完成' : 'Solved today', o.dailyCount + '/8']);
+    if (Number.isFinite(o.mistakes)) rows.push([zh ? '失误' : 'Mistakes', String(o.mistakes)]);
+    return rows;
+  }
+
   function downloadBragCard(opts) {
     var o = opts || {};
     var isZh = (o.lang || getLang()) === 'zh';
@@ -2631,7 +2651,7 @@
       ctx.fillText(isZh ? '2026 创刊' : 'EST. 2026', 176, earY + 24);
       ctx.fillStyle = muted;
       ctx.font = '600 14px ' + bodyFont;
-      ctx.fillText(o.roomCode ? (isZh ? ('房间 ' + String(o.roomCode).toUpperCase()) : ('ROOM ' + String(o.roomCode).toUpperCase())) : (isZh ? '典藏版' : 'COLLECTOR PRINT'), 176, earY + 44);
+      ctx.fillText(!dailyResult(o, isZh) && o.roomCode ? (isZh ? ('房间 ' + String(o.roomCode).toUpperCase()) : ('ROOM ' + String(o.roomCode).toUpperCase())) : (isZh ? '典藏版' : 'COLLECTOR PRINT'), 176, earY + 44);
 
       ctx.fillStyle = ink;
       ctx.font = '700 16px ' + monoFont;
@@ -2652,7 +2672,9 @@
 
       ctx.fillStyle = ink;
       ctx.font = '900 ' + (isZh ? 58 : 50) + 'px ' + dispFont;
-      ctx.fillText((o.hostCrest ? o.hostCrest + ' ' : '') + (isZh ? '客厅沙龙号外' : 'THE COUCHLOBBY GAZETTE'), W / 2, 208, W-156);
+      // Check the current pass at export time for both regular wins and night summaries.
+      var crest = global.CL_V10 && typeof global.CL_V10.hostCrest === 'function' ? global.CL_V10.hostCrest() : '';
+      ctx.fillText((crest ? crest + ' ' : '') + (isZh ? '客厅沙龙号外' : 'THE COUCHLOBBY GAZETTE'), W / 2, 208, W-156);
 
       ctx.fillStyle = gold;
       ctx.font = '700 18px ' + bodyFont;
@@ -2676,7 +2698,7 @@
       var fittedHead = fitCanvasHeadline(
         ctx,
         o.headline || (isZh ? '本场大获全胜！' : 'Table Victory!'),
-        W - 180,
+        W - 440,
         2,
         [64, 52, 42, 36],
         dispFont
@@ -2686,10 +2708,11 @@
       var headStep = Math.round(fittedHead.size * 1.16);
       var hy = headLines.length === 1 ? 344 : 322;
       for (var hl = 0; hl < headLines.length; hl++) {
-        ctx.fillText(headLines[hl], W / 2, hy);
+        ctx.fillText(headLines[hl], (W - 236) / 2, hy, W - 440);
         hy += headStep;
       }
 
+      var daily = dailyResult(o, isZh);
       var hasNight = Boolean(o.nightSummary && Array.isArray(o.nightSummary.standings) && o.nightSummary.standings.length > 0);
       var dailyGridLines = [];
       if (Array.isArray(o.dailyGrid) && o.dailyGrid.length > 0) {
@@ -2848,144 +2871,164 @@
         ctx.fillText(isZh ? '— 猫头鹰主理人 · 巴纳比' : '— Barnaby the Brass Owl', lxCenter, qy + 24);
       }
 
-      /* ---------------- RIGHT COLUMN: Table Ledger + Superlatives ---------------- */
-      var rxCenter = rightX + rightW / 2;
-      var ry = bodyTop + 42;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = gold;
-      ctx.font = '800 18px ' + monoFont;
-      ctx.fillText(
-        hasNight
-          ? (isZh ? '三幕累计总榜 · MVP 加冕' : '3-ACT NIGHT STANDINGS · MVP')
-          : (isZh ? '官方桌榜记录' : 'OFFICIAL TABLE LEDGER'),
-        rightX,
-        ry
-      );
-      ry += 12;
-      ctx.strokeStyle = ruleCol;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(rightX, ry);
-      ctx.lineTo(rightX + rightW, ry);
-      ctx.stroke();
-      ry += 22;
-
-      var ledgerRows = hasNight ? o.nightSummary.standings : null;
-      var hasPlayers = Boolean(ledgerRows && ledgerRows.length > 0) || (Array.isArray(o.players) && o.players.length > 0);
-      if (hasPlayers) {
-        var ranked = [];
-        if (ledgerRows && ledgerRows.length > 0) {
-          for (var nri = 0; nri < ledgerRows.length; nri++) {
-            ranked.push({ name: String(ledgerRows[nri].name || ('P' + (nri + 1))), score: Number(ledgerRows[nri].score) || 0 });
-          }
-        } else {
-          for (var pi = 0; pi < o.players.length; pi++) {
-            var pObj = o.players[pi];
-            var pName = typeof pObj === 'string' ? pObj : (pObj.name || ('P' + (pi + 1)));
-            var pScore = (o.scores && typeof o.scores[pName] === 'number')
-              ? o.scores[pName]
-              : (typeof pObj === 'object' && typeof pObj.score === 'number' ? pObj.score : 0);
-            ranked.push({ name: pName, score: pScore });
-          }
-          ranked.sort(function (a, b) { return b.score - a.score; });
-        }
-        var maxScore = Math.max(1, ranked[0].score || 1);
-        var showCount = Math.min(4, ranked.length);
-        for (var rk = 0; rk < showCount; rk++) {
-          ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(158,107,18,0.12)' : 'rgba(244,195,92,0.15)') : panelBg;
-          drawRoundedRect(ctx, rightX, ry, rightW, 48, 10);
-          ctx.fill();
-          var barW = Math.max(24, Math.round((rightW * Math.max(0, ranked[rk].score)) / maxScore * 0.42));
-          ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(158,107,18,0.20)' : 'rgba(244,195,92,0.20)') : 'rgba(255,255,255,0.04)';
-          drawRoundedRect(ctx, rightX, ry, barW, 48, 10);
-          ctx.fill();
-
-          ctx.textAlign = 'left';
-          ctx.fillStyle = rk === 0 ? gold : ink;
-          ctx.font = '700 21px ' + bodyFont;
-          ctx.fillText((rk === 0 ? '♛ ' : '#' + (rk + 1) + ' ') + String(ranked[rk].name).slice(0, 14), rightX + 16, ry + 31);
-
-          ctx.textAlign = 'right';
-          ctx.fillStyle = gold;
-          ctx.font = '800 21px ' + monoFont;
-          ctx.fillText(String(ranked[rk].score) + (isZh ? ' 分' : ' pts'), rightX + rightW - 16, ry + 31);
-          ry += 58;
-        }
-      } else {
-        ctx.fillStyle = panelBg;
-        drawRoundedRect(ctx, rightX, ry, rightW, 92, 12);
-        ctx.fill();
-        ctx.strokeStyle = ruleCol;
-        ctx.stroke();
+      if (daily) {
         ctx.textAlign = 'left';
-        ctx.fillStyle = ink;
-        ctx.font = '700 22px ' + dispFont;
-        ctx.fillText(isZh ? '单人典藏通关记录' : 'Verified Solo Keepsake', rightX + 20, ry + 40);
-        ctx.fillStyle = muted;
-        ctx.font = '600 18px ' + bodyFont;
+        ctx.fillStyle = gold;
+        ctx.font = '800 18px ' + monoFont;
+        ctx.fillText(isZh ? '今日挑战成绩' : 'DAILY PUZZLE RESULTS', rightX, bodyTop + 42);
+        var spacing = Math.min(148, Math.floor((bodyBottom - bodyTop - 82) / Math.max(1, daily.length)));
+        daily.forEach(function(row, i) {
+          var y = bodyTop + 70 + spacing * i;
+          ctx.fillStyle = panelBg;
+          drawRoundedRect(ctx, rightX, y, rightW, spacing - 12, 14);
+          ctx.fill();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = muted;
+          ctx.font = '700 20px ' + bodyFont;
+          ctx.fillText(row[0], rightX + 20, y + spacing / 2, rightW * 0.55);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = i === 0 ? gold : ink;
+          ctx.font = '800 32px ' + monoFont;
+          ctx.fillText(row[1], rightX + rightW - 20, y + spacing / 2 + 4, rightW * 0.35);
+        });
+      } else {
+        /* ---------------- RIGHT COLUMN: Table Ledger + Superlatives ---------------- */
+        var rxCenter = rightX + rightW / 2;
+        var ry = bodyTop + 42;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = gold;
+        ctx.font = '800 18px ' + monoFont;
         ctx.fillText(
-          o.streakCount
-            ? (isZh ? ('当前连胜：' + o.streakCount + ' 天') : ('Active Streak: ' + o.streakCount + ' days'))
-            : (isZh ? '零失误头版认证' : 'First-Edition Print Certified'),
-          rightX + 20,
-          ry + 72
+          hasNight
+            ? (isZh ? '三幕累计总榜 · MVP 加冕' : '3-ACT NIGHT STANDINGS · MVP')
+            : (isZh ? '官方桌榜记录' : 'OFFICIAL TABLE LEDGER'),
+          rightX,
+          ry
         );
-        ry += 116;
-      }
-
-      /* TONIGHT'S SUPERLATIVES */
-      var supY = Math.max(ry + 28, bodyTop + 316);
-      ctx.textAlign = 'left';
-      ctx.fillStyle = gold;
-      ctx.font = '800 18px ' + monoFont;
-      ctx.fillText(isZh ? '今日趣味榜单' : 'TONIGHT’S SUPERLATIVES', rightX, supY);
-      supY += 12;
-      ctx.strokeStyle = ruleCol;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(rightX, supY);
-      ctx.lineTo(rightX + rightW, supY);
-      ctx.stroke();
-      supY += 20;
-
-      var sups = Array.isArray(o.superlatives) && o.superlatives.length > 0
-        ? o.superlatives.slice(0, 3)
-        : (global.CL_V10 && typeof global.CL_V10.computeSuperlatives === 'function'
-          ? global.CL_V10.computeSuperlatives({
-              players: o.players || [],
-              scores: o.scores || {},
-              stats: o.stats || { seconds: o.seconds, score: o.score },
-              lang: isZh ? 'zh' : 'en'
-            })
-          : []);
-
-      for (var si = 0; si < sups.length && supY + 96 <= bodyBottom; si++) {
-        var sp = sups[si] || {};
-        ctx.fillStyle = panelBg;
-        drawRoundedRect(ctx, rightX, supY, rightW, 96, 12);
-        ctx.fill();
+        ry += 12;
         ctx.strokeStyle = ruleCol;
         ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(rightX, ry);
+        ctx.lineTo(rightX + rightW, ry);
         ctx.stroke();
+        ry += 22;
 
+        var ledgerRows = hasNight ? o.nightSummary.standings : null;
+        var hasPlayers = Boolean(ledgerRows && ledgerRows.length > 0) || (Array.isArray(o.players) && o.players.length > 0);
+        if (hasPlayers) {
+          var ranked = [];
+          if (ledgerRows && ledgerRows.length > 0) {
+            for (var nri = 0; nri < ledgerRows.length; nri++) {
+              ranked.push({ name: String(ledgerRows[nri].name || ('P' + (nri + 1))), score: Number(ledgerRows[nri].score ?? ledgerRows[nri].total) || 0 });
+            }
+          } else {
+            for (var pi = 0; pi < o.players.length; pi++) {
+              var pObj = o.players[pi];
+              var pName = typeof pObj === 'string' ? pObj : (pObj.name || ('P' + (pi + 1)));
+              var pScore = scoreForSeat(o.scores, pi, pObj);
+              ranked.push({ name: pName, score: pScore });
+            }
+            ranked.sort(function (a, b) { return b.score - a.score; });
+          }
+          var maxScore = Math.max(1, ranked[0].score || 1);
+          var showCount = Math.min(4, ranked.length);
+          for (var rk = 0; rk < showCount; rk++) {
+            ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(158,107,18,0.12)' : 'rgba(244,195,92,0.15)') : panelBg;
+            drawRoundedRect(ctx, rightX, ry, rightW, 48, 10);
+            ctx.fill();
+            var barW = Math.max(24, Math.round((rightW * Math.max(0, ranked[rk].score)) / maxScore * 0.42));
+            ctx.fillStyle = rk === 0 ? (isPaper ? 'rgba(158,107,18,0.20)' : 'rgba(244,195,92,0.20)') : 'rgba(255,255,255,0.04)';
+            drawRoundedRect(ctx, rightX, ry, barW, 48, 10);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = rk === 0 ? gold : ink;
+            ctx.font = '700 21px ' + bodyFont;
+            ctx.fillText((rk === 0 ? '♛ ' : '#' + (rk + 1) + ' ') + String(ranked[rk].name).slice(0, 18), rightX + 16, ry + 31, rightW - 155);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = gold;
+            ctx.font = '800 21px ' + monoFont;
+            ctx.fillText(String(ranked[rk].score) + (isZh ? ' 分' : ' pts'), rightX + rightW - 16, ry + 31, 115);
+            ry += 58;
+          }
+        } else {
+          ctx.fillStyle = panelBg;
+          drawRoundedRect(ctx, rightX, ry, rightW, 92, 12);
+          ctx.fill();
+          ctx.strokeStyle = ruleCol;
+          ctx.stroke();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = ink;
+          ctx.font = '700 22px ' + dispFont;
+          ctx.fillText(isZh ? '单人典藏通关记录' : 'Verified Solo Keepsake', rightX + 20, ry + 40);
+          ctx.fillStyle = muted;
+          ctx.font = '600 18px ' + bodyFont;
+          ctx.fillText(
+            o.streakCount
+              ? (isZh ? ('当前连胜：' + o.streakCount + ' 天') : ('Active Streak: ' + o.streakCount + ' days'))
+              : (isZh ? '零失误头版认证' : 'First-Edition Print Certified'),
+            rightX + 20,
+            ry + 72
+          );
+          ry += 116;
+        }
+
+        /* TONIGHT'S SUPERLATIVES */
+        var supY = Math.max(ry + 28, bodyTop + 316);
         ctx.textAlign = 'left';
-        ctx.fillStyle = ink;
-        ctx.font = '700 28px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-        ctx.fillText(String(sp.icon || '★'), rightX + 16, supY + 52);
-
         ctx.fillStyle = gold;
-        ctx.font = '700 16px ' + monoFont;
-        ctx.fillText(String(sp.title || '').toUpperCase().slice(0, 22), rightX + 60, supY + 30);
+        ctx.font = '800 18px ' + monoFont;
+        ctx.fillText(isZh ? '今日趣味榜单' : 'TONIGHT’S SUPERLATIVES', rightX, supY);
+        supY += 12;
+        ctx.strokeStyle = ruleCol;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(rightX, supY);
+        ctx.lineTo(rightX + rightW, supY);
+        ctx.stroke();
+        supY += 20;
 
-        ctx.fillStyle = ink;
-        ctx.font = '800 22px ' + dispFont;
-        ctx.fillText(String(sp.winner || '').slice(0, 18), rightX + 60, supY + 58);
+        var sups = Array.isArray(o.superlatives) && o.superlatives.length > 0
+          ? o.superlatives.slice(0, 3)
+          : (global.CL_V10 && typeof global.CL_V10.computeSuperlatives === 'function'
+            ? global.CL_V10.computeSuperlatives({
+                players: o.players || [],
+                scores: o.scores || {},
+                stats: o.stats || { seconds: o.seconds, score: o.score },
+                lang: isZh ? 'zh' : 'en'
+              })
+            : []);
 
-        ctx.fillStyle = muted;
-        ctx.font = '500 15px ' + bodyFont;
-        var rLine = wrapCanvasLines(ctx, String(sp.reason || ''), rightW - 76, 1);
-        ctx.fillText(rLine[0] || '', rightX + 60, supY + 82);
-        supY += 110;
+        for (var si = 0; si < sups.length && supY + 96 <= bodyBottom; si++) {
+          var sp = sups[si] || {};
+          ctx.fillStyle = panelBg;
+          drawRoundedRect(ctx, rightX, supY, rightW, 96, 12);
+          ctx.fill();
+          ctx.strokeStyle = ruleCol;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = ink;
+          ctx.font = '700 28px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+          ctx.fillText(String(sp.icon || '★'), rightX + 16, supY + 52);
+
+          ctx.fillStyle = gold;
+          ctx.font = '700 16px ' + monoFont;
+          ctx.fillText(String(sp.title || '').toUpperCase().slice(0, 22), rightX + 60, supY + 30);
+
+          ctx.fillStyle = ink;
+          ctx.font = '800 22px ' + dispFont;
+          ctx.fillText(String(sp.winner || '').slice(0, 18), rightX + 60, supY + 58);
+
+          ctx.fillStyle = muted;
+          ctx.font = '500 15px ' + bodyFont;
+          var rLine = wrapCanvasLines(ctx, String(sp.reason || ''), rightW - 76, 1);
+          ctx.fillText(rLine[0] || '', rightX + 60, supY + 82);
+          supY += 110;
+        }
       }
 
       /* Angled -7deg Rubber Ink Stamp */
@@ -3169,14 +3212,18 @@
 
     /* Build ranked standings for Slide 3 */
     var standingsHtml = '';
-    if (Array.isArray(o.players) && o.players.length > 0) {
+    var daily = dailyResult(o, isZh);
+    if (daily) {
+      standingsHtml = '<div class="cl-story-standings">' + daily.map(function (row) {
+        return '<div class="cl-story-rank-row"><span class="cl-story-rank-name">' + escAttr(row[0]) +
+          '</span><strong class="cl-story-rank-pts cl-mono">' + escAttr(row[1]) + '</strong></div>';
+      }).join('') + '</div>';
+    } else if (Array.isArray(o.players) && o.players.length > 0) {
       var rows = [];
       for (var i = 0; i < o.players.length; i++) {
         var pl = o.players[i];
         var nm = typeof pl === 'string' ? pl : (pl.name || ('Player ' + (i + 1)));
-        var sc = (o.scores && typeof o.scores[nm] === 'number')
-          ? o.scores[nm]
-          : (typeof pl === 'object' && typeof pl.score === 'number' ? pl.score : 0);
+        var sc = scoreForSeat(o.scores, i, pl);
         rows.push({ name: nm, score: sc, idx: i });
       }
       rows.sort(function (a, b) { return b.score - a.score; });
@@ -3228,7 +3275,7 @@
       });
     }
     var superlativesHtml = '';
-    if (Array.isArray(superlatives) && superlatives.length > 0) {
+    if (!daily && Array.isArray(superlatives) && superlatives.length > 0) {
       superlativesHtml =
         '<div class="cl-podium-superlatives">' +
           superlatives.map(function (sup) {
@@ -3306,14 +3353,14 @@
             '<div class="cl-story-award">' + GOLD_STAR_SVG + '<span>' + awardTitle + '</span></div>' +
           '</section>' +
           '<section class="cl-story-slide" data-slide-idx="1">' +
-            '<div class="cl-story-kicker">' + tr('Match Breakdown & Awards', '高光回放与趣味颁奖') + '</div>' +
+            '<div class="cl-story-kicker">' + (daily ? tr('Your solve', '本局回顾') : tr('Match Breakdown & Awards', '高光回放与趣味颁奖')) + '</div>' +
             '<h3 class="cl-story-subhead">' + gameName + '</h3>' +
             breakdownHtml +
             superlativesHtml +
           '</section>' +
           '<section class="cl-story-slide" data-slide-idx="2">' +
-            '<div class="cl-story-kicker">' + tr('Standings & Keepsake', '榜单与战报卡') + '</div>' +
-            '<h3 class="cl-story-subhead">' + tr('Share Tonight’s Result', '保存今夜荣光') + '</h3>' +
+            '<div class="cl-story-kicker">' + (daily ? tr('Daily puzzle results', '今日挑战成绩') : tr('Standings & Keepsake', '榜单与战报卡')) + '</div>' +
+            '<h3 class="cl-story-subhead">' + (daily ? tr('Save your result', '保存本局成绩') : tr('Share Tonight’s Result', '保存今夜荣光')) + '</h3>' +
             analystHtml +
             standingsHtml +
             '<div class="cl-story-actions">' +

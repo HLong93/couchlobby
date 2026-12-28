@@ -704,7 +704,10 @@
 
     if (type === 'sync') {
       if (msg.roomCode) state.roomCode = msg.roomCode;
-      if (msg.gameSlug) state.activeGameSlug = resolveSlugAlias(msg.gameSlug);
+      if (typeof msg.gameSlug === 'string') {
+        if (msg.gameSlug) state.activeGameSlug = resolveSlugAlias(msg.gameSlug);
+        else clearActiveGame();
+      }
       if (Array.isArray(msg.players)) state.players = msg.players;
       if (Array.isArray(msg.audience)) state.audience = msg.audience;
       if (typeof msg.tvCount === 'number') state.tvCount = msg.tvCount;
@@ -763,6 +766,11 @@
       return;
     }
 
+    if (type === 'return_to_room') {
+      clearActiveGame();
+      emitStatus();
+      return;
+    }
     if (type === 'game_switch') {
       state.activeGameSlug = resolveSlugAlias(msg.gameSlug || msg.slug || '');
       state.voteState = null;
@@ -1171,6 +1179,10 @@
     }
     state.connected = false;
     state.transport = 'none';
+    state.activeGameSlug = '';
+    state.players = [];
+    state.audience = [];
+    state.tvCount = 0;
     state.voteState = null;
     lastStageByGame = {};
     bcLastStage = null;
@@ -1284,6 +1296,21 @@
       handleBcMsg(localMsg);
       sendRaw(localMsg);
     }
+  }
+
+  function clearActiveGame() {
+    var previous = state.activeGameSlug;
+    state.activeGameSlug = '';
+    state.voteState = null;
+    lastStageByGame = {};
+    bcLastStage = null;
+    if (previous) emit('game_ended', { gameSlug: previous });
+  }
+
+  function returnToRoom() {
+    if (!state.connected || state.role !== 'host') return;
+    sendRaw({ type: 'return_to_room' });
+    if (state.transport === 'broadcast') clearActiveGame();
   }
 
   function switchGame(slug) {
@@ -1627,6 +1654,7 @@
     proposeNextGame: proposeNextGame,
     castGameVote: castGameVote,
     switchGame: switchGame,
+    returnToRoom: returnToRoom,
     broadcastStage: broadcastStage,
     sendControllerInput: sendControllerInput,
     sendSoundboard: sendSoundboard,

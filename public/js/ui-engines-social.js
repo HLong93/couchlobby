@@ -737,6 +737,12 @@
     return ps.length ? ps : (fallbackNames || []).map((n, i) => ({ id: 'local_' + i, name: n }));
   }
 
+  function seatIndex(ctx, names, ev) {
+    const seats = ctx.livePlayers || [];
+    if (ev.fromId && seats.length) return seats.findIndex(p => p.id === ev.fromId);
+    return names.indexOf(ev.fromName);
+  }
+
   function ctrlShellHtml(li, ctx, title, subtitle, bodyHtml) {
     if (li.lv && typeof li.lv.renderControllerShell === 'function') {
       return li.lv.renderControllerShell({ title, subtitle: subtitle || '', bodyHtml: bodyHtml || '', lang: ctx.lang || 'en' });
@@ -1089,12 +1095,13 @@
     });
   }
 
-  function updateRailStandings(areaEl, ctx, highlightIdx, allowManual, titleOverride) {
+  function updateRailStandings(areaEl, ctx, highlightIdx, allowManual, titleOverride, onScore) {
     const el = areaEl.querySelector('[data-role="rail-standings"]');
     if (!el) return;
     el.outerHTML = railStandingsHtml(ctx, highlightIdx, allowManual, titleOverride);
     const fresh = areaEl.querySelector('[data-role="rail-standings"]');
-    if (fresh) bindQuickScoreButtons(fresh, ctx, () => updateRailStandings(areaEl, ctx, highlightIdx, allowManual, titleOverride));
+    if (fresh) bindQuickScoreButtons(fresh, ctx, () => updateRailStandings(areaEl, ctx, highlightIdx, allowManual, titleOverride, onScore));
+    if (onScore) onScore();
   }
 
   function arenaWrap(mainHtml, railHtml, ctx, gameObj, extraCls) {
@@ -2484,13 +2491,13 @@
           else if (ev.action === 'submit_clue' && ev.payload && ev.payload.text) {
             const tx = String(ev.payload.text).slice(0, 80);
             wmPublicClues.push({ fromId: ev.fromId, name: ev.fromName, text: tx });
-            const pIdx = names.indexOf(ev.fromName);
-            if (!clueEntries.some(c => c.name === ev.fromName)) clueEntries.push({ playerIdx: pIdx >= 0 ? pIdx : 0, name: ev.fromName, text: tx });
+            const pIdx = seatIndex(ctx, names, ev);
+            if (pIdx >= 0 && !clueEntries.some(c => c.playerIdx === pIdx)) clueEntries.push({ playerIdx: pIdx, name: ev.fromName, text: tx });
             broadcastWmHost(); render();
           } else if (ev.action === 'submit_answer' && ev.fromId && ev.payload && ev.payload.text) {
             const tx = String(ev.payload.text).slice(0, 80);
             oqAnswerMap[ev.fromId] = { fromId: ev.fromId, name: ev.fromName, text: tx };
-            const pIdx = names.indexOf(ev.fromName);
+            const pIdx = seatIndex(ctx, names, ev);
             if (pIdx >= 0) oddAnswers[pIdx] = tx;
             broadcastWmHost(); render();
           } else if (ev.action === 'spy_guess_location' && ev.payload && ev.payload.location) {
@@ -3257,7 +3264,9 @@
           if (ev.action === 'submit_entry' && ev.fromId && ev.payload && ev.payload.text) {
             const text = String(ev.payload.text).slice(0, 80);
             e02EntriesById[ev.fromId] = { fromId: ev.fromId, fromName: ev.fromName, text };
-            entries.push({ authorIdx: Math.max(0, names.indexOf(ev.fromName)), fromId: ev.fromId, fromName: ev.fromName, choiceId: 'c_' + ev.fromId, text, isTruth: false, votes: 0, stamps: [] });
+            const authorIdx = seatIndex(ctx, names, ev);
+            if (authorIdx < 0) return;
+            entries.push({ authorIdx, fromId: ev.fromId, fromName: ev.fromName, choiceId: 'c_' + ev.fromId, text, isTruth: false, votes: 0, stamps: [] });
             e02BroadcastHost(); render();
           } else if (ev.action === 'vote_entry' && ev.fromId && ev.payload && ev.payload.choiceId) {
             if (ev.fromRole === 'audience') e02AudienceVotes[ev.fromId] = ev.payload.choiceId;
@@ -3998,8 +4007,8 @@
             const h = guessHeat(gTxt, secretWord);
             e03GuessFeed.push({ name: ev.fromName || 'P', text: h.pct === 100 ? `★ ${gTxt}` : `${gTxt}${h.pct >= 80 ? ' (So close!)' : ''}` });
             if (h.pct === 100) {
-              const pIdx = names.indexOf(ev.fromName);
-              award(ctx, pIdx >= 0 ? pIdx : 0, Math.max(1, Math.round(timerLeft / 10)));
+              const pIdx = seatIndex(ctx, names, ev);
+              if (pIdx >= 0) award(ctx, pIdx, Math.max(1, Math.round(timerLeft / 10)));
               sfx(ctx, 'correct'); popConfetti(ctx, areaEl);
             }
             e03BroadcastHost();
@@ -4722,14 +4731,14 @@
           } else if (ev.action === 'submit_herd' && ev.fromId && ev.payload && ev.payload.text) {
             const tx = String(ev.payload.text).slice(0, 50);
             e04MajById[ev.fromId] = { name: ev.fromName || 'P', val: tx };
-            const pIdx = names.indexOf(ev.fromName);
+            const pIdx = seatIndex(ctx, names, ev);
             majEntries.push({ p: pIdx >= 0 ? pIdx : -1, name: ev.fromName || 'P', val: tx });
             e04BroadcastHost(); render();
           } else if (ev.action === 'submit_estimate' && ev.fromId && ev.payload && Number.isFinite(Number(ev.payload.value))) {
             const val = Number(ev.payload.value);
             e04EstById[ev.fromId] = { name: ev.fromName || 'P', val, wager: Number(ev.payload.wager || 0) };
-            const pIdx = names.indexOf(ev.fromName);
-            guesses.push({ playerIdx: pIdx >= 0 ? pIdx : 0, val, wager: Number(ev.payload.wager || 2) });
+            const pIdx = seatIndex(ctx, names, ev);
+            if (pIdx >= 0) guesses.push({ playerIdx: pIdx, val, wager: Number(ev.payload.wager || 2) });
             e04BroadcastHost(); render();
           } else if (ev.action === 'place_rank' && ev.fromId && ev.payload && typeof ev.payload.slot === 'number') {
             const si = clamp(ev.payload.slot, 0, slotCount - 1);
@@ -4815,7 +4824,7 @@
         buzzPenaltyMsg = `${names[playerIdx]} ${t('FALSE START! -50','抢跑犯规！-50')}`;
         sfx(ctx, 'wrong'); shake(ctx, 5, 180);
         hostQuip(ctx, 'roast', 'Jumped the gun — minus 50!', '抢跑啦 — 扣 50 分！');
-        render();
+        render(); e05BroadcastHost();
         return;
       }
       buzzLocked = playerIdx;
@@ -5276,7 +5285,7 @@
     }
 
     function bindEvents() {
-      bindQuickScoreButtons(areaEl, ctx, () => updateRailStandings(areaEl, ctx, buzzLocked, true));
+      bindQuickScoreButtons(areaEl, ctx, () => updateRailStandings(areaEl, ctx, buzzLocked, true, t('Showdown Standings', '竞答积分榜'), e05BroadcastHost));
       areaEl.querySelectorAll('[data-key-buzz]').forEach(b => b.addEventListener('click', () => triggerBuzz(Number(b.getAttribute('data-key-buzz')))));
       areaEl.querySelectorAll('[data-fm]').forEach(b => b.addEventListener('click', () => { fmPicked = b.getAttribute('data-fm') === 'true'; if (fmPicked === fmItem.isTrue) { streak += 1; award(ctx, 0, 1); sfx(ctx, 'correct'); } else { streak = 0; sfx(ctx, 'wrong'); } render(); }));
       areaEl.querySelectorAll('[data-hl]').forEach(b => b.addEventListener('click', () => { hlPicked = b.getAttribute('data-hl'); const ok = (hlPicked === 'high' && hlB.metric >= hlA.metric) || (hlPicked === 'low' && hlB.metric <= hlA.metric); if (ok) { hlStreak += 1; hlBest = Math.max(hlBest, hlStreak); award(ctx, 0, 1); sfx(ctx, 'correct'); } else { hlStreak = 0; sfx(ctx, 'wrong'); } render(); }));
@@ -5294,8 +5303,8 @@
       areaEl.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => {
         const a = b.getAttribute('data-action');
         if (a === 'center-buzz') triggerBuzz(0);
-        else if (a === 'buzz-right') { award(ctx, buzzLocked, 100); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'correct'); popConfetti(ctx, areaEl); render(); }
-        else if (a === 'buzz-wrong') { award(ctx, buzzLocked, -50); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'wrong'); render(); }
+        else if (a === 'buzz-right') { award(ctx, buzzLocked, 100); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'correct'); popConfetti(ctx, areaEl); render(); e05BroadcastHost(); }
+        else if (a === 'buzz-wrong') { award(ctx, buzzLocked, -50); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'wrong'); render(); e05BroadcastHost(); }
         else if (a === 'host-peek-ans') { e05HostPeekAns = !e05HostPeekAns; sfx(ctx, 'flip'); render(); }
         else if (a === 'arm-buzzer') {
           buzzLocked = -1; buzzState = 'ready'; buzzPenaltyMsg = '';
@@ -5311,7 +5320,7 @@
           }, delay, true);
         }
         else if (a === 'buzz-reset') { buzzLocked = -1; buzzState = 'go'; buzzPenaltyMsg = ''; buzzArmedAt = Date.now(); sfx(ctx, 'press'); render(); if (liveBuzz && e05Li.isHost) e05BroadcastHost(); }
-        else if (a === 'next-host-q') { hostPrompt = ctx.pick(showdownList()); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'flip'); render(); }
+        else if (a === 'next-host-q') { hostPrompt = ctx.pick(showdownList()); buzzLocked = -1; buzzArmedAt = Date.now(); sfx(ctx, 'flip'); render(); e05BroadcastHost(); }
         else if (a === 'next-item') { initVariant(); sfx(ctx, 'spin'); render(); }
         else if (a === 'hl-next') { hlA = hlB; const f = (ctx.decks.facts || []).filter(x => x.item !== hlA.item && x.unit === hlA.unit); hlB = f.length ? ctx.pick(f) : hlA; hlPicked = null; render(); }
         else if (a === 'rare-submit') {
@@ -5380,6 +5389,8 @@
     function e05BroadcastHost() {
       if ((!liveQuiz && !liveBuzz) || !e05Li.isHost) return;
       e05Seq += 1;
+      const points = scoresOf(ctx, names.length);
+      const raceScores = names.map((name, i) => ({ name, score: points[i] || 0 }));
       if (liveQuiz && quizQ) {
         const opts = ctx.lang === 'zh' ? (quizQ.optionsZh || quizQ.options) : quizQ.options;
         liveBroadcast(ctx, game, e05Seq, {
@@ -5389,14 +5400,14 @@
           correctIdx: quizPicked >= 0 ? quizQ.ans : null,
           lockedCount: Object.keys(quizLiveAns).length,
           lockedIds: Object.keys(quizLiveAns),
-          raceScores: names.map((n, i) => ({ name: n, score: scoresOf(ctx, names.length)[i] || 0 }))
+          raceScores
         }, {});
       } else if (liveBuzz) {
         liveBroadcast(ctx, game, e05Seq, {
           mode: 'buzzer', buzzState, buzzLocked,
           winner: buzzLocked >= 0 ? names[buzzLocked] : null,
           buzzMs, prompt: hostPrompt ? (ctx.lang === 'zh' ? hostPrompt.qZh : hostPrompt.q) : '',
-          raceScores: names.map((n, i) => ({ name: n, score: scoresOf(ctx, names.length)[i] || 0 }))
+          raceScores
         }, {});
       }
     }
@@ -5450,10 +5461,10 @@
         tr.onLive('controller_input', (ev) => {
           if (!ev || ev.gameId !== game.slug) return;
           if (liveBuzz && ev.action === 'buzz') {
-            const pIdx = Math.max(0, names.indexOf(ev.fromName));
-            triggerBuzz(pIdx);
+            const pIdx = seatIndex(ctx, names, ev);
+            if (pIdx >= 0) triggerBuzz(pIdx);
           } else if (liveQuiz && ev.action === 'submit_answer' && ev.payload && typeof ev.payload.answerIdx === 'number' && quizQ && quizPicked < 0) {
-            const pIdx = names.indexOf(ev.fromName);
+            const pIdx = seatIndex(ctx, names, ev);
             if (pIdx >= 0 && quizLiveAns[ev.fromId] === undefined) {
               quizLiveAns[ev.fromId] = ev.payload.answerIdx;
               if (ev.payload.answerIdx === quizQ.ans) award(ctx, pIdx, quizBonus);

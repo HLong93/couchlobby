@@ -696,7 +696,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
          <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
          <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED FOR ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Proposed annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
-       <div class="cta-box"><div><strong>Open Host Pass in the lobby</strong><div class="card-meta">Choose Weekend Party Pass and pay via Waffo. Use the same browser after checkout.</div></div><a class="cta" href="/">Open CouchLobby &rarr;</a></div>`
+       <div class="cta-box"><div><strong>Open Host Pass in the lobby</strong><div class="card-meta">Choose Weekend Party Pass and pay via Waffo. Use the same browser after checkout.</div></div><a class="cta" href="/?pass=weekend">Open Host Pass &rarr;</a></div>`
     );
   }
   if (kind === "privacy") {
