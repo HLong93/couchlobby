@@ -10,6 +10,9 @@ import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { languages } from "../src/content/lobby-landings.ts";
+import { escapeHtml, safeJsonLd } from "./html.ts";
+import { landingHead, languageBar, renderLanding } from "./landing.ts";
 
 export { PartyRoomDO };
 
@@ -108,21 +111,8 @@ const EVENT_PATHS = new Set<string>([
   ...GUIDES.map(guide => `/guides/${guide.slug}`),
 ]);
 
-function escapeHtml(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function escapeXml(raw: unknown): string {
   return escapeHtml(raw);
-}
-
-function safeJsonLd(obj: unknown): string {
-  return JSON.stringify(obj).replace(/<\//g, "<\\/");
 }
 
 function resolveGame(slug: string): GameDefinition | undefined {
@@ -328,6 +318,13 @@ function renderOgSvg(origin: string, slug: string): string {
     <circle cx="105" cy="228" r="7" fill="#7D1419"/>
   </g>
 </svg>`;
+}
+
+function addLobbyLanguages(html: string, origin: string): string {
+  return html.replace("</head>", `${landingHead(origin)}\n</head>`)
+    .replace(/<body([^>]*)>/i, `<body$1>\n${languageBar(languages[0])}`)
+    // Keep the dynamic stage title out of the lobby's source H1 count.
+    .replace('<h1 id="gameTitle">Game Name</h1>', '<div id="gameTitle" role="heading" aria-level="1"></div>');
 }
 
 function injectAppSeo(html: string, origin: string, game?: GameDefinition): string {
@@ -799,7 +796,7 @@ function renderSitemap(origin: string): string {
   // Only publish dates we can verify. A sitemap read is not a content change.
   const updated = new Set(["/category-sprint", "/category-sprint/rules", "/collections/tv-couch-party-games"]);
   const urls: Array<{ loc: string; priority: string; freq: string }> = [
-    { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
+    ...languages.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly" })),
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
@@ -987,6 +984,15 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       });
     }
 
+    // Only the language roots are translations. Never let their subpaths fall
+    // through to rules, the asset binding or a successful SPA shell.
+    const prefix = url.pathname.split("/", 2)[1];
+    const locale = languages.find(({ lang }) => lang === prefix);
+    if (locale && locale.lang !== "en") {
+      if (url.pathname !== locale.path && url.pathname + "/" !== locale.path) return notFound(url);
+      return htmlResponse(renderLanding(origin, locale));
+    }
+
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
     if (pathname === "/pricing" || pathname === "/host-pass") return htmlResponse(renderTrustPage(origin, "pricing"));
     if (pathname === "/privacy") return htmlResponse(renderTrustPage(origin, "privacy"));
@@ -1015,28 +1021,25 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
+    const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute = pathname === "/" || pathname === "/tv" || pathname === "/room" ||
+      pathname.startsWith("/room/") || /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) || Boolean(matchedGame);
+    if (!isAppRoute) {
+      const asset = await env.ASSETS?.fetch(request);
+      if (!asset || asset.status === 404) return notFound(url);
+      // A binding with SPA fallback may serve the lobby for a missing asset, even /missing.html.
+      const isHtml = asset.ok && /^text\/html\b/i.test(asset.headers.get("content-type") || "");
+      if (isHtml && pathname !== "/index.html" && pathname !== "/play-100.html") return notFound(url);
+      if (!isVersionedStatic(pathname, url)) return asset;
+      const headers = new Headers(asset.headers);
+      headers.set("cache-control", "public, max-age=31536000, immutable");
+      headers.set("x-couchlobby-version", "15.0.0");
+      return new Response(asset.body, { status: asset.status, headers });
+    }
+
+    // The lobby and room/game deep links share a shell, not a translation cluster.
+    const isLanding = pathname === "/" && !["host", "join", "tv", "game", "room", "play", "tab", "solo"].some(key => url.searchParams.has(key));
     if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
-
-      if (!isAppRoute) {
-        const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status !== 404) {
-          if (isVersionedStatic(pathname, url)) {
-            const headers = new Headers(assetResp.headers);
-            headers.set("cache-control", "public, max-age=31536000, immutable");
-            headers.set("x-couchlobby-version", "15.0.0");
-            return new Response(assetResp.body, { status: assetResp.status, headers });
-          }
-          return assetResp;
-        }
-      }
-
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
@@ -1047,19 +1050,24 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (appResp.ok) {
         const rawHtml = await appResp.text();
         const injected = injectAppSeo(rawHtml, origin, matchedGame);
-        return htmlResponse(injected, 200, "public, max-age=120", appResp.headers);
+        return htmlResponse(isLanding ? addLobbyLanguages(injected, origin) : injected, 200, "public, max-age=120", appResp.headers);
       }
     }
 
-    return htmlResponse(
-      pageLayout(
-        "CouchLobby — 100 Free Browser Party Games",
-        "Zero-download party games with live multi-device room sync, TV mode, audience voting, and daily brain puzzles.",
-        `${origin}${pathname}`,
-        `${origin}/og/home.svg`,
-        [],
-        `<h1>CouchLobby Live Worker</h1><p class="lead">Edge SSR SEO, dynamic OG cards, rules, collections, and WebSocket rooms are active.</p><p><a class="cta" href="/collections">Browse Collections</a></p>`
-      ),
-      200
+    const fallback = pageLayout(
+      "CouchLobby — 100 Free Browser Party Games",
+      "Zero-download party games with live multi-device room sync, TV mode, audience voting, and daily brain puzzles.",
+      `${origin}${pathname}`,
+      `${origin}/og/home.svg`,
+      [],
+      `<h1>CouchLobby Live Worker</h1><p class="lead">Edge SSR SEO, dynamic OG cards, rules, collections, and WebSocket rooms are active.</p><p><a class="cta" href="/collections">Browse Collections</a></p>`
     );
+    return htmlResponse(isLanding ? addLobbyLanguages(fallback, origin) : fallback);
+}
+
+function notFound(url: URL): Response {
+  return htmlResponse(pageLayout(
+    "Page not found | CouchLobby", "This page does not exist.", url.origin + url.pathname, `${url.origin}/og/home.svg`, [],
+    '<h1>Page not found</h1><p><a class="cta" href="/">Open Lobby</a></p>'
+  ), 404);
 }
