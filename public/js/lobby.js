@@ -4087,6 +4087,11 @@
         const g = GAMES.find(x => x.slug === gameParam);
         if (g) { launchGame(g, false, { skipCurtain: true }); return; }
       }
+      // Open room setup, not a live connection. Existing invite/game links win.
+      if (location.pathname === '/' && params.get('tab') === 'room') {
+        switchTab('room');
+        return;
+      }
       // Recognize direct SEO game pathname routes (e.g. /word-mole, /daily-stars, /quiz-showdown)
       const pathParts = String(location.pathname || '').replace(/^\/+|\/+$/g, '').split('/');
       if (pathParts.length === 1 && pathParts[0] && pathParts[0] !== 'index.html' && pathParts[0] !== 'play-100.html') {

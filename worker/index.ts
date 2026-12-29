@@ -10,6 +10,8 @@ import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { analyticsConsent, escapeHtml, safeJsonLd } from './markup.ts';
+import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from './localized-home.ts';
 
 export { PartyRoomDO };
 
@@ -108,23 +110,6 @@ const EVENT_PATHS = new Set<string>([
   ...GUIDES.map(guide => `/guides/${guide.slug}`),
 ]);
 
-function escapeHtml(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function escapeXml(raw: unknown): string {
-  return escapeHtml(raw);
-}
-
-function safeJsonLd(obj: unknown): string {
-  return JSON.stringify(obj).replace(/<\//g, "<\\/");
-}
-
 function resolveGame(slug: string): GameDefinition | undefined {
   const s = String(slug ?? "").trim().toLowerCase();
   const canonical = SLUG_ALIASES[s] ?? s;
@@ -175,8 +160,7 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
-<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
-  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
+${analyticsConsent}
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -246,6 +230,8 @@ ${ldTags}
 </body>
 </html>`;
 }
+
+const escapeXml = escapeHtml;
 
 function renderOgSvg(origin: string, slug: string): string {
   const isHome = slug === "home" || slug === "";
@@ -799,7 +785,7 @@ function renderSitemap(origin: string): string {
   // Only publish dates we can verify. A sitemap read is not a content change.
   const updated = new Set(["/category-sprint", "/category-sprint/rules", "/collections/tv-couch-party-games"]);
   const urls: Array<{ loc: string; priority: string; freq: string }> = [
-    { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
+    ...homes.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly" })),
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
@@ -817,8 +803,13 @@ function renderSitemap(origin: string): string {
     urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}`, priority: game.batch === "P0" ? "0.9" : "0.7", freq: "weekly" });
     urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}/rules`, priority: "0.6", freq: "monthly" });
   }
-  const items = urls.map((u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>${updated.has(new URL(u.loc).pathname) ? "\n    <lastmod>2026-12-29</lastmod>" : ""}\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join("\n");
-  return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
+  const items = urls.map(({ loc, freq, priority }) => {
+    const path = new URL(loc).pathname;
+    const links = homes.some(home => home.path === path) ? `\n${homeAlternates(true)}` : '';
+    const lastmod = updated.has(path) ? '\n    <lastmod>2026-12-29</lastmod>' : '';
+    return `  <url>\n    <loc>${escapeHtml(loc)}</loc>${lastmod}\n    <changefreq>${freq}</changefreq>\n    <priority>${priority}</priority>${links}\n  </url>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${items}\n</urlset>\n`;
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -903,15 +894,35 @@ export default {
       return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
     }
     const response = await serveSite(request, env, url, pathname);
-    if (url.origin !== "https://couchlobby.com" || pathname.startsWith("/api/") || response.status === 101) {
+    if (url.origin !== siteOrigin || pathname.startsWith("/api/") || response.status === 101) {
       return response;
     }
     return withProductionCsp(response);
   },
 };
 
+function notFound(request: Request): Response {
+  return htmlResponse(request.method === 'HEAD' ? '' : `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+    <title>Page not found | CouchLobby</title></head><body><main><h1>Page not found</h1>
+    <p><a href="/">Open CouchLobby</a></p></main></body></html>`, 404, 'no-store');
+}
+
 async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: string): Promise<Response> {
     const origin = url.origin;
+
+    // Match the untrimmed path. Never pass locale variants or missing translations
+    // to the English SPA or to an asset binding that might return index.html.
+    const home = homes.find(entry => entry.path === url.pathname);
+    if (home && home.lang !== 'en') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return htmlResponse(request.method === 'HEAD' ? '' : localizedHome(home.lang));
+    }
+    if (url.pathname.startsWith('//') || /^\/(en|es|de|fr|ja|pt)(?:[-_][a-z]{2})?(?:\/|$)/i.test(url.pathname)) {
+      return notFound(request);
+    }
 
     if (pathname === "/api/health") {
       return jsonResponse({
@@ -976,12 +987,14 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     }
 
     if (pathname === "/sitemap.xml") {
-      return new Response(renderSitemap(origin), { status: 200, headers: { "content-type": "application/xml; charset=utf-8" } });
+      return new Response(renderSitemap(siteOrigin), { status: 200, headers: { "content-type": "application/xml; charset=utf-8" } });
     }
 
     const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
     if (ogMatch) {
-      return new Response(renderOgSvg(origin, ogMatch[1].toLowerCase()), {
+      const slug = ogMatch[1].toLowerCase();
+      if (slug !== 'home' && !resolveGame(slug)) return notFound(request);
+      return new Response(renderOgSvg(origin, slug), {
         status: 200,
         headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
       });
@@ -1015,15 +1028,15 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
+    // Keep room paths and legacy HTML entry points asset-first. Other missing
+    // assets and unknown routes must not turn into 200 responses from the SPA.
+    const matchedGame = pathname === '/' ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute = pathname === '/' || pathname === '/tv' ||
+      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) || Boolean(matchedGame);
+    const legacyShell = /^\/room(?:\/|$)/i.test(pathname) ||
+      ['/index', '/index.html', '/play-100.html'].includes(pathname);
+    if (!isAppRoute && !legacyShell && !/\/[^/]+\.[^/]+$/.test(pathname)) return notFound(request);
     if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
-
       if (!isAppRoute) {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404) {
@@ -1035,6 +1048,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
           }
           return assetResp;
         }
+        if (!legacyShell) return notFound(request);
       }
 
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
@@ -1045,12 +1059,17 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         appResp = await env.ASSETS.fetch(new Request(new URL("/", origin).toString(), { method: "GET" }));
       }
       if (appResp.ok) {
+        if (request.method === 'HEAD') return htmlResponse('', 200, 'public, max-age=120', appResp.headers);
         const rawHtml = await appResp.text();
-        const injected = injectAppSeo(rawHtml, origin, matchedGame);
-        return htmlResponse(injected, 200, "public, max-age=120", appResp.headers);
+        const isLobby = home?.lang === 'en' &&
+          !['join', 'tv', 'host', 'game', 'room', 'tab', 'pass', 'waffo', 'play', 'solo'].some(key => url.searchParams.has(key));
+        const injected = injectAppSeo(rawHtml, isLobby ? siteOrigin : origin, matchedGame);
+        return htmlResponse(isLobby ? withHomeLanguages(injected) : injected, 200, "public, max-age=120", appResp.headers);
       }
     }
 
+    if (!isAppRoute && !legacyShell) return notFound(request);
+    if (home) return htmlResponse('Lobby temporarily unavailable.', 503, 'no-store');
     return htmlResponse(
       pageLayout(
         "CouchLobby — 100 Free Browser Party Games",

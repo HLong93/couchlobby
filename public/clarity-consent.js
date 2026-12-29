@@ -38,9 +38,12 @@
     if (attempt === 0) loader.onerror = () => window.setTimeout(() => loadTag(1), 1800);
     document.head.append(loader);
   }
+  // Translated landings supply a non-overlapping slot and plain-text labels.
+  const slot = document.getElementById('localAnalytics');
+  const copy = slot?.dataset || {};
   const panel = document.createElement('aside');
-  panel.setAttribute('aria-label', 'Optional analytics');
-  panel.style.cssText = 'position:fixed;bottom:12px;left:12px;max-width:min(320px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483646;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
+  panel.setAttribute('aria-label', copy.label || 'Optional analytics');
+  if (!slot) panel.style.cssText = 'position:fixed;bottom:12px;left:12px;max-width:min(320px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483646;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
   function button(label, action) {
     const el = document.createElement('button');
     el.type = 'button';
@@ -84,17 +87,17 @@
       location.reload();
       return;
     }
-    button('Analytics settings', promptChoice);
+    button(copy.settings || 'Analytics settings', promptChoice);
   }
   function promptChoice() {
     const p = document.createElement('p');
     p.style.cssText = 'margin:12px;color:inherit;font:inherit';
-    p.textContent = 'Allow Google Analytics to count visits and tool use, and Microsoft Clarity to record masked interactions for heatmaps and replay? Both use analytics cookies. You can change this here anytime.';
+    p.textContent = copy.prompt || 'Allow Google Analytics to count visits and tool use, and Microsoft Clarity to record masked interactions for heatmaps and replay? Both use analytics cookies. You can change this here anytime.';
     panel.replaceChildren(p);
-    button('Allow', () => choose(true));
-    button('Decline', () => choose(false));
+    button(copy.allow || 'Allow', () => choose(true));
+    button(copy.decline || 'Decline', () => choose(false));
   }
-  document.body.append(panel);
+  (slot || document.body).append(panel);
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
   if (saved === 'yes' || saved === 'no') choose(saved === 'yes');
