@@ -1,0 +1,41 @@
+.pass-pricing .lead { margin-top: 20px; }
+.pass-pricing .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pass-pricing .card:not(.card-popular) { color: var(--muted); gap: 4px; }
+.pass-pricing .card:not(.card-popular):hover { border-color: var(--line); }
+.pass-pricing .card:not(.card-popular) .price { font-size: 1.4rem; }
+.pass-pricing ul { margin-bottom: 0; }
+.pass-pricing li::marker { color: var(--gold); }
+#weekend-pass {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 24px;
+  gap: 24px;
+  line-height: 1.45;
+}
+#weekend-title { margin: 0; font-size: clamp(1.55rem, 3vw, 2rem); }
+#weekend-pass:hover { border-color: var(--gold); }
+.pass-stub strong { text-wrap: balance; }
+#weekend-pass .price { font-size: 2.9rem; line-height: 1.2; margin: 8px 0 14px; }
+#weekend-pass .price span { color: var(--muted); font: 600 1rem system-ui, sans-serif; }
+.pass-stub { display: grid; gap: 8px; padding-left: 24px; border-left: 1px dashed var(--gold); }
+.pass-stub p { margin: 0; }
+.pass-stub .cta { justify-content: center; text-align: center; min-height: 48px; margin: 4px 0; }
+.pass-stub .cta:hover { text-decoration: underline; }
+.pass-stub .cta:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+@media (max-width: 720px) {
+  .wrap { padding-top: 12px; }
+  header { position: relative; padding-bottom: 12px; }
+  header .brand { margin-right: 88px; }
+  header .purchase-nav { position: absolute; right: 0; top: 10px; }
+  header .nav-links { width: 100%; gap: 8px; justify-content: space-between; }
+  header .nav-links a { font-size: .84rem; }
+  header .nav-links .cta-sm { padding-inline: 10px; }
+  .pass-pricing .card-grid, #weekend-pass { grid-template-columns: minmax(0, 1fr); }
+  #weekend-pass { padding: 16px; gap: 12px; }
+  .pass-stub { border-left: none; border-top: 1px dashed var(--gold); padding: 12px 0 0; }
+  .pass-stub .cta { padding-inline: 10px; }
+  .pass-pricing .lead { font-size: 1rem; margin: 14px 0; line-height: 1.45; }
+  .pass-pricing .card-grid { margin-top: 14px; }
+}

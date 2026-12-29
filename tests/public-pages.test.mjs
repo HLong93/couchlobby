@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import worker from '../worker/index.ts'
 import { GAMES_REGISTRY } from '../src/data/games-registry.ts'
+import { prices } from '../billing/catalog.mjs'
 
 const origin = 'https://couchlobby.com'
 const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
@@ -78,4 +79,57 @@ test('every game and rules URL has its own description, also used in link previe
     }
   }
   assert.equal(seen.size, GAMES_REGISTRY.length * 2)
+})
+
+test('only the actual weekend SKU has an emphasized, actionable pricing card', async () => {
+  assert.equal(prices.weekend, 499)
+  for (const path of ['/pricing', '/host-pass']) {
+    const html = await (await load(path)).text()
+    const card = html.match(/<section class="card card-popular"[\s\S]*?<\/section>/)?.[0]
+    assert.ok(card)
+    assert.match(card, /\$4\.99 <span>\/ 72 hours/)
+    assert.ok(card.includes('One-Time Payment · No Auto-Renewal · Instant Room Unlock'))
+    assert.ok(card.includes('href="/?pass=weekend">Open Weekend Party Pass — $4.99</a>'))
+    assert.equal(html.split('href="/?pass=weekend"').length, 2)
+    assert.equal(html.split('class="card card-popular"').length, 2)
+    const planned = html.split('</section>')[1].split('</main>')[0]
+    assert.match(planned, /PLANNED[\s\S]+\$29\/yr[\s\S]+PLANNED FOR ORGANIZATIONS[\s\S]+\$49\/yr/)
+    assert.doesNotMatch(planned, /<a |<button/)
+  }
+})
+
+test('unknown routes and asset misses stay 404; valid games, TV, room and join routes retain the app', async () => {
+  const env = { ASSETS: { fetch: async req => new URL(req.url).pathname === '/index.html'
+    ? new Response(home) : new Response(null, { status: 404 }) } }
+  for (const path of ['/unknown-game', '/unknown-game/rules', '/missing/nested', '/css/missing.css', '/room/too-long', '/api/room/ABCD/unknown']) {
+    const r = await worker.fetch(new Request(origin + path), env)
+    assert.equal(r.status, 404, path)
+    assert.doesNotMatch(await r.text(), /js\/lobby\.js/)
+  }
+  for (const path of ['/', '/tv', '/join/ABCD', '/room/ABCD', '/category-sprint', '/?join=ABCD']) {
+    const r = await worker.fetch(new Request(origin + path), env)
+    assert.equal(r.status, 200, path)
+    assert.match(await r.text(), /js\/lobby\.js/)
+  }
+})
+
+test('room creation, info and WebSocket forwarding remain independent of paywall tracking', async () => {
+  const forwarded = []
+  const env = { PARTY_ROOM: {
+    idFromName: name => name,
+    get: id => ({ fetch(req) { forwarded.push([id, new URL(req.url), req.headers.get('upgrade')]); return new Response() } })
+  } }
+  const get = (path, headers) => worker.fetch(new Request(origin + path, { headers }), env)
+  const room = await (await get('/api/room/create')).json()
+  assert.equal(room.wsUrl, `wss://couchlobby.com/api/room/${room.roomCode}/ws`)
+  assert.equal((await get('/api/room/ABCD/ws')).status, 426)
+  assert.equal((await get('/api/room/ABCD/info')).status, 200)
+  await get('/api/room/abcd/ws?weekendUntil=9999999999999', { upgrade: 'websocket' })
+  assert.equal(forwarded.length, 2)
+  assert.equal(forwarded[0][1].pathname, '/info')
+  const [id, url, upgrade] = forwarded[1]
+  assert.equal(id, 'ABCD')
+  assert.equal(url.searchParams.get('code'), 'ABCD')
+  assert.equal(url.searchParams.has('weekendUntil'), false)
+  assert.equal(upgrade, 'websocket')
 })
