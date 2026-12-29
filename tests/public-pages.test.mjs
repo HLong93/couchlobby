@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import worker from '../worker/index.ts'
+import { GAMES_REGISTRY } from '../src/data/games-registry.ts'
 
 const origin = 'https://couchlobby.com'
 const home = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
@@ -54,4 +55,27 @@ test('give Category Sprint and its rules separate descriptions and self-referenc
     descriptions.add(desc[0][1])
   }
   assert.equal(descriptions.size, 2)
+})
+
+test('every game and rules URL has its own description, also used in link previews', async () => {
+  const seen = new Set()
+  for (const game of GAMES_REGISTRY) {
+    for (const suffix of ['', '/rules']) {
+      const path = '/' + game.slug + suffix
+      const response = await load(path)
+      assert.equal(response.status, 200, path)
+      const html = await response.text()
+      const descriptions = [...html.matchAll(/<meta[^>]*name="description"[^>]*content="([^"]+)"/gi)]
+      assert.equal(descriptions.length, 1, path)
+      const description = descriptions[0][1]
+      assert.ok(!seen.has(description), 'Duplicate description at ' + path)
+      seen.add(description)
+      if (suffix) {
+        assert.ok(html.includes('property="og:description" content="' + description + '"'), path)
+        assert.ok(html.includes('name="twitter:description" content="' + description + '"'), path)
+        assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), path)
+      }
+    }
+  }
+  assert.equal(seen.size, GAMES_REGISTRY.length * 2)
 })
