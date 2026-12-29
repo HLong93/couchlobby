@@ -1,0 +1,50 @@
+.compare .host-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  align-items: center;
+  gap: 2rem;
+  padding: 2.4rem 0 1rem;
+}
+.compare .kicker { margin-top: 0; color: var(--muted); }
+.compare h1 { text-wrap: balance; }
+.compare a:not(.cta) { color: inherit; text-underline-offset: .18em; }
+.host-actions { display: flex; gap: .65rem; flex-wrap: wrap; }
+.host-actions button { border: none; font-family: inherit; line-height: inherit; cursor: pointer; }
+.host-actions .cta:hover { text-decoration: underline; text-underline-offset: .2em; }
+.pass-stub {
+  background: #f6cf79;
+  color: #301d18;
+  border-radius: .9rem;
+  padding: 1.25rem;
+  box-shadow: inset 0 0 0 4px #f6cf79, inset 0 0 0 5px #8f551d;
+  font-size: .92rem;
+  line-height: 1.5;
+}
+.pass-stub small { font: 600 .92rem system-ui, sans-serif; }
+.pass-stub p { margin-bottom: .85rem; }
+.pass-stub div:last-child { padding-top: .85rem; border-top: 1px dashed currentColor; }
+.compare table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  margin: 1.5rem 0 .75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  overflow: hidden;
+  text-align: left;
+}
+.compare caption { font: bold 1.3rem Georgia, serif; text-align: left; margin-bottom: 1rem; }
+.compare th, .compare td { padding: .9rem 1.2rem; vertical-align: top; overflow-wrap: anywhere; }
+.compare thead { background: #35213c; color: #fffaf3; }
+.compare tbody th { border-top: 1px solid var(--line); padding-bottom: 0; color: var(--muted); font-size: .9rem; }
+.compare td + td { border-left: 1px solid var(--line); }
+.compare details { border-bottom: 1px solid var(--line); }
+.compare summary { padding: .85rem 0; cursor: pointer; font-weight: 650; }
+.compare .disclosure { margin-top: 2rem; }
+@media (max-width: 44rem) {
+  .compare .host-choice { grid-template-columns: 1fr; gap: 1.25rem; padding-top: 1.4rem; }
+  .pass-stub { padding: 1rem; }
+  .compare table { font-size: .92rem; line-height: 1.45; }
+  .compare th, .compare td { padding: .75rem .6rem; }
+}
