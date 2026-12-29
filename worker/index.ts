@@ -216,7 +216,7 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
-</head>
+<link rel="stylesheet" href="/css/account-nav.css?v=1"><script defer src="/js/account-nav.js?v=1"></script></head>
 <body>
 <div class="wrap">
   <header>
