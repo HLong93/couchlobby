@@ -175,6 +175,8 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
+<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
+  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -434,7 +436,25 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
   }
 
   out = out.replace(/<\/head>/i, `${metaTags}\n</head>`);
-  out = out.replace(/<body([^>]*)>/i, `<body$1>\n${noscriptHtml}`);
+  if (game?.slug === "category-sprint") {
+    // The game takes over playArea. Until then the actual heading and rules
+    // are readable even when scripts have not loaded.
+    const steps = (game.howToPlay ?? []).map(step => `<li>${escapeHtml(step)}</li>`).join("");
+    const tips = (game.tips ?? []).map(tip => `<p>${escapeHtml(tip)}</p>`).join("");
+    out = out.replace('<h1 id="gameTitle">Game Name</h1>', '<h1 id="gameTitle">Category Sprint</h1>')
+      .replace('id="stageView" style="display:none;"', 'id="stageView"')
+      .replace('<div id="playArea"></div>', `<div id="playArea">
+        <p>${escapeHtml(game.tagline)}</p>
+        <noscript><p>Turn on JavaScript to roll a letter and play with the timer.</p></noscript>
+        <h2>How to play a round</h2><ol>${steps}</ol>
+        <h2>Which answers count?</h2>${tips}
+        <p>${escapeHtml(game.exampleRound.setup)} ${escapeHtml(game.exampleRound.samplePrompts.join(" "))}</p>
+        <h2>Play another round</h2><p>${escapeHtml(game.exampleRound.outcome)}</p>
+        <p><a href="/category-sprint/rules">Category Sprint rules</a></p>
+      </div>`);
+  } else {
+    out = out.replace(/<body([^>]*)>/i, `<body$1>\n${noscriptHtml}`);
+  }
   return out;
 }
 
@@ -587,6 +607,17 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
      <div class="kicker">${escapeHtml(col.kicker)}</div>
      <h1>${escapeHtml(col.title)}</h1>
      <p class="lead">${escapeHtml(col.description)}</p>
+     ${col.slug === "tv-couch-party-games" ? `<section aria-labelledby="host-device">
+       <h2 id="host-device">Which device hosts the game?</h2>
+       <p>Open CouchLobby on a laptop or tablet and connect it to the TV. Keep the host controls on that device. The TV is the shared display for prompts, scores and the room code.</p>
+       <ol>
+         <li>On the host, open <a class="cl-inline-link" href="/">CouchLobby</a>, select <strong>Room</strong> and choose <strong>Connect Live Table</strong>.</li>
+         <li>Each player opens the lobby on their phone, taps <strong>Join Code</strong>, enters the four characters under <strong>Join Another Table</strong> and taps <strong>Enter room</strong>. Check the active player count on the host.</li>
+         <li>On the host, return to Games and select <strong>Flash Buzzer</strong>, <strong>TV Host</strong> and <strong>Play Now</strong>. Press <strong>Arm Buzzer</strong>. Phones can buzz once the signal appears.</li>
+       </ol>
+       <p>Sharing just one device? Open <a class="cl-inline-link" href="/flash-buzzer">Flash Buzzer</a> directly and use the keys shown under the players. Games with private roles need separate views or a phone passed out of sight.</p>
+       <p>Only mirror the shared host screen. Stop casting before a private word or role appears, and never mirror a player's phone.</p>
+     </section>` : ""}
      <div class="card-grid">${cards}</div>`
   );
 }
@@ -755,7 +786,8 @@ function renderRobots(origin: string): string {
 }
 
 function renderSitemap(origin: string): string {
-  const today = new Date().toISOString().slice(0, 10);
+  // Only publish dates we can verify. A sitemap read is not a content change.
+  const updated = new Set(["/category-sprint", "/category-sprint/rules", "/collections/tv-couch-party-games"]);
   const urls: Array<{ loc: string; priority: string; freq: string }> = [
     { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
@@ -775,7 +807,7 @@ function renderSitemap(origin: string): string {
     urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}`, priority: game.batch === "P0" ? "0.9" : "0.7", freq: "weekly" });
     urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}/rules`, priority: "0.6", freq: "monthly" });
   }
-  const items = urls.map((u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join("\n");
+  const items = urls.map((u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>${updated.has(new URL(u.loc).pathname) ? "\n    <lastmod>2026-12-29</lastmod>" : ""}\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join("\n");
   return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
 }
 
@@ -837,6 +869,8 @@ function withProductionCsp(response: Response): Response {
   if (!/^text\/html(?:;|$)/i.test(response.headers.get("content-type") || "")) return response;
   const headers = new Headers(response.headers);
   headers.set("content-security-policy", productionCsp(headers.get("content-security-policy")));
+  headers.set("strict-transport-security", "max-age=86400");
+  headers.set("x-content-type-options", "nosniff");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

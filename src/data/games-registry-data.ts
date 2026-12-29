@@ -2838,27 +2838,26 @@ export default {
       "durationLabel": "5–10分",
       "batch": "P0",
       "seoKeyword": "category word game online",
-      "seoTitle": "Category Sprint — Free Online Category Word Game Online | CouchLobby",
-      "seoDescription": "Play Category Sprint free in your browser with no download. Spin a letter, reveal the category, and shout unique answers before the timer snaps. Built for 2–12 players (5–10 min).",
-      "tagline": "Spin a letter, reveal the category, and shout unique answers before the timer snaps.",
+      "seoTitle": "Category Sprint — Five-Category Word Game | CouchLobby",
+      "seoDescription": "Roll a letter and fill five categories against a 90-second clock. Play Category Sprint for free, compare answers and try a practice round.",
+      "tagline": "Type one answer per category, each starting with the letter on the die.",
       "howToPlay": [
-        "Host creates a Category Sprint lobby and shares the 4-letter code or QR link with players.",
-        "Every phone turns into a responsive buzzer, timer pad, or quick-entry card instantly.",
-        "First valid buzz locks the room automatically—no arguments about who shouted first.",
-        "Track streaks, award bonus points, and export or reset scores between sets."
+        "Use the letter on the die or choose Roll D20 Letter to get a fresh letter and five categories.",
+        "Press Start for 90 seconds. Type one answer for each category, using the same first letter in all five rows.",
+        "Press STOP! to finish early or let the clock run out. Compare answers in the table below the round."
       ],
       "tips": [
-        "Enable early-buzz cooldowns when playing competitive trivia nights.",
-        "Put the host view on a TV or shared monitor so everyone watches the live lock light."
+        "A matching answer scores one point. An identical answer in the same row scores zero. A phrase whose words all begin with the letter can score two.",
+        "The game checks spelling and starting letters. Decide together whether each word fits its category. The other columns in a local round are sample opponents."
       ],
       "exampleRound": {
-        "setup": "A trivia host runs Category Sprint for two teams on phones.",
+        "setup": "Try the letter A for Fruits. Another player has already used Apple.",
         "samplePrompts": [
-          "Category: 'Capital Cities in Europe'",
-          "Player A buzzes in 0.42s",
-          "Judge awards +100 and resets the buzzer"
+          "Apricot starts with A and is still available.",
+          "Apple matches the other answer and scores zero.",
+          "Banana starts with B and scores zero."
         ],
-        "outcome": "Teams stay engaged across rapid-fire rounds with zero lag disputes."
+        "outcome": "Select Next Letter Round for a new letter and a fresh set of categories. The table keeps the scores."
       },
       "faqs": [
         {

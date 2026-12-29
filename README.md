@@ -20,3 +20,10 @@ npm run build
 npx wrangler deploy
 ```
 > **CouchLobby V15.0.0：** 100 款游戏真通关级排雷重构、17,394 词 PG 英文词典 `/js/data-dict.js?v=15`、扩容题库与 44 款实时联机游戏。
+
+### Published game scripts
+
+The live entry page loads `data-games-rounds.js` and `ui-engines-social-rounds.js`.
+Edit those sources for new rounds. The previous scripts at `data-games.js?v=15`
+and `ui-engines-social.js?v=17` remain available to cached pages for their
+immutable cache lifetime. The shared lobby is unchanged at `lobby.js?v=17`.
