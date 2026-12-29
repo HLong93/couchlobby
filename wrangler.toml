@@ -19,6 +19,7 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
+SHIPSITE_PROJECT_ID = "prj_58114d332ec1c63e97345209"
 WAFFO_CHECKOUT = '{"mode":"prod","store":"STO_7BtajWUvngMBnUWDTDEjde","merchant":"MER_5aV15AmPGUxXK2RrmrfbkR","products":{"weekend":"PROD_1zYFNU6IQQcQa2tiwvxvzC"},"origin":"https://couchlobby.com","webhookVerified":true,"open":true}'
 ENVIRONMENT = "production"
 

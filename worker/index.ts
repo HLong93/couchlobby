@@ -1,3 +1,4 @@
+import { googleGateway } from '../analytics/gateway.mjs';
 import { payment } from '../billing/payment.mjs';
 // Cloudflare Worker entry point for CouchLobby 14.0:
 // Live Rooms (DO relay), Edge SSR SEO injection, Dynamic 1200x630 /og/*.svg cards,
@@ -847,6 +848,7 @@ function isVersionedStatic(pathname: string, url: URL): boolean {
 
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    if (new URL(request.url).pathname.startsWith('/metrics/')) return googleGateway(request);
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
