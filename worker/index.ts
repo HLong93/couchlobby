@@ -458,6 +458,13 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
   return out;
 }
 
+function describeRules(game: GameDefinition): string {
+  const players = formatPlayersEn(game);
+  if (game.maxPlayers === 1) return `Learn how to play ${game.name} solo. ${game.tagline}`;
+  if (game.engine === "E10") return `See how to use ${game.name} for ${players}. ${game.tagline}`;
+  return `Learn the rules of ${game.name} for ${players}. ${game.tagline}`;
+}
+
 function renderGameRulesPage(origin: string, game: GameDefinition): string {
   const canonical = `${origin}/${encodeURIComponent(game.slug)}/rules`;
   const ogImage = `${origin}/og/${encodeURIComponent(game.slug)}.svg`;
@@ -523,7 +530,7 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
 
   const rulesDescription = game.slug === "category-sprint"
     ? "Learn the Category Sprint rules for a 90-second round. See how to use one letter across five categories and compare duplicate answers with a worked example."
-    : game.seoDescription || game.tagline;
+    : describeRules(game);
   return pageLayout(`${game.name} Rules & How to Play | CouchLobby`, rulesDescription, canonical, ogImage, jsonLd, body);
 }
 
