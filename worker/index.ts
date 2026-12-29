@@ -441,7 +441,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     // are readable even when scripts have not loaded.
     const steps = (game.howToPlay ?? []).map(step => `<li>${escapeHtml(step)}</li>`).join("");
     const tips = (game.tips ?? []).map(tip => `<p>${escapeHtml(tip)}</p>`).join("");
-    out = out.replace('<h1 id="gameTitle">Game Name</h1>', '<h1 id="gameTitle">Category Sprint</h1>')
+    out = out.replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
       .replace('id="stageView" style="display:none;"', 'id="stageView"')
       .replace('<div id="playArea"></div>', `<div id="playArea">
         <p>${escapeHtml(game.tagline)}</p>
@@ -844,6 +844,19 @@ function htmlResponse(html: string, status = 200, cache = "public, max-age=300",
   return new Response(html, { status, headers });
 }
 
+function notFound(request: Request): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Page not found | CouchLobby</title></head>
+    <body><main><h1>Page not found</h1><p>This link doesn't lead to a game or guide.</p>
+    <nav><a href="/">Open the lobby</a> · <a href="/collections">Collections</a> · <a href="/guides">Guides</a></nav>
+    </main></body></html>`;
+  return new Response(request.method === "HEAD" ? null : html, {
+    status: 404, statusText: "Not Found",
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, follow" },
+  });
+}
+
 const PLAUSIBLE_ORIGIN = "https://plausible.shipsolo.io";
 // Cloudflare injects either the plain beacon or a version under this path.
 const CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
@@ -964,6 +977,10 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(`${origin}/info?code=${code}`, { method: "GET" }));
     }
 
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return jsonResponse({ ok: false, error: "NOT_FOUND" }, 404);
+    }
+
     if (pathname === "/robots.txt") {
       return new Response(renderRobots(origin), { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
@@ -981,7 +998,9 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
 
     const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
     if (ogMatch) {
-      return new Response(renderOgSvg(origin, ogMatch[1].toLowerCase()), {
+      const slug = ogMatch[1].toLowerCase();
+      if (slug !== "home" && !resolveGame(slug)) return notFound(request);
+      return new Response(renderOgSvg(origin, slug), {
         status: 200,
         headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
       });
@@ -996,7 +1015,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const colMatch = /^\/collections\/([a-z0-9-]+)$/i.exec(pathname);
     if (colMatch) {
       const col = COLLECTIONS.find((c) => c.slug === colMatch[1].toLowerCase());
-      if (!col) return htmlResponse(pageLayout("Collection Not Found", "Collection not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Collection not found</h1><p><a class="cta" href="/collections">Browse Collections</a></p>`), 404);
+      if (!col) return notFound(request);
       return htmlResponse(renderCollectionDetail(origin, col));
     }
 
@@ -1004,37 +1023,39 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const guideMatch = /^\/guides\/([a-z0-9-]+)$/i.exec(pathname);
     if (guideMatch) {
       const guide = GUIDES.find((g) => g.slug === guideMatch[1].toLowerCase());
-      if (!guide) return htmlResponse(pageLayout("Guide Not Found", "Guide not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Guide not found</h1><p><a class="cta" href="/guides">Browse Guides</a></p>`), 404);
+      if (!guide) return notFound(request);
       return htmlResponse(renderGuideDetail(origin, guide));
     }
 
+    const isRoomRoute = pathname === "/room" || pathname.startsWith("/room/");
     const rulesMatch = /^\/([a-z0-9-]+)\/rules$/i.exec(pathname);
-    if (rulesMatch) {
+    if (rulesMatch && !isRoomRoute) {
       const game = resolveGame(rulesMatch[1]);
-      if (!game) return htmlResponse(pageLayout("Rules Not Found", "Game rules not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Rules not found</h1><p><a class="cta" href="/">Open Lobby</a></p>`), 404);
+      if (!game) return notFound(request);
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
+    // Only application routes can fall through to the SEO-injected game shell.
     if (env.ASSETS) {
       const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
       const isAppRoute =
         pathname === "/" ||
         pathname === "/tv" ||
+        pathname === "/play-100.html" ||
+        isRoomRoute ||
         /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
         Boolean(matchedGame);
 
       if (!isAppRoute) {
         const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status !== 404) {
-          if (isVersionedStatic(pathname, url)) {
-            const headers = new Headers(assetResp.headers);
-            headers.set("cache-control", "public, max-age=31536000, immutable");
-            headers.set("x-couchlobby-version", "15.0.0");
-            return new Response(assetResp.body, { status: assetResp.status, headers });
-          }
-          return assetResp;
+        if (assetResp.status === 404) return notFound(request);
+        if (assetResp.ok && isVersionedStatic(pathname, url)) {
+          const headers = new Headers(assetResp.headers);
+          headers.set("cache-control", "public, max-age=31536000, immutable");
+          headers.set("x-couchlobby-version", "15.0.0");
+          return new Response(assetResp.body, { status: assetResp.status, headers });
         }
+        return assetResp;
       }
 
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
@@ -1051,15 +1072,6 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
     }
 
-    return htmlResponse(
-      pageLayout(
-        "CouchLobby — 100 Free Browser Party Games",
-        "Zero-download party games with live multi-device room sync, TV mode, audience voting, and daily brain puzzles.",
-        `${origin}${pathname}`,
-        `${origin}/og/home.svg`,
-        [],
-        `<h1>CouchLobby Live Worker</h1><p class="lead">Edge SSR SEO, dynamic OG cards, rules, collections, and WebSocket rooms are active.</p><p><a class="cta" href="/collections">Browse Collections</a></p>`
-      ),
-      200
-    );
+    // A missing binding or unavailable app shell is an outage, not a successful page.
+    return new Response(null, { status: 503, headers: { "cache-control": "no-store", "retry-after": "60" } });
 }
