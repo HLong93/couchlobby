@@ -8,6 +8,8 @@ import { payment } from '../billing/payment.mjs';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
+import { methodology, METHODOLOGY_PATH } from "../src/content/methodology.ts";
+import { icebreakerResponse, ICEBREAKER_PATH } from "./icebreaker.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
 
@@ -154,7 +156,8 @@ function pageLayout(
   canonical: string,
   ogImage: string,
   jsonLd: unknown[],
-  bodyHtml: string
+  bodyHtml: string,
+  staticOnly = false
 ): string {
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
@@ -175,8 +178,8 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
-<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
-  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
+${staticOnly ? '' : `<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
+  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>`}
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -217,8 +220,9 @@ ${ldTags}
   footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
+  ${staticOnly ? `main{max-width:70ch;margin:32px auto;overflow-wrap:anywhere}main a{color:inherit;text-underline-offset:3px}main h3{margin:0}main .card-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}footer a{display:inline-flex;align-items:center;min-height:44px}` : ''}
 </style>
-<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
+${staticOnly ? '' : `<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script>`}</head>
 <body>
 <div class="wrap">
   <header>
@@ -236,6 +240,8 @@ ${ldTags}
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
       <a href="/about">About</a>
+      <a href="${METHODOLOGY_PATH}">How rooms work</a>
+      <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -780,6 +786,24 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
   );
 }
 
+function methodologyResponse(origin: string, head: boolean): Response {
+  const url = origin + METHODOLOGY_PATH;
+  const publisher = { "@type": "Organization", "@id": `${origin}/#publisher`, name: "CouchLobby", url: `${origin}/`, email: "hello@couchlobby.com" };
+  const schema = {
+    "@context": "https://schema.org", "@type": "AboutPage", "@id": `${url}#page`,
+    url, name: methodology.title, description: methodology.description, inLanguage: "en",
+    isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "CouchLobby", url: `${origin}/` },
+    publisher, about: { "@id": publisher["@id"] },
+  };
+  const html = pageLayout(methodology.title, methodology.description, url, `${origin}/og/home.svg`, [schema], methodology.body, true);
+  const response = htmlResponse(html, 200, "public, max-age=300, no-transform");
+  response.headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  response.headers.set("x-content-type-options", "nosniff");
+  response.headers.set("strict-transport-security", "max-age=86400");
+  response.headers.set("referrer-policy", "no-referrer");
+  return head ? new Response(null, { headers: response.headers }) : response;
+}
+
 function renderRobots(origin: string): string {
   return [
     "User-agent: *",
@@ -803,6 +827,8 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
+    { loc: origin + METHODOLOGY_PATH, priority: "0.5", freq: "monthly" },
+    { loc: origin + ICEBREAKER_PATH, priority: "0.6", freq: "daily" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
     { loc: `${origin}/terms`, priority: "0.3", freq: "yearly" },
@@ -898,6 +924,15 @@ export default {
     if (new URL(request.url).pathname.startsWith('/metrics/')) return googleGateway(request);
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
+    // Standalone pages have their own CSP. Never add the lobby's analytics allowlist.
+    for (const path of [ICEBREAKER_PATH, METHODOLOGY_PATH]) {
+      if (url.pathname !== path && url.pathname !== path.slice(0, -1)) continue;
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      if (url.pathname !== path) return Response.redirect(url.origin + path + url.search, 308);
+      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD");
+    }
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if (pathname === "/api/_site/events") {
       return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
@@ -1015,16 +1050,12 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
-    if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
-
-      if (!isAppRoute) {
+    // Only known app routes may fall back to the lobby. An asset miss isn't a game.
+    const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute = pathname === "/" || pathname === "/tv" || pathname.startsWith("/room/") ||
+      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) || Boolean(matchedGame);
+    if (!isAppRoute) {
+      if (env.ASSETS && /\.[a-z0-9]+$/i.test(pathname)) {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404) {
           if (isVersionedStatic(pathname, url)) {
@@ -1037,6 +1068,10 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         }
       }
 
+      return new Response("Page not found.", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+    }
+
+    if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
