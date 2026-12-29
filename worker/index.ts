@@ -5,6 +5,7 @@ import { payment } from '../billing/payment.mjs';
 // 100 /<slug>/rules pages, 16 /collections/* hubs, /guides/*, /about, /pricing, /privacy, /terms, /ads.txt.
 // Zero external npm dependencies. Zero CDN calls. Zero banned trademarks.
 
+import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
@@ -154,7 +155,8 @@ function pageLayout(
   canonical: string,
   ogImage: string,
   jsonLd: unknown[],
-  bodyHtml: string
+  bodyHtml: string,
+  localTool?: { css: string; script: string }
 ): string {
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
@@ -175,8 +177,8 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
-<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
-  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
+${localTool ? '' : `<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
+  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>`}
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -218,7 +220,7 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
-<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
+${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script>'}</head>
 <body>
 <div class="wrap">
   <header>
@@ -253,11 +255,12 @@ function renderOgSvg(origin: string, slug: string): string {
   const isDaily = game?.engine === "E09";
   const engineMeta = game ? (ENGINE_LABELS[game.engine] ?? { kicker: "PARTY GAME", accent: "#F4C35C" }) : { kicker: "GRAND GAME SALON", accent: "#F4C35C" };
 
-  const titleRaw = game ? game.name : "CouchLobby — 100 Free Party Games";
-  const subRaw = game
+  const isWheel = slug === 'icebreaker-wheel';
+  const titleRaw = isWheel ? 'Icebreaker Wheel' : game ? game.name : "CouchLobby — 100 Free Party Games";
+  const subRaw = isWheel ? 'Three questions · 90 seconds · No sign-in' : game
     ? `${formatPlayersEn(game)}  ·  ${formatDurationEn(game)}  ·  Zero Downloads`
     : "Zero Downloads · Play on Phones & TV · 8 Daily Puzzles";
-  const kickerRaw = game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
+  const kickerRaw = isWheel ? 'REMOTE TEAM WARM-UP' : game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
 
   const titleSize = titleRaw.length > 26 ? 54 : titleRaw.length > 18 ? 64 : 74;
   const bg1 = isDaily ? "#FAF4E8" : "#140F1E";
@@ -663,7 +666,7 @@ function renderGuidesIndex(origin: string): string {
     canonical,
     `${origin}/og/home.svg`,
     jsonLd,
-    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><div class="card-grid">${cards}</div>`
+    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><a class="chip" href="${wheelPath}">Try the 90-second Icebreaker Wheel &rarr;</a><div class="card-grid">${cards}</div>`
   );
 }
 
@@ -802,6 +805,7 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
+    { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
@@ -987,6 +991,14 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       });
     }
 
+    if (pathname + '/' === wheelPath) {
+      if (url.pathname !== wheelPath) return Response.redirect(origin + wheelPath + url.search, 308);
+      const page = wheelPage(origin);
+      return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/icebreaker-wheel.svg`, page.schema, page.body, {
+        css: '/css/icebreaker-wheel.css', script: '/js/icebreaker-wheel.js',
+      }));
+    }
+
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
     if (pathname === "/pricing" || pathname === "/host-pass") return htmlResponse(renderTrustPage(origin, "pricing"));
     if (pathname === "/privacy") return htmlResponse(renderTrustPage(origin, "privacy"));
@@ -1016,27 +1028,24 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     }
 
     // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
-    if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
+    const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute = pathname === "/" || pathname === "/tv" ||
+      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) || /^\/room(?:\/|$)/i.test(pathname) || Boolean(matchedGame);
 
-      if (!isAppRoute) {
-        const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status !== 404) {
-          if (isVersionedStatic(pathname, url)) {
-            const headers = new Headers(assetResp.headers);
-            headers.set("cache-control", "public, max-age=31536000, immutable");
-            headers.set("x-couchlobby-version", "15.0.0");
-            return new Response(assetResp.body, { status: assetResp.status, headers });
-          }
-          return assetResp;
-        }
+    // A missing asset is not a request for the lobby. Only known app paths get the SPA shell.
+    if (!isAppRoute) {
+      if (!env.ASSETS) return new Response('Not found', { status: 404 });
+      const assetResp = await env.ASSETS.fetch(request);
+      if (assetResp.ok && isVersionedStatic(pathname, url)) {
+        const headers = new Headers(assetResp.headers);
+        headers.set("cache-control", "public, max-age=31536000, immutable");
+        headers.set("x-couchlobby-version", "15.0.0");
+        return new Response(assetResp.body, { status: assetResp.status, headers });
       }
+      return assetResp;
+    }
 
+    if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
