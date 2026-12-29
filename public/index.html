@@ -11,6 +11,17 @@
 <link rel="stylesheet" href="/css/design-system.css?v=18">
 <template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
   <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
+  <style>
+@media (max-width:480px) {
+  #stageView:has(#sprint-hint) .cl-stage-chrome {flex-wrap:wrap;gap:6px}
+  #stageView:has(#sprint-hint) .cl-stage-chrome-left {flex:1 1 100%}
+  #stageView:has(#sprint-hint) .cl-stage-chrome-right {margin-left:auto}
+  #stageView:has(#sprint-hint) .cl-stage-title-wrap #gameTitle {white-space:normal;overflow:visible}
+  #playArea:has(#sprint-hint) .cl-soc-row:has([data-cat-in]) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr) auto;gap:6px}
+  #playArea:has(#sprint-hint) .cl-soc-row:has([data-cat-in]) .cl-pill {white-space:normal;text-align:center;line-height:1.25}
+  #playArea:has(#sprint-hint) [data-cat-in] {min-width:0;width:100%;padding-inline:6px;font-size:16px}
+}
+</style>
   <link rel="stylesheet" href="/css/account-nav.css?v=1"><script defer src="/js/account-nav.js?v=1"></script></head>
 <body>
 <header class="cl-topbar" id="clTopbar"></header>
@@ -49,14 +60,14 @@ window.__CL_LAZY_MANIFEST__ = {
   v: '15',
   decks: ['/js/data-decks-1.js?v=15', '/js/data-decks-2.js?v=15', '/js/data-dict.js?v=15'],
   engines: {
-    social: '/js/ui-engines-social.js?v=17',
+    social: '/js/ui-engines-social-rounds.js?v=1',
     tabletop: '/js/ui-engines-tabletop.js?v=15',
     daily: '/js/ui-engines-daily.js?v=15'
   }
 };
 </script>
 <script src="/js/site-measurement.js?v=1"></script>
-<script src="/js/data-games.js?v=15"></script>
+<script src="/js/data-games-rounds.js?v=1"></script>
 <script src="/js/data-mount.js?v=15"></script>
 <script src="/js/voice-copy.js?v=16"></script>
 <script src="/js/v11-atmosphere.js?v=15"></script>
