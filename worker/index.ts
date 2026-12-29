@@ -10,6 +10,8 @@ import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { escapeHtml } from "./html.ts";
+import { helpCenter, remoteTeams } from "./host-pages.ts";
 
 export { PartyRoomDO };
 
@@ -108,15 +110,6 @@ const EVENT_PATHS = new Set<string>([
   ...GUIDES.map(guide => `/guides/${guide.slug}`),
 ]);
 
-function escapeHtml(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function escapeXml(raw: unknown): string {
   return escapeHtml(raw);
 }
@@ -154,7 +147,8 @@ function pageLayout(
   canonical: string,
   ogImage: string,
   jsonLd: unknown[],
-  bodyHtml: string
+  bodyHtml: string,
+  hostPage?: "help" | "teams"
 ): string {
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
@@ -218,6 +212,8 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
+${hostPage ? '<link rel="stylesheet" href="/css/host-pages.css?v=1">' : ""}
+${hostPage === "help" ? '<script type="module" src="/js/help.js?v=1"></script>' : ""}
 <link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
 <body>
 <div class="wrap">
@@ -236,6 +232,8 @@ ${ldTags}
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
       <a href="/about">About</a>
+      <a href="/help/">Help center</a>
+      <a href="/for-remote-teams/">Remote teams</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -413,7 +411,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     : [];
 
   const noscriptHtml = isHome
-    ? `<noscript class="cl-seo-noscript"><main><h1>CouchLobby — 100 Free Browser Party Games</h1><p>${escapeHtml(description)}</p><nav><a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></main></noscript>`
+    ? `<noscript class="cl-seo-noscript"><main><h1>CouchLobby — 100 Free Browser Party Games</h1><p>${escapeHtml(description)}</p><nav><a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/help/">Help center</a> <a href="/for-remote-teams/">Remote teams</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></main></noscript>`
     : `<noscript class="cl-seo-noscript"><main><h1>${escapeHtml(game.name)}</h1><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</main></noscript>`;
 
   let out = html;
@@ -803,6 +801,8 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
+    { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
+    { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
     { loc: `${origin}/terms`, priority: "0.3", freq: "yearly" },
@@ -987,6 +987,19 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       });
     }
 
+    if (pathname === "/for-remote-teams" && request.method === "POST") {
+      // Allocate only on an explicit click. The existing lobby opens the host socket.
+      return new Response(null, { status: 303, headers: {
+        location: `${origin}/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+      } });
+    }
+    if (pathname === "/help" || pathname === "/for-remote-teams") {
+      const help = pathname === "/help";
+      const page = help ? helpCenter() : remoteTeams();
+      return htmlResponse(pageLayout(page.title, page.description, `${origin}${pathname}/`,
+        `${origin}/og/${help ? "home" : "word-mole"}.svg`, [page.schema], page.body, help ? "help" : "teams"));
+    }
+
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
     if (pathname === "/pricing" || pathname === "/host-pass") return htmlResponse(renderTrustPage(origin, "pricing"));
     if (pathname === "/privacy") return htmlResponse(renderTrustPage(origin, "privacy"));
@@ -1015,18 +1028,18 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
-    if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
-
-      if (!isAppRoute) {
+    // Never fall through to the lobby for a missing page or asset. Room APIs
+    // and WebSocket upgrades are handled above, before the static binding.
+    const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute = pathname === "/" || pathname === "/play-100.html" || pathname === "/tv" ||
+      pathname === "/room" || pathname.startsWith("/room/") ||
+      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) || Boolean(matchedGame);
+    if (!isAppRoute) {
+      if (env.ASSETS) {
         const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status !== 404) {
+        const htmlFallback = assetResp.ok && /^text\/html/i.test(assetResp.headers.get("content-type") || "") &&
+          pathname !== "/index.html";
+        if (assetResp.status !== 404 && !htmlFallback) {
           if (isVersionedStatic(pathname, url)) {
             const headers = new Headers(assetResp.headers);
             headers.set("cache-control", "public, max-age=31536000, immutable");
@@ -1037,6 +1050,14 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         }
       }
 
+      const missing = htmlResponse(pageLayout("Page not found | CouchLobby", "This page does not exist.",
+        `${origin}${pathname}`, `${origin}/og/home.svg`, [],
+        `<main><h1>Page not found</h1><a class="cta" href="/">Open Lobby</a></main>`), 404);
+      missing.headers.set("x-robots-tag", "noindex");
+      return missing;
+    }
+
+    if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
