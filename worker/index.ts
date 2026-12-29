@@ -521,7 +521,10 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
     ${game.faqs?.length ? `<h2>Frequently Asked Questions</h2>${game.faqs.map((f) => `<p><strong>${escapeHtml(f.q)}</strong><br/>${escapeHtml(f.a)}</p>`).join("")}` : ""}
     ${related.length ? `<h2>Related ${escapeHtml(meta.kicker.toLowerCase())} games</h2><div class="game-chips">${related.map((r) => `<a class="chip" href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)} &rarr;</a>`).join("")}</div>` : ""}`;
 
-  return pageLayout(`${game.name} Rules & How to Play | CouchLobby`, game.seoDescription || game.tagline, canonical, ogImage, jsonLd, body);
+  const rulesDescription = game.slug === "category-sprint"
+    ? "Learn the Category Sprint rules for a 90-second round. See how to use one letter across five categories and compare duplicate answers with a worked example."
+    : game.seoDescription || game.tagline;
+  return pageLayout(`${game.name} Rules & How to Play | CouchLobby`, rulesDescription, canonical, ogImage, jsonLd, body);
 }
 
 function renderCollectionsIndex(origin: string): string {
@@ -835,12 +838,15 @@ function htmlResponse(html: string, status = 200, cache = "public, max-age=300",
 }
 
 const PLAUSIBLE_ORIGIN = "https://plausible.shipsolo.io";
+// Cloudflare injects either the plain beacon or a version under this path.
+const CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
+const BEACON_SCRIPTS = [CF_BEACON, CF_BEACON + "/"];
 
 function productionCsp(policy: string | null): string {
   if (!policy) {
     // Keep inline app bootstrap, Google analytics and the live room WebSocket working.
     return [
-      `script-src 'self' https://www.clarity.ms https://scripts.clarity.ms 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com ${PLAUSIBLE_ORIGIN}`,
+      `script-src 'self' https://www.clarity.ms https://scripts.clarity.ms 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com ${PLAUSIBLE_ORIGIN} ${BEACON_SCRIPTS.join(" ")}`,
       `connect-src 'self' https://*.clarity.ms wss://couchlobby.com https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com ${PLAUSIBLE_ORIGIN}`,
     ].join("; ");
   }
@@ -856,8 +862,8 @@ function productionCsp(policy: string | null): string {
       if (source < 0) continue;
       const values = directives[source].split(/\s+/).slice(1).filter(value => value !== "'none'");
       if (!values.includes(PLAUSIBLE_ORIGIN)) values.push(PLAUSIBLE_ORIGIN);
-      values.push(...(name === "connect-src" ? ["https://*.clarity.ms"] : ["https://www.clarity.ms", "https://scripts.clarity.ms"]));
-      const updated = [name, ...values].join(" ");
+      values.push(...(name === "connect-src" ? ["https://*.clarity.ms"] : ["https://www.clarity.ms", "https://scripts.clarity.ms", ...BEACON_SCRIPTS]));
+      const updated = [name, ...new Set(values)].join(" ");
       if (index < 0) directives.push(updated);
       else directives[index] = updated;
     }
