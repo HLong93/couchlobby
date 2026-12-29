@@ -1,5 +1,4 @@
 // Progressive enhancement only: the Worker rendered all canonical links.
-// There is no functional-storage opt-in, so dismiss only for this document.
 (() => {
   const nav = document.querySelector('.cl-languages');
   const slot = document.getElementById('clLocaleHint');
@@ -12,7 +11,39 @@
     es: ['¿Prefieres ver esta página en español?', 'Cambiar a Español', 'Cerrar'],
     de: ['Möchtest du diese Seite auf Deutsch lesen?', 'Zu Deutsch wechseln', 'Schließen'],
   };
+  const dismissalKey = 'cl_locale_bar_dismissed';
   let dismissed = false;
+  let storageBlocked = false;
+
+  // Only a current, dismissal-specific grant may enable persistence. The
+  // site has no such provider yet; analytics consent is not a substitute.
+  function canRemember() {
+    try {
+      return !storageBlocked && window.couchLobbyLocalePreferences?.allowStorage?.() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function wasDismissed() {
+    try {
+      return canRemember() && localStorage.getItem(dismissalKey) === '1';
+    } catch {
+      storageBlocked = true;
+      return false;
+    }
+  }
+
+  function dismiss(event) {
+    if (!event.isTrusted || dismissed) return;
+    dismissed = true;
+    // Check again at activation: permission may have changed since render.
+    try {
+      if (canRemember()) localStorage.setItem(dismissalKey, '1');
+    } catch { /* Blocked or full storage: still close this document. */ }
+    slot.replaceChildren();
+    document.querySelector('#localBrand, #btnHome')?.focus({ preventScroll: true });
+  }
 
   function closeButton(label, action) {
     const button = document.createElement('button');
@@ -27,7 +58,7 @@
     slot.replaceChildren();
     const lang = (navigator.language || '').toLowerCase().split('-')[0];
     const choice = Array.from(list.querySelectorAll('a')).find(a => a.hreflang === lang);
-    if (dismissed || !choice || choice.hasAttribute('aria-current')) return;
+    if (dismissed || !choice || choice.hasAttribute('aria-current') || wasDismissed()) return;
     const [question, action, close] = words[lang];
     const aside = document.createElement('aside');
     aside.lang = lang;
@@ -36,15 +67,14 @@
     const link = choice.cloneNode(false);
     link.textContent = action;
     text.append(question, ' ', link);
-    aside.append(text, closeButton(close, () => {
-      dismissed = true;
-      slot.replaceChildren();
-      document.querySelector('#localBrand, #btnHome')?.focus({ preventScroll: true });
-    }));
+    aside.append(text, closeButton(close, dismiss));
     slot.append(aside);
   }
   suggest();
   window.addEventListener('languagechange', suggest);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) suggest();
+  });
 
   function outside(event) {
     if (details.open && !details.contains(event.target)) details.open = false;

@@ -19,7 +19,7 @@ export function homeAlternates(xml = false): string {
 }
 
 const localeAssets = `<link rel="stylesheet" href="/css/home-languages.css?v=1">
-<script defer src="/js/home-languages.js?v=1"></script>`;
+<script defer src="/js/home-languages.js?v=2"></script>`;
 
 function switcher(lang: Language): string {
   const current = homes.find(home => home.lang === lang)!;
