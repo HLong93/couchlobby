@@ -1301,6 +1301,15 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (env.ASSETS && /\.[a-z0-9]+$/i.test(pathname)) {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404 && !/^text\/html\b/i.test(assetResp.headers.get("content-type") || "")) {
+          const isBrandOrPress = pathname === "/brand/logo.svg" || /^\/press\/[a-z0-9-]+\.png$/i.test(pathname);
+          if (assetResp.ok && isBrandOrPress) {
+            const headers = new Headers(assetResp.headers);
+            headers.set("content-type", pathname.endsWith(".svg") ? "image/svg+xml; charset=utf-8" : "image/png");
+            headers.set("cache-control", "public, max-age=86400");
+            headers.set("x-content-type-options", "nosniff");
+            headers.set("x-couchlobby-version", "15.0.0");
+            return new Response(request.method === "HEAD" ? null : assetResp.body, { status: 200, headers });
+          }
           if (assetResp.ok && isVersionedStatic(pathname, url)) {
             const headers = new Headers(assetResp.headers);
             headers.set("cache-control", "public, max-age=31536000, immutable");
