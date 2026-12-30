@@ -731,7 +731,8 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
       `${origin}/pricing`,
       og,
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
-      `<link rel="stylesheet" href="/css/weekend-pass.css?v=1">
+      `<link rel="stylesheet" href="/css/fonts.css?v=15">
+       <link rel="stylesheet" href="/css/weekend-pass.css?v=2">
        <main class="pass-pricing">
        <p class="lead">All 100 games, 8 daily puzzles and rooms for up to 16 players are free.</p>
        <div class="card-grid">

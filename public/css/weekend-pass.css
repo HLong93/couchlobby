@@ -1,41 +1,373 @@
-.pass-pricing .lead { margin-top: 20px; }
-.pass-pricing .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pass-pricing .card:not(.card-popular) { color: var(--muted); gap: 4px; }
-.pass-pricing .card:not(.card-popular):hover { border-color: var(--line); }
-.pass-pricing .card:not(.card-popular) .price { font-size: 1.4rem; }
-.pass-pricing ul { margin-bottom: 0; }
-.pass-pricing li::marker { color: var(--gold); }
+/* CouchLobby Weekend Party Pass — Emerald Baize & Brass Parlor Ticket */
+:root {
+  --bg: #F4EFE6;
+  --ink: #18131F;
+  --muted: #564D5E;
+  --card: #FFFDF9;
+  --line: rgba(24, 19, 31, 0.12);
+  --accent: #9E2119;
+  --accent-ink: #FFFDF8;
+  --gold: #B8862B;
+  --brass-edge: rgba(184, 134, 43, 0.56);
+  --ticket-felt: radial-gradient(ellipse 90% 80% at 12% 0%, rgba(244, 195, 92, 0.16) 0%, transparent 62%),
+    linear-gradient(155deg, #165D45 0%, #0D392B 100%);
+  --ticket-stub: linear-gradient(180deg, #FFFDF9 0%, #F7EFE1 100%);
+  --ticket-shadow: 0 24px 52px -22px rgba(24, 19, 31, 0.26), 0 4px 12px -4px rgba(24, 19, 31, 0.08);
+  --planned-bg: rgba(255, 253, 249, 0.58);
+  --cta-bg: linear-gradient(180deg, #C73424 0%, #9A1E21 100%);
+  --cta-shadow: inset 0 1px 0 rgba(255, 230, 208, 0.34), inset 0 -2px 0 rgba(74, 12, 10, 0.42),
+    0 12px 26px -10px rgba(154, 30, 33, 0.52);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0D0914;
+    --ink: #F9F3EA;
+    --muted: #BEB3C9;
+    --card: #1B132A;
+    --line: rgba(249, 243, 234, 0.12);
+    --accent: #C73424;
+    --accent-ink: #FFFDF8;
+    --gold: #F4C35C;
+    --brass-edge: rgba(244, 195, 92, 0.52);
+    --ticket-felt: radial-gradient(ellipse 90% 80% at 12% 0%, rgba(244, 195, 92, 0.15) 0%, transparent 64%),
+      linear-gradient(155deg, #165B43 0%, #0B3124 100%);
+    --ticket-stub: linear-gradient(168deg, #27193C 0%, #190F28 100%);
+    --ticket-shadow: 0 30px 64px -20px rgba(4, 2, 10, 0.82), 0 0 0 1px rgba(244, 195, 92, 0.08);
+    --planned-bg: rgba(27, 19, 42, 0.55);
+    --cta-bg: linear-gradient(180deg, #CF3B2A 0%, #9E211E 100%);
+    --cta-shadow: inset 0 1px 0 rgba(255, 230, 208, 0.30), inset 0 -2px 0 rgba(68, 10, 8, 0.48),
+      0 14px 28px -10px rgba(0, 0, 0, 0.58);
+  }
+}
+
+body {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 76% 42% at 20% 0%, rgba(244, 195, 92, 0.10) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+.wrap { max-width: 960px; padding: 20px 22px 56px; }
+
+.brand,
+h1,
+h2,
+.card-title,
+.price {
+  font-family: "Fraunces", Georgia, "Iowan Old Style", serif;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  letter-spacing: -0.024em;
+}
+
+.brand { font-size: 1.4rem; }
+
+/* Keep header Open Lobby quiet so the ticket CTA owns conversion focus */
+header {
+  padding: 6px 0 18px;
+  gap: 12px 18px;
+}
+
+header .nav-links { gap: 16px; }
+header .nav-links a { font-size: 0.9rem; }
+
+header .nav-links a.cta,
+header .nav-links a.cta:hover {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+header .nav-links a.cta:hover {
+  border-color: var(--gold);
+  background: rgba(184, 134, 43, 0.08);
+}
+
+.pass-pricing .lead {
+  margin: 22px 0 18px;
+  font-size: 1.02rem;
+  color: var(--muted);
+  max-width: 62ch;
+}
+
+.pass-pricing .card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+}
+
+/* Primary Parlor Admission Ticket */
 #weekend-pass {
+  position: relative;
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  padding: 24px;
-  gap: 24px;
-  line-height: 1.45;
+  grid-template-columns: 1.08fr 0.92fr;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+  border-radius: 22px;
+  border: 1.5px solid var(--brass-edge);
+  background: var(--ticket-stub);
+  box-shadow: var(--ticket-shadow);
+  overflow: hidden;
+  line-height: 1.48;
 }
-#weekend-title { margin: 0; font-size: clamp(1.55rem, 3vw, 2rem); }
+
 #weekend-pass:hover { border-color: var(--gold); }
-.pass-stub strong { text-wrap: balance; }
-#weekend-pass .price { font-size: 2.9rem; line-height: 1.2; margin: 8px 0 14px; }
-#weekend-pass .price span { color: var(--muted); font: 600 1rem system-ui, sans-serif; }
-.pass-stub { display: grid; gap: 8px; padding-left: 24px; border-left: 1px dashed var(--gold); }
-.pass-stub p { margin: 0; }
-.pass-stub .cta { justify-content: center; text-align: center; min-height: 48px; margin: 4px 0; }
-.pass-stub .cta:hover { text-decoration: underline; }
-.pass-stub .cta:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* Left face: Emerald Parlor Baize Felt */
+#weekend-pass > div:first-child {
+  position: relative;
+  padding: 30px 32px;
+  background: var(--ticket-felt);
+  color: #FFF8EC;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(244, 195, 92, 0.16);
+}
+
+#weekend-title {
+  margin: 0;
+  color: #FFF9EE;
+  font-size: clamp(1.75rem, 3.1vw, 2.3rem);
+  line-height: 1.12;
+}
+
+#weekend-pass .price {
+  color: #F6CC6A;
+  font-size: clamp(2.65rem, 4.4vw, 3.3rem);
+  font-weight: 800;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0 14px;
+}
+
+#weekend-pass .price span {
+  color: rgba(255, 248, 236, 0.80);
+  font: 600 1rem "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+#weekend-pass > div:first-child > p:not(.price) {
+  margin: 0 0 14px;
+  color: rgba(255, 248, 236, 0.90);
+  font-size: 0.98rem;
+  max-width: 38ch;
+}
+
+#weekend-pass ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+#weekend-pass li {
+  position: relative;
+  margin: 0;
+  padding-left: 20px;
+  color: #FFF8EC;
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+
+#weekend-pass li::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  top: 0.05em;
+  color: #F6CC6A;
+  font-size: 0.8rem;
+}
+
+/* Right face: Tear-Off Stub with Brass Perforation & Die-Cut Notches */
+.pass-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 30px 30px 30px 32px;
+  background: var(--ticket-stub);
+  border-left: 2px dashed var(--brass-edge);
+}
+
+.pass-stub::before,
+.pass-stub::after {
+  content: "";
+  position: absolute;
+  left: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1.5px solid var(--brass-edge);
+  pointer-events: none;
+}
+
+.pass-stub::before { top: -12px; }
+.pass-stub::after { bottom: -12px; }
+
+.pass-stub strong {
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 750;
+  line-height: 1.38;
+  text-wrap: balance;
+}
+
+.pass-stub p { margin: 0; font-size: 0.85rem; line-height: 1.48; }
+
+.pass-stub .cta,
+.pass-stub .cta:hover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  min-height: 52px;
+  margin: 6px 0 4px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--cta-bg);
+  color: #FFFDF8;
+  border: 1px solid rgba(255, 226, 204, 0.28);
+  box-shadow: var(--cta-shadow);
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+
+.pass-stub .cta:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+.pass-stub .cta:active { transform: translateY(1px); }
+
+.pass-stub .cta:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Quiet Future Roadmap Tiers */
+.pass-pricing .card:not(.card-popular) {
+  background: var(--planned-bg);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px 22px;
+  color: var(--muted);
+  gap: 5px;
+}
+
+.pass-pricing .card:not(.card-popular):hover { border-color: var(--line); }
+
+.pass-pricing .card:not(.card-popular) .card-title {
+  color: var(--ink);
+  opacity: 0.86;
+  font-size: 1.12rem;
+}
+
+.pass-pricing .card:not(.card-popular) .price {
+  color: var(--ink);
+  opacity: 0.78;
+  font-size: 1.45rem;
+  margin: 2px 0;
+}
+
+.pass-pricing .card:not(.card-popular) ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+
+.pass-pricing .card:not(.card-popular) li { margin-bottom: 4px; }
+.pass-pricing .card:not(.card-popular) li::marker { color: var(--gold); }
+
+/* Mobile: zero position:absolute hacks, CTA guaranteed in viewport at 375x812 & 390x844 */
 @media (max-width: 720px) {
-  .wrap { padding-top: 12px; }
-  header { position: relative; padding-bottom: 12px; }
-  header .brand { margin-right: 88px; }
-  header .purchase-nav { position: absolute; right: 0; top: 10px; }
-  header .nav-links { width: 100%; gap: 8px; justify-content: space-between; }
-  header .nav-links a { font-size: .84rem; }
-  header .nav-links .cta-sm { padding-inline: 10px; }
-  .pass-pricing .card-grid, #weekend-pass { grid-template-columns: minmax(0, 1fr); }
-  #weekend-pass { padding: 16px; gap: 12px; }
-  .pass-stub { border-left: none; border-top: 1px dashed var(--gold); padding: 12px 0 0; }
-  .pass-stub .cta { padding-inline: 10px; }
-  .pass-pricing .lead { font-size: 1rem; margin: 14px 0; line-height: 1.45; }
-  .pass-pricing .card-grid { margin-top: 14px; }
+  .wrap { padding: 10px 14px 40px; }
+
+  header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 4px 0 12px;
+  }
+
+  .brand { font-size: 1.24rem; }
+
+  header .nav-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  header .nav-links a { font-size: 0.78rem; white-space: nowrap; }
+  header .nav-links a.cta,
+  header .nav-links a.cta:hover { padding: 4px 9px; font-size: 0.76rem; }
+  header .nav-links a.purchase-nav { min-height: 30px; padding: 0 9px; font-size: 0.76rem; }
+
+  .pass-pricing .lead {
+    font-size: 0.92rem;
+    line-height: 1.4;
+    margin: 12px 0 12px;
+  }
+
+  .pass-pricing .card-grid,
+  #weekend-pass {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  #weekend-pass { gap: 0; border-radius: 20px; }
+
+  #weekend-pass > div:first-child { padding: 18px 18px 16px; }
+  #weekend-title { font-size: 1.55rem; }
+  #weekend-pass .price { font-size: 2.35rem; margin: 6px 0 8px; }
+  #weekend-pass > div:first-child > p:not(.price) { margin-bottom: 10px; font-size: 0.9rem; }
+  #weekend-pass ul { gap: 5px; }
+  #weekend-pass li { font-size: 0.88rem; }
+
+  .pass-stub {
+    border-left: none;
+    border-top: 2px dashed var(--brass-edge);
+    padding: 16px 18px 18px;
+    gap: 7px;
+  }
+
+  .pass-stub::before,
+  .pass-stub::after {
+    top: -12px;
+    bottom: auto;
+  }
+
+  .pass-stub::before { left: -12px; }
+  .pass-stub::after { left: auto; right: -12px; }
+
+  .pass-stub strong { font-size: 0.92rem; }
+  .pass-stub p { font-size: 0.82rem; line-height: 1.4; }
+  .pass-stub .cta,
+  .pass-stub .cta:hover { min-height: 48px; margin: 4px 0 2px; padding: 10px 12px; font-size: 0.94rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pass-stub .cta,
+  header .nav-links a.cta { transition: none; }
+  .pass-stub .cta:hover,
+  .pass-stub .cta:active { transform: none; }
 }
