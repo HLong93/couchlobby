@@ -847,10 +847,28 @@ function htmlResponse(html: string, status = 200, cache = "public, max-age=300",
 function notFound(request: Request): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Page not found | CouchLobby</title></head>
-    <body><main><h1>Page not found</h1><p>This link doesn't lead to a game or guide.</p>
-    <nav><a href="/">Open the lobby</a> · <a href="/collections">Collections</a> · <a href="/guides">Guides</a></nav>
-    </main></body></html>`;
+    <title>Page not found | CouchLobby</title>
+    <style>
+      :root{color-scheme:light dark;--bg:#F4EFE6;--card:#FFFDF9;--ink:#18131F;--muted:#564D5E;--line:rgba(24,19,31,.12);--gold:#B8862B;--red:#9E2119;--red-hi:#C73424}
+      @media(prefers-color-scheme:dark){:root{--bg:#0D0914;--card:#1A1228;--ink:#F9F3EA;--muted:#C0B4CB;--line:rgba(249,243,234,.14);--gold:#F4C35C;--red:#A62320;--red-hi:#CF3B2A}}
+      *{box-sizing:border-box}
+      body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:var(--bg);background-image:radial-gradient(ellipse 74% 46% at 50% 0%,rgba(244,195,92,.14) 0%,transparent 72%);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+      main{width:min(520px,100%);background:var(--card);border:1.5px solid rgba(184,134,43,.46);border-radius:24px;overflow:hidden;box-shadow:0 26px 56px -22px rgba(24,19,31,.28)}
+      .top{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:linear-gradient(155deg,#165D45 0%,#0D392B 100%);color:#FFF9EE;border-bottom:1.5px solid rgba(244,195,92,.36);font-family:Georgia,"Iowan Old Style",serif;font-weight:700;font-size:1.15rem}
+      .top span{color:#F6CC6A;font:700 .82rem system-ui,sans-serif;letter-spacing:.08em}
+      .body{padding:28px 26px 30px}
+      h1{margin:0 0 10px;font:700 clamp(1.7rem,4vw,2.15rem)/1.15 Georgia,"Iowan Old Style",serif;letter-spacing:-.02em}
+      p{margin:0 0 22px;color:var(--muted)}
+      nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+      a{color:inherit;font-weight:650;text-underline-offset:3px}
+      a:first-child{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:13px;background:linear-gradient(180deg,var(--red-hi) 0%,var(--red) 100%);color:#FFFDF8;text-decoration:none;border:1px solid rgba(255,226,204,.28);box-shadow:inset 0 1px 0 rgba(255,232,212,.32),0 10px 22px -10px rgba(154,30,33,.52)}
+      a:first-child:hover{filter:brightness(1.06)}
+      a:not(:first-child):hover{color:var(--gold)}
+      :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+    </style></head>
+    <body><main><div class="top">&#10022; CouchLobby<span>404</span></div><div class="body"><h1>Page not found</h1><p>This link doesn't lead to a game or guide.</p>
+    <nav><a href="/">Open the lobby</a><a href="/collections">Collections</a><a href="/guides">Guides</a></nav>
+    </div></main></body></html>`;
   return new Response(request.method === "HEAD" ? null : html, {
     status: 404, statusText: "Not Found",
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, follow" },
