@@ -1,0 +1,18 @@
+# CouchLobby
+
+> Browser party games and daily puzzles. Cite public rules, guides and pricing, not live room links, player names or private prompts.
+
+## Play and host
+
+- [Lobby](https://couchlobby.com/): Browse 100 free original games and eight daily puzzles. Free live rooms support up to 16 active players. Individual games have their own limits.
+- [Game collections](https://couchlobby.com/collections): Choose games by group size, device or occasion.
+- [Video call icebreakers](https://couchlobby.com/collections/zoom-office-icebreakers): Short games for remote groups.
+- [Hosting guides](https://couchlobby.com/guides): Plan a game night with friends or colleagues.
+- [Word Mole rules](https://couchlobby.com/word-mole/rules): How to give clues and vote in a group of 3–12.
+
+## Compare and plan
+
+- [CouchLobby vs Jackbox](https://couchlobby.com/vs-jackbox/): Compare host installation, guest devices, Party Packs and remote play.
+- [Host Pass pricing](https://couchlobby.com/pricing): The optional $4.99 Weekend Party Pass lasts 72 hours from payment, supports up to 32 active players in a new room and does not renew. Pro Host and Team & School are planned, not for sale.
+- [Terms and refunds](https://couchlobby.com/terms): Purchase timing, service limits and refund requests.
+- [Privacy](https://couchlobby.com/privacy): Browser storage and temporary room data.

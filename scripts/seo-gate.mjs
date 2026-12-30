@@ -1,0 +1,176 @@
+// npm run seo:gate — inspect Worker response source, not a hydrated DOM.
+import assert from 'node:assert/strict'
+import { parse } from 'parse5'
+import { SaxesParser } from 'saxes'
+import { GAMES_REGISTRY } from '../src/data/games-registry.ts'
+import guides from '../src/content/guides-data.ts'
+import { load, origin } from './local-worker.mjs'
+
+async function read(path, type) {
+  const response = await load(path)
+  assert.equal(response.status, 200, `${path}: HTTP ${response.status}`)
+  assert.equal(response.headers.get('content-type')?.split(';')[0], type, `${path}: content type`)
+  assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /\b(noindex|none)\b/i, path)
+  return response.text()
+}
+
+function sitemap(xml) {
+  const paths = new Set()
+  const stack = []
+  let loc
+  const parser = new SaxesParser()
+  parser.on('opentag', ({ name, attributes }) => {
+    if (!stack.length) {
+      assert.equal(name, 'urlset')
+      assert.equal(attributes.xmlns, 'http://www.sitemaps.org/schemas/sitemap/0.9')
+    } else if (stack.length === 1) {
+      assert.equal(name, 'url')
+      loc = undefined
+    } else {
+      assert.equal(stack.length, 2, `Unexpected nested ${name}`)
+      if (name === 'loc') {
+        assert.equal(loc, undefined, 'Duplicate loc in one url')
+        loc = ''
+      }
+    }
+    stack.push(name)
+  })
+  parser.on('text', text => { if (stack.at(-1) === 'loc') loc += text })
+  parser.on('closetag', () => {
+    if (stack.pop() !== 'url') return
+    assert.ok(loc, 'Missing sitemap loc')
+    const path = new URL(loc).pathname
+    assert.equal(loc, origin + path, `Wrong origin, query or fragment: ${loc}`)
+    assert.doesNotMatch(path, /^\/(?:api|room|join|tv|metrics)(?:\/|$)/i)
+    assert.ok(!paths.has(path), `Duplicate sitemap path: ${path}`)
+    paths.add(path)
+  })
+  parser.write(xml).close()
+  return paths
+}
+
+function* elements(node) {
+  if (node.tagName) yield node
+  for (const child of node.childNodes || []) yield* elements(child)
+}
+const attr = (node, name) => node.attrs.find(a => a.name === name)?.value
+const text = node => node.value ?? (node.childNodes || []).map(text).join('')
+const clean = node => text(node).replace(/\s+/g, ' ').trim()
+const links = new Map()
+const games = new Map(GAMES_REGISTRY.map(game => ['/' + game.slug, game]))
+
+function inspect(path, html) {
+  // Include noscript fallbacks so a second hidden Game Name heading cannot pass.
+  const nodes = [...elements(parse(html, { scriptingEnabled: false }))]
+  const tags = name => nodes.filter(n => n.tagName === name)
+  const headings = tags('h1')
+  assert.equal(headings.length, 1, 'Expected exactly one source H1')
+  const h1 = clean(headings[0])
+  assert.ok(h1 && !/\bgame\s*name\b/i.test(h1), `Placeholder or empty H1: ${h1}`)
+  for (let n = headings[0]; n.tagName; n = n.parentNode) {
+    assert.ok(n.tagName !== 'noscript' && attr(n, 'hidden') === undefined && attr(n, 'aria-hidden') !== 'true', 'Hidden H1')
+    assert.doesNotMatch(attr(n, 'style') || '', /display\s*:\s*none|visibility\s*:\s*hidden/i, 'Hidden H1')
+  }
+  assert.equal(tags('title').length, 1, 'Missing or duplicate title')
+  assert.ok(clean(tags('title')[0]), 'Empty title')
+  const descriptions = tags('meta').filter(n => attr(n, 'name') === 'description')
+  assert.equal(descriptions.length, 1, 'Missing or duplicate description')
+  assert.ok(attr(descriptions[0], 'content')?.trim(), 'Empty description')
+  for (const meta of tags('meta')) {
+    if (/^(robots|googlebot|bingbot)$/i.test(attr(meta, 'name'))) assert.doesNotMatch(attr(meta, 'content') || '', /\b(noindex|none)\b/i)
+  }
+  const canonical = tags('link').filter(n => attr(n, 'rel') === 'canonical')
+  assert.deepEqual(canonical.map(n => attr(n, 'href')), [origin + path], 'Canonical must match sitemap')
+  const blocks = tags('script').filter(n => attr(n, 'type') === 'application/ld+json').map(n => JSON.parse(text(n)))
+  if (path !== '/embed/icebreaker/') assert.ok(blocks.length, 'Missing JSON-LD')
+  for (const block of blocks) {
+    assert.equal(block?.['@context'], 'https://schema.org', 'Invalid JSON-LD context')
+    assert.ok(typeof block['@type'] === 'string' && block['@type'].trim(), 'Missing JSON-LD type')
+  }
+  const schema = type => blocks.find(b => b['@type'] === type)
+  if (path === '/') {
+    assert.ok(schema('WebSite') && schema('ItemList'), 'Missing lobby schemas')
+  } else if (path === '/methodology/') {
+    assert.equal(schema('AboutPage')?.url, origin + path)
+  } else if (path === '/help/' || path === '/for-remote-teams/' || ['/es/', '/de/', '/fr/', '/ja/', '/pt/'].includes(path)) {
+    assert.ok(schema('FAQPage')?.mainEntity?.length, 'Missing FAQPage items')
+  } else if (path.startsWith('/guides/')) {
+    assert.equal(schema('Article')?.headline, h1, 'Guide headline does not match H1')
+  } else if (games.has(path)) {
+    assert.equal(h1, games.get(path).name, 'Game heading does not match registry')
+    assert.equal(schema('VideoGame')?.name, h1)
+    assert.equal(schema('VideoGame').url, origin + path)
+  } else if (path.endsWith('/rules')) {
+    assert.ok(schema('HowTo')?.step?.length, 'Missing rule steps')
+  } else if (path === '/vs-jackbox/') {
+    assert.equal(schema('Article')?.headline, h1)
+    assert.equal(schema('Article').mainEntityOfPage, origin + path)
+    assert.equal(schema('FAQPage')?.url, origin + path)
+    const items = tags('details')
+    assert.equal(items.length, 6, 'Expected six visible FAQs')
+    assert.deepEqual(schema('FAQPage')?.mainEntity, items.map(item => ({
+      '@type': 'Question', name: clean(item.childNodes.find(n => n.tagName === 'summary')),
+      acceptedAnswer: { '@type': 'Answer', text: clean(item.childNodes.find(n => n.tagName === 'p')) },
+    })), 'FAQ schema must match visible copy')
+  }
+  if (['/', '/es/', '/de/', '/fr/', '/ja/', '/pt/'].includes(path)) {
+    const alternates = tags('link').filter(n => attr(n, 'rel') === 'alternate' && attr(n, 'hreflang'))
+      .map(n => [attr(n, 'hreflang'), attr(n, 'href')])
+    assert.deepEqual(alternates, [
+      ['en', origin + '/'], ['es', origin + '/es/'], ['de', origin + '/de/'],
+      ['fr', origin + '/fr/'], ['ja', origin + '/ja/'], ['pt', origin + '/pt/'],
+      ['x-default', origin + '/'],
+    ], 'Reciprocal 6-language hreflang cluster must match on every home')
+  }
+  for (const anchor of tags('a')) {
+    const target = new URL(attr(anchor, 'href'), origin + path)
+    if (target.origin === origin) links.set(target.pathname, path)
+  }
+}
+
+const paths = sitemap(await read('/sitemap.xml', 'application/xml'))
+const required = [
+  '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  '/collections', '/guides', '/icebreaker-wheel/', '/pricing', '/vs-jackbox/',
+  '/help/', '/for-remote-teams/', '/methodology/', '/embed/icebreaker/',
+  '/privacy', '/terms', '/about',
+  ...guides.guides.map(g => '/guides/' + g.slug), ...[...games.keys()].flatMap(p => [p, p + '/rules']),
+]
+for (const path of required) assert.ok(paths.has(path), `Missing from sitemap: ${path}`)
+assert.ok(games.size >= 100, 'Game inventory shrank')
+assert.ok(guides.guides.length >= 15, 'Guide inventory shrank')
+assert.ok([...paths].filter(p => p.startsWith('/collections/')).length >= 16, 'Collection inventory shrank')
+for (const path of paths) {
+  try { inspect(path, await read(path, 'text/html')) }
+  catch (error) { throw new Error(`SEO regression at ${path}: ${error.message}`, { cause: error }) }
+}
+for (const [path, from] of links) {
+  if (!paths.has(path)) assert.equal((await load(path)).status, 200, `Broken link from ${from} to ${path}`)
+}
+for (const path of ['/not-a-couchlobby-game', '/unknown/deep/path', '/missing/rules', '/guides/missing', '/collections/missing', '/vs-jackbox/extra', '/js/missing.js?v=1']) {
+  assert.equal((await load(path)).status, 404, `Soft 404 at ${path}`)
+}
+const llms = await read('/llms.txt', 'text/plain')
+assert.match(llms, /^# CouchLobby\s/)
+assert.ok(llms.includes(`${origin}/vs-jackbox/`))
+for (const [, url] of llms.matchAll(/\]\(([^)]+)\)/g)) {
+  const path = new URL(url).pathname
+  assert.ok(url === origin + path && paths.has(path), `Non-public llms.txt link: ${url}`)
+}
+const robots = await read('/robots.txt', 'text/plain')
+assert.ok(robots.includes(`Sitemap: ${origin}/sitemap.xml`))
+for (const bot of ['OAI-SearchBot', 'PerplexityBot']) {
+  const group = robots.split(/\r?\n\s*\r?\n/).find(g => g.includes(`User-agent: ${bot}`))
+  assert.match(group, /^Allow: \s*\/\s*$/m, bot)
+  assert.doesNotMatch(group, /^Disallow: \s*\/(?:\*)?\s*$/m, bot)
+  const rules = group.split(/\r?\n/)
+  for (const path of ['/api/', '/room/', '/join/']) assert.ok(rules.includes(`Disallow: ${path}`), `${bot}: ${path}`)
+  for (const key of ['room', 'host', 'join', 'tv', 'pass']) {
+    for (const prefix of ['/*?', '/*?*&']) assert.ok(rules.includes(`Disallow: ${prefix}${key}=`), `${bot}: ${key}`)
+  }
+  for (const path of paths) {
+    assert.ok(!rules.some(rule => rule.startsWith('Disallow: /') && path.startsWith(rule.slice('Disallow: '.length))),
+      `${bot}: public page blocked: ${path}`)
+  }
+}
+console.log(`SEO gate passed: ${paths.size} sitemap pages, ${games.size} games and rules, ${links.size} internal targets, 404s, llms.txt and robots.txt.`)

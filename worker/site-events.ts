@@ -7,6 +7,11 @@ export interface SiteEventEnv {
   };
   ENVIRONMENT?: string;
   SHIPSITE_PREVIEW_ORIGIN?: string;
+  SHIPSITE_VERSION_ID?: string;
+  CF_VERSION_METADATA?: {
+    id?: string;
+    tag?: string;
+  };
 }
 
 const PRODUCTION_ORIGIN = 'https://couchlobby.com';
@@ -16,6 +21,19 @@ const ERROR_REASONS = new Set(['engine_unavailable', 'engine_mount_failed']);
 const CAMPAIGN_KEYS = new Set(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
 const ENVELOPE_KEYS = new Set(['name', 'path', 'props', 'sid']);
 const VERSION = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+
+export function resolveSiteVersionId(env?: SiteEventEnv): string | undefined {
+  const explicit = typeof env?.SHIPSITE_VERSION_ID === 'string' ? env.SHIPSITE_VERSION_ID.trim() : '';
+  if (explicit && VERSION.test(explicit)) return explicit;
+  const cfId = typeof env?.CF_VERSION_METADATA?.id === 'string'
+    ? env.CF_VERSION_METADATA.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12)
+    : '';
+  if (cfId) {
+    const derived = 'ver_' + cfId;
+    if (VERSION.test(derived)) return derived;
+  }
+  return undefined;
+}
 
 type JsonRecord = Record<string, unknown>;
 type Props = Record<string, string | number | boolean>;
@@ -210,6 +228,10 @@ export async function handleSiteEvent(
     /HeadlessChrome|HeadlessShell|Playwright|Puppeteer|WebDriver|Selenium/i.test(headers.get('user-agent') || '');
   const props = validatedProps(name, raw, forcedProbe);
   if (!props) return reply(400);
+  if (props.site_version_id === undefined) {
+    const runtimeVersion = resolveSiteVersionId(env);
+    if (runtimeVersion) props.site_version_id = runtimeVersion;
+  }
   if (preview && props.probe !== 1) return reply(403);
   if (!env.DB || typeof env.DB.prepare !== 'function') return reply(503);
   try {

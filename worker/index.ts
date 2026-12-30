@@ -3,14 +3,21 @@ import { payment } from '../billing/payment.mjs';
 // Cloudflare Worker entry point for CouchLobby 14.0:
 // Live Rooms (DO relay), Edge SSR SEO injection, Dynamic 1200x630 /og/*.svg cards,
 // 100 /<slug>/rules pages, 16 /collections/* hubs, /guides/*, /about, /pricing, /privacy, /terms, /ads.txt.
-// Zero external npm dependencies. Zero CDN calls. Zero banned trademarks.
+// Public editorial routes use the same HTML layout and production CSP as the guides.
 
 import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
+import { methodology, METHODOLOGY_PATH } from "../src/content/methodology.ts";
+import { icebreakerResponse, ICEBREAKER_PATH } from "./icebreaker.ts";
 import type { GameDefinition } from "../src/types.ts";
-import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { handleFunnel, handleSiteEvent, resolveSiteVersionId, type SiteEventEnv } from "./site-events.ts";
+import { helpCenter, remoteTeams } from "./host-pages.ts";
+import { analyticsConsent, escapeHtml, safeJsonLd } from "./markup.ts";
+import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from "./localized-home.ts";
+import { languages } from "../src/content/lobby-landings.ts";
+import { renderLanding } from "./landing.ts";
 
 export { PartyRoomDO };
 
@@ -103,28 +110,13 @@ const COLLECTIONS: CollectionDef[] = [
 // never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
 const EVENT_PATHS = new Set<string>([
   "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
+  "/vs-jackbox/", "/icebreaker-wheel/", "/help/", "/for-remote-teams/", "/methodology/",
+  "/es/", "/de/", "/fr/", "/ja/", "/pt/",
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
   ...GAMES_REGISTRY.flatMap(game => [`/${game.slug}`, `/${game.slug}/rules`]),
   ...COLLECTIONS.map(collection => `/collections/${collection.slug}`),
   ...GUIDES.map(guide => `/guides/${guide.slug}`),
 ]);
-
-function escapeHtml(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function escapeXml(raw: unknown): string {
-  return escapeHtml(raw);
-}
-
-function safeJsonLd(obj: unknown): string {
-  return JSON.stringify(obj).replace(/<\//g, "<\\/");
-}
 
 function resolveGame(slug: string): GameDefinition | undefined {
   const s = String(slug ?? "").trim().toLowerCase();
@@ -156,8 +148,12 @@ function pageLayout(
   ogImage: string,
   jsonLd: unknown[],
   bodyHtml: string,
-  localTool?: { css: string; script: string }
+  options?: { localTool?: { css: string; script: string }; stylesheet?: string; hostPage?: "help" | "teams"; staticOnly?: boolean }
 ): string {
+  const localTool = options?.localTool;
+  const stylesheet = options?.stylesheet;
+  const hostPage = options?.hostPage;
+  const staticOnly = Boolean(options?.staticOnly);
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -177,8 +173,7 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
-${localTool ? '' : `<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
-  <script defer src="/clarity-consent.js?v=20261230pass" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>`}
+${localTool || staticOnly ? '' : analyticsConsent}
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -219,8 +214,12 @@ ${localTool ? '' : `<template id="analytics-google-tag"><script async src="https
   footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
+  ${staticOnly ? `main{max-width:70ch;margin:34px auto;overflow-wrap:anywhere}header .nav-links a.cta{background:transparent;color:var(--ink);border:1px solid var(--line)}header .nav-links a.cta:hover{border-color:var(--gold);color:var(--ink)}main a{color:var(--accent);font-weight:600;text-underline-offset:3px}main h2{margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}main h3{margin:0 0 4px}main .card-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:18px 0 22px}main .card{border-radius:18px;padding:18px 20px;border-top:3px solid var(--gold);box-shadow:0 14px 32px -20px rgba(24,19,31,.22)}main .card:first-child{border-top-color:#14563F}footer a{display:inline-flex;align-items:center;min-height:44px}` : ''}
 </style>
-${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
+${stylesheet ? `<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="${escapeHtml(stylesheet)}">` : ""}
+${hostPage ? '<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="/css/host-pages.css?v=2">' : ""}
+${hostPage === "help" ? '<script type="module" src="/js/help.js?v=1"></script>' : ""}
+${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : staticOnly ? '' : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
 <body>
 <div class="wrap">
   <header>
@@ -238,6 +237,10 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
       <a href="/about">About</a>
+      <a href="/help/">Help center</a>
+      <a href="/for-remote-teams/">Remote teams</a>
+      <a href="${METHODOLOGY_PATH}">How rooms work</a>
+      <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -248,6 +251,8 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
 </body>
 </html>`;
 }
+
+const escapeXml = escapeHtml;
 
 function renderOgSvg(origin: string, slug: string): string {
   const isHome = slug === "home" || slug === "";
@@ -416,8 +421,8 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     : [];
 
   const noscriptHtml = isHome
-    ? `<noscript class="cl-seo-noscript"><main><h1>CouchLobby — 100 Free Browser Party Games</h1><p>${escapeHtml(description)}</p><nav><a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></main></noscript>`
-    : `<noscript class="cl-seo-noscript"><main><h1>${escapeHtml(game.name)}</h1><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</main></noscript>`;
+    ? `<noscript class="cl-seo-noscript"><p>${escapeHtml(description)}</p><nav><a href="/vs-jackbox/">CouchLobby vs Jackbox</a> <a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/help/">Help center</a> <a href="/for-remote-teams/">Remote teams</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></noscript>`
+    : `<noscript class="cl-seo-noscript"><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</noscript>`;
 
   let out = html;
   // Remove existing canonical / OG / Twitter tags we are replacing to avoid dupes
@@ -439,14 +444,19 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
   }
 
   out = out.replace(/<\/head>/i, `${metaTags}\n</head>`);
-  if (game?.slug === "category-sprint") {
+  // Hydration replaces the lobby or play area. Keep one real heading outside
+  // noscript and retain the same #gameTitle mount for in-app navigation.
+  if (!game) {
+    return out.replace('<main id="lobbyView"></main>', `<main id="lobbyView"><h1>CouchLobby — 100 Free Browser Party Games</h1>${noscriptHtml}</main>`);
+  }
+  out = out.replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
+    .replace('id="stageView" style="display:none;"', 'id="stageView"');
+  if (game.slug === "category-sprint") {
     // The game takes over playArea. Until then the actual heading and rules
     // are readable even when scripts have not loaded.
     const steps = (game.howToPlay ?? []).map(step => `<li>${escapeHtml(step)}</li>`).join("");
     const tips = (game.tips ?? []).map(tip => `<p>${escapeHtml(tip)}</p>`).join("");
-    out = out.replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
-      .replace('id="stageView" style="display:none;"', 'id="stageView"')
-      .replace('<div id="playArea"></div>', `<div id="playArea">
+    out = out.replace('<div id="playArea"></div>', `<div id="playArea">
         <p>${escapeHtml(game.tagline)}</p>
         <noscript><p>Turn on JavaScript to roll a letter and play with the timer.</p></noscript>
         <h2>How to play a round</h2><ol>${steps}</ol>
@@ -456,7 +466,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
         <p><a href="/category-sprint/rules">Category Sprint rules</a></p>
       </div>`);
   } else {
-    out = out.replace(/<body([^>]*)>/i, `<body$1>\n${noscriptHtml}`);
+    out = out.replace('<div id="playArea"></div>', `<div id="playArea">${noscriptHtml}</div>`);
   }
   return out;
 }
@@ -709,6 +719,68 @@ function renderGuideDetail(origin: string, guide: GuideEntry): string {
   );
 }
 
+function renderJackboxComparison(origin: string): string {
+  const canonical = `${origin}/vs-jackbox/`;
+  const headline = "CouchLobby vs Jackbox: Who’s hosting game night?";
+  const description = "Compare browser hosting with a Jackbox Party Pack, from guest phones and Zoom or Teams setup to free rooms and the optional $4.99 Weekend Party Pass.";
+  const faq = [
+    ["Does everyone have to buy Jackbox?", "No. In the standard Party Pack setup, one host owns and runs the game. Guests generally use a browser at jackbox.tv and need to see the main screen."],
+    ["Can I host without installing a game?", "Yes, with CouchLobby. Open a room in your browser and share the four-character code privately. For a standard Jackbox Party Pack, the host installs the game on a supported device."],
+    ["Which would you pick for a Zoom or Teams call?", "For a quick icebreaker on work laptops, try a CouchLobby room first. If your team has a favorite Jackbox title, test screen sharing with game audio before the call. Neither setup requires a meeting integration."],
+    ["Do I need a pass for a group of eight?", "No. Free CouchLobby rooms support up to 16 active players. Check the individual game too: Word Mole, for example, is for 3–12 players. Jackbox player and audience limits vary by title."],
+    ["When does the Weekend Party Pass start?", "The optional $4.99 pass lasts 72 hours from payment and does not renew. Start a new room in the purchasing browser for up to 32 active players. The pass does not change individual game limits."],
+    ["Can I play Jackbox titles on CouchLobby?", "No. CouchLobby has its own original games. If you want a specific Jackbox game, check which Party Pack includes it and whether it runs on your host device."],
+  ];
+  const jsonLd = [
+    { "@context": "https://schema.org", "@type": "Article", headline, description, mainEntityOfPage: canonical,
+      author: { "@type": "Organization", name: "CouchLobby", url: `${origin}/` } },
+    { "@context": "https://schema.org", "@type": "FAQPage", url: canonical, mainEntity: faq.map(([name, text]) => ({
+      "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text },
+    })) },
+  ];
+  const actions = `<form class="host-actions" action="/vs-jackbox/" method="post">
+    <button class="cta" type="submit">Start a free room &rarr;</button>
+    <a class="cta cta-ghost" href="/pricing">See host pricing</a>
+  </form>`;
+  return pageLayout("CouchLobby vs Jackbox: Setup, Cost & Remote Play", description, canonical, `${origin}/og/home.svg`, jsonLd, `
+    <main class="compare"><article>
+      <div class="host-choice">
+        <div>
+          <div class="kicker">A host’s guide by CouchLobby</div>
+          <h1>${escapeHtml(headline)}</h1>
+          <p class="lead">On a borrowed laptop? Start CouchLobby in a browser. If someone already owns the Jackbox game everyone came to play, put it on the big screen and use that pack.</p>
+          ${actions}
+        </div>
+        <aside class="pass-stub" aria-label="Optional host upgrade">
+          <strong>Weekend Party Pass</strong>
+          <div class="price">$4.99 <small> / 72 hours</small></div>
+          <p>Optional, paid once. No renewal.</p>
+          <div>Up to 32 active players in a new room. Up to 16 for free.</div>
+        </aside>
+      </div>
+      <table>
+        <caption>What changes for the host?</caption>
+        <thead><tr><th scope="col">CouchLobby</th><th scope="col">Jackbox Party Packs</th></tr></thead>
+        <tbody><tr><th colspan="2" scope="rowgroup">Before the first round</th></tr>
+          <tr><td>Host and guests open browsers. No game download. Guests enter the room code.</td><td>One host typically buys and installs a pack. Guests usually join at jackbox.tv on phones and watch the shared screen.</td></tr></tbody>
+        <tbody><tr><th colspan="2" scope="rowgroup">What you pay for</th></tr>
+          <tr><td>100 original games are free. The optional pass expands room capacity for one event weekend.</td><td>Buy a pack once and replay the included titles. Other generations are sold separately or in bundles. Prices vary by store and platform.</td></tr></tbody>
+        <tbody><tr><th colspan="2" scope="rowgroup">On Zoom or Microsoft Teams</th></tr>
+          <tr><td>Keep the call open for conversation. Share the public host view if needed, never a private clue.</td><td>Share the main game window and audio. Guests need to follow the presentation while using their browser controllers.</td></tr></tbody>
+      </table>
+      <p class="card-meta">For pack setup, see <a href="https://www.jackboxgames.com/how-to-play">Jackbox’s official instructions</a>. Check the chosen title for device and player limits.</p>
+      <h2>Eight people, ten minutes, one practice round</h2>
+      <p>Try <a href="/word-mole/rules">Word Mole</a>. Send the room code in the meeting chat, then ask everyone to read their clue in private. Take turns giving a hint without saying the word. Vote on who was bluffing. If screen sharing is restricted, test one guest’s setup before inviting the rest.</p>
+      <p>Prefer a vote to a bluff? Browse <a href="/collections/zoom-office-icebreakers">short games for video calls</a>.</p>
+      <h2>Questions hosts ask</h2>
+      ${faq.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("\n")}
+      <h2>Start with the free room</h2>
+      <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features.</p>
+      ${actions}
+      <p class="card-meta disclosure">CouchLobby publishes this independent comparison. Jackbox and The Jackbox Party Pack are trademarks of Jackbox Games, Inc., used here only to identify the products being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by or endorsed by Jackbox Games. Other marks belong to their respective owners.</p>
+    </article></main>`, { stylesheet: "/css/compare.css?v=1" });
+}
+
 function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" | "terms"): string {
   const og = `${origin}/og/home.svg`;
   if (kind === "about") {
@@ -758,6 +830,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
          <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED FOR ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Proposed annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
        </main>
+       <p style="margin-top:20px;">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a>.</p>
        <script src="/js/weekend-funnel.js?v=1"></script>`
     );
   }
@@ -803,15 +876,68 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
   );
 }
 
+const DEFAULT_SITE_VERSION_ID = "ver_cl_b2";
+
+function htmlSiteVersionId(env: WorkerEnv): string {
+  return resolveSiteVersionId(env) ?? DEFAULT_SITE_VERSION_ID;
+}
+
+function stampSiteVersion(html: string, versionId: string): string {
+  return html.replace(/<html\b([^>]*)>/i, (match, attrs: string) =>
+    /\bdata-shipsite-version-id=/i.test(attrs)
+      ? match
+      : `<html${attrs} data-shipsite-version-id="${escapeHtml(versionId)}">`
+  );
+}
+
+async function withSiteVersion(response: Response, env: WorkerEnv, isHead: boolean): Promise<Response> {
+  if (isHead || response.status !== 200) return response;
+  if (!/^text\/html(?:;|$)/i.test(response.headers.get("content-type") || "")) return response;
+  const html = await response.text();
+  if (!html) return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(stampSiteVersion(html, htmlSiteVersionId(env)), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function methodologyResponse(origin: string, head: boolean, env: WorkerEnv): Response {
+  const url = origin + METHODOLOGY_PATH;
+  const publisher = { "@type": "Organization", "@id": `${origin}/#publisher`, name: "CouchLobby", url: `${origin}/`, email: "hello@couchlobby.com" };
+  const schema = {
+    "@context": "https://schema.org", "@type": "AboutPage", "@id": `${url}#page`,
+    url, name: methodology.title, description: methodology.description, inLanguage: "en",
+    isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "CouchLobby", url: `${origin}/` },
+    publisher, about: { "@id": publisher["@id"] },
+  };
+  const html = stampSiteVersion(
+    pageLayout(methodology.title, methodology.description, url, `${origin}/og/home.svg`, [schema], methodology.body, { staticOnly: true }),
+    htmlSiteVersionId(env)
+  );
+  const response = htmlResponse(html, 200, "public, max-age=300, no-transform");
+  response.headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  response.headers.set("x-content-type-options", "nosniff");
+  response.headers.set("strict-transport-security", "max-age=86400");
+  response.headers.set("referrer-policy", "no-referrer");
+  return head ? new Response(null, { headers: response.headers }) : response;
+}
+
 function renderRobots(origin: string): string {
   return [
+    // Keep search agents in the same group so private-path rules still apply.
     "User-agent: *",
+    "User-agent: OAI-SearchBot",
+    "User-agent: PerplexityBot",
     "Allow: /",
-    "Disallow: /*?room=",
-    "Disallow: /*?play=",
-    "Disallow: /*?tab=",
-    "Disallow: /*?solo=",
     "Disallow: /api/",
+    "Disallow: /room/",
+    "Disallow: /join/",
+    ...["room", "play", "tab", "solo", "pass", "host", "join", "tv"].flatMap(key => [
+      `Disallow: /*?${key}=`, `Disallow: /*?*&${key}=`,
+    ]),
     "",
     `Sitemap: ${origin}/sitemap.xml`,
     "",
@@ -822,12 +948,17 @@ function renderSitemap(origin: string): string {
   // Only publish dates we can verify. A sitemap read is not a content change.
   const updated = new Set(["/category-sprint", "/category-sprint/rules", "/collections/tv-couch-party-games"]);
   const urls: Array<{ loc: string; priority: string; freq: string }> = [
-    { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
+    ...homes.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly" })),
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
+    { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
+    { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
+    { loc: origin + METHODOLOGY_PATH, priority: "0.5", freq: "monthly" },
+    { loc: origin + ICEBREAKER_PATH, priority: "0.6", freq: "daily" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
+    { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
     { loc: `${origin}/terms`, priority: "0.3", freq: "yearly" },
   ];
@@ -841,19 +972,23 @@ function renderSitemap(origin: string): string {
     urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}`, priority: game.batch === "P0" ? "0.9" : "0.7", freq: "weekly" });
     urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}/rules`, priority: "0.6", freq: "monthly" });
   }
-  const items = urls.map((u) => `  <url>\n    <loc>${escapeXml(u.loc)}</loc>${updated.has(new URL(u.loc).pathname) ? "\n    <lastmod>2026-12-29</lastmod>" : ""}\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join("\n");
-  return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</urlset>\n`;
+  const items = urls.map(({ loc, freq, priority }) => {
+    const path = new URL(loc).pathname;
+    const links = homes.some(home => home.path === path) ? `\n${homeAlternates(true)}` : '';
+    const lastmod = updated.has(path) ? '\n    <lastmod>2026-12-29</lastmod>' : '';
+    return `  <url>\n    <loc>${escapeHtml(loc)}</loc>${lastmod}\n    <changefreq>${freq}</changefreq>\n    <priority>${priority}</priority>${links}\n  </url>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${items}\n</urlset>\n`;
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-couchlobby-version": "15.0.0",
-    },
-  });
+  const headers: Record<string, string> = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-couchlobby-version": "15.0.0",
+  };
+  if (status === 404) headers["x-robots-tag"] = "noindex";
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
 function htmlResponse(html: string, status = 200, cache = "public, max-age=300", assetHeaders?: Headers): Response {
@@ -870,7 +1005,7 @@ function htmlResponse(html: string, status = 200, cache = "public, max-age=300",
 
 function notFound(request: Request): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
     <title>Page not found | CouchLobby</title>
     <style>
       :root{color-scheme:light dark;--bg:#F4EFE6;--card:#FFFDF9;--ink:#18131F;--muted:#564D5E;--line:rgba(24,19,31,.12);--gold:#B8862B;--red:#9E2119;--red-hi:#C73424}
@@ -895,7 +1030,7 @@ function notFound(request: Request): Response {
     </div></main></body></html>`;
   return new Response(request.method === "HEAD" ? null : html, {
     status: 404, statusText: "Not Found",
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, follow" },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
   });
 }
 
@@ -953,13 +1088,23 @@ export default {
     if (new URL(request.url).pathname.startsWith('/metrics/')) return googleGateway(request);
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
+    // Standalone pages have their own CSP. Never add the lobby's analytics allowlist.
+    for (const path of [ICEBREAKER_PATH, METHODOLOGY_PATH]) {
+      if (url.pathname !== path && url.pathname !== path.slice(0, -1)) continue;
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      if (url.pathname !== path) return Response.redirect(url.origin + path + url.search, 308);
+      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD", env);
+    }
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if (url.pathname === "/_funnel") return handleFunnel(request, env);
     if (pathname === "/api/_site/events") {
       return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
     }
-    const response = await serveSite(request, env, url, pathname);
-    if (url.origin !== "https://couchlobby.com" || pathname.startsWith("/api/") || response.status === 101) {
+    const served = await serveSite(request, env, url, pathname);
+    const response = await withSiteVersion(served, env, request.method === "HEAD");
+    if (url.origin !== siteOrigin || pathname.startsWith("/api/") || response.status === 101) {
       return response;
     }
     return withProductionCsp(response);
@@ -968,6 +1113,32 @@ export default {
 
 async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: string): Promise<Response> {
     const origin = url.origin;
+
+    // Match the untrimmed path. Never pass locale variants or missing translations
+    // to the English SPA or to an asset binding that might return index.html.
+    const home = homes.find(entry => entry.path === url.pathname);
+    if (home && home.lang !== 'en') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      if (home.lang === 'es' || home.lang === 'de') {
+        return htmlResponse(request.method === 'HEAD' ? '' : localizedHome(home.lang));
+      }
+      const landing = languages.find(entry => entry.lang === home.lang);
+      if (landing && landing.lang !== 'en') {
+        return htmlResponse(request.method === 'HEAD' ? '' : renderLanding(origin, landing));
+      }
+    }
+    const landingNoSlash = languages.find(entry => entry.lang !== 'en' && url.pathname + '/' === entry.path);
+    if (landingNoSlash && landingNoSlash.lang !== 'en') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return htmlResponse(request.method === 'HEAD' ? '' : renderLanding(origin, landingNoSlash));
+    }
+    if (url.pathname.startsWith('//') || /^\/(en|es|de|fr|ja|pt)(?:[-_][a-z]{2})?(?:\/|$)/i.test(url.pathname)) {
+      return notFound(request);
+    }
 
     if (pathname === "/api/health") {
       return jsonResponse({
@@ -1036,7 +1207,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     }
 
     if (pathname === "/sitemap.xml") {
-      return new Response(renderSitemap(origin), { status: 200, headers: { "content-type": "application/xml; charset=utf-8" } });
+      return new Response(renderSitemap(siteOrigin), { status: 200, headers: { "content-type": "application/xml; charset=utf-8" } });
     }
 
     const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
@@ -1053,8 +1224,36 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (url.pathname !== wheelPath) return Response.redirect(origin + wheelPath + url.search, 308);
       const page = wheelPage(origin);
       return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/icebreaker-wheel.svg`, page.schema, page.body, {
-        css: '/css/icebreaker-wheel.css', script: '/js/icebreaker-wheel.js',
+        localTool: { css: '/css/icebreaker-wheel.css', script: '/js/icebreaker-wheel.js' },
       }));
+    }
+
+    if (pathname === "/vs-jackbox") {
+      if (url.pathname !== "/vs-jackbox/") return Response.redirect(`${origin}/vs-jackbox/${url.search}`, 308);
+      if (request.method === "POST") {
+        // Generate only on a deliberate form submission, never in cached HTML.
+        // The lobby's existing ?host= boot path opens the host WebSocket.
+        return new Response(null, { status: 303, headers: {
+          location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+        } });
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST" } });
+      }
+      return htmlResponse(renderJackboxComparison(origin));
+    }
+
+    if (pathname === "/for-remote-teams" && request.method === "POST") {
+      // Allocate only on an explicit click. The existing lobby opens the host socket.
+      return new Response(null, { status: 303, headers: {
+        location: `${origin}/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+      } });
+    }
+    if (pathname === "/help" || pathname === "/for-remote-teams") {
+      const help = pathname === "/help";
+      const page = help ? helpCenter() : remoteTeams();
+      return htmlResponse(pageLayout(page.title, page.description, `${origin}${pathname}/`,
+        `${origin}/og/${help ? "home" : "word-mole"}.svg`, [page.schema], page.body, { hostPage: help ? "help" : "teams" }));
     }
 
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
@@ -1086,20 +1285,22 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Only recognized app routes get the lobby shell, never an arbitrary asset miss.
+    // A missing asset is not a lobby route. Keep the app allowlist separate
+    // from static files, including when an asset binding supplies SPA fallback.
     const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const roomPath = /^\/(?:room|join)\/([A-Za-z0-9]{4})(?:\/(?:player|ws))?$/i.exec(pathname);
+    const isRoom = (pathname === "/room") || (roomPath !== null && validateRoomRoute(roomPath[1]));
     const isAppRoute =
       pathname === "/" ||
       pathname === "/tv" ||
       pathname === "/play-100.html" ||
-      isRoomRoute ||
-      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
+      isRoom ||
       Boolean(matchedGame);
-
+    if (pathname === "/index.html") return Response.redirect(`${origin}/${url.search}`, 308);
     if (!isAppRoute) {
-      if (env.ASSETS) {
+      if (env.ASSETS && /\.[a-z0-9]+$/i.test(pathname)) {
         const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status !== 404) {
+        if (assetResp.status !== 404 && !/^text\/html\b/i.test(assetResp.headers.get("content-type") || "")) {
           if (assetResp.ok && isVersionedStatic(pathname, url)) {
             const headers = new Headers(assetResp.headers);
             headers.set("cache-control", "public, max-age=31536000, immutable");
@@ -1111,7 +1312,6 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
       return notFound(request);
     }
-
     if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
@@ -1121,9 +1321,24 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         appResp = await env.ASSETS.fetch(new Request(new URL("/", origin).toString(), { method: "GET" }));
       }
       if (appResp.ok) {
+        const privateRoom = isRoom || ["host", "join", "tv", "room"].some(key => url.searchParams.has(key));
+        if (request.method === "HEAD") {
+          const response = htmlResponse("", 200, privateRoom ? "private, no-store" : "public, max-age=120", appResp.headers);
+          if (privateRoom) response.headers.set("x-robots-tag", "noindex");
+          return response;
+        }
         const rawHtml = await appResp.text();
-        const injected = injectAppSeo(rawHtml, origin, matchedGame);
-        return htmlResponse(injected, 200, "public, max-age=120", appResp.headers);
+        const isLobby = home?.lang === "en" &&
+          !["join", "tv", "host", "game", "room", "tab", "pass", "waffo", "play", "solo"].some(key => url.searchParams.has(key));
+        const injected = injectAppSeo(rawHtml, isLobby ? siteOrigin : origin, matchedGame);
+        const response = htmlResponse(
+          isLobby ? withHomeLanguages(injected) : injected,
+          200,
+          privateRoom ? "private, no-store" : "public, max-age=120",
+          appResp.headers
+        );
+        if (privateRoom) response.headers.set("x-robots-tag", "noindex");
+        return response;
       }
     }
 
