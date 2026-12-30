@@ -212,7 +212,7 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
-${hostPage ? '<link rel="stylesheet" href="/css/host-pages.css?v=1">' : ""}
+${hostPage ? '<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="/css/host-pages.css?v=2">' : ""}
 ${hostPage === "help" ? '<script type="module" src="/js/help.js?v=1"></script>' : ""}
 <link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
 <body>
