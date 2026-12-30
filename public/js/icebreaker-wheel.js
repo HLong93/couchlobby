@@ -40,10 +40,10 @@ function setup() {
   disc.style.transform = 'rotate(0deg)';
   disc.replaceChildren();
   const step = 360 / size;
-  const colors = ['#a72a35', '#ffdb88', '#135b57', '#fff0d0'];
+  const colors = ['#A9242C', '#F4C86A', '#2B1D42', '#FAF1DC'];
   const sectors = [];
   for (let i = 0; i < size; i++) {
-    const color = i === size - 1 && i % 4 === 0 ? '#794065' : colors[i % 4];
+    const color = i === size - 1 && i % 4 === 0 ? '#6E2C52' : colors[i % 4];
     sectors.push(`${color} ${i * step}deg ${(i + 1) * step}deg`);
     const number = document.createElement('span');
     number.textContent = String(i + 1);
