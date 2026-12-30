@@ -11,6 +11,8 @@ import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { escapeHtml } from "./html.ts";
+import { helpCenter, remoteTeams } from "./host-pages.ts";
 
 export { PartyRoomDO };
 
@@ -109,15 +111,6 @@ const EVENT_PATHS = new Set<string>([
   ...GUIDES.map(guide => `/guides/${guide.slug}`),
 ]);
 
-function escapeHtml(raw: unknown): string {
-  return String(raw ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function escapeXml(raw: unknown): string {
   return escapeHtml(raw);
 }
@@ -156,10 +149,11 @@ function pageLayout(
   ogImage: string,
   jsonLd: unknown[],
   bodyHtml: string,
-  options?: { localTool?: { css: string; script: string }; stylesheet?: string }
+  options?: { localTool?: { css: string; script: string }; stylesheet?: string; hostPage?: "help" | "teams" }
 ): string {
   const localTool = options?.localTool;
   const stylesheet = options?.stylesheet;
+  const hostPage = options?.hostPage;
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -223,6 +217,8 @@ ${localTool ? '' : `<template id="analytics-google-tag"><script async src="https
   footer a:hover{color:var(--ink);}
 </style>
 ${stylesheet ? `<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="${escapeHtml(stylesheet)}">` : ""}
+${hostPage ? '<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="/css/host-pages.css?v=2">' : ""}
+${hostPage === "help" ? '<script type="module" src="/js/help.js?v=1"></script>' : ""}
 ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
 <body>
 <div class="wrap">
@@ -241,6 +237,8 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
       <a href="/about">About</a>
+      <a href="/help/">Help center</a>
+      <a href="/for-remote-teams/">Remote teams</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -419,7 +417,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     : [];
 
   const noscriptHtml = isHome
-    ? `<noscript class="cl-seo-noscript"><p>${escapeHtml(description)}</p><nav><a href="/vs-jackbox/">CouchLobby vs Jackbox</a> <a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></noscript>`
+    ? `<noscript class="cl-seo-noscript"><p>${escapeHtml(description)}</p><nav><a href="/vs-jackbox/">CouchLobby vs Jackbox</a> <a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/help/">Help center</a> <a href="/for-remote-teams/">Remote teams</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></noscript>`
     : `<noscript class="cl-seo-noscript"><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</noscript>`;
 
   let out = html;
@@ -902,6 +900,8 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
+    { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
+    { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
@@ -1148,6 +1148,19 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderJackboxComparison(origin));
     }
 
+    if (pathname === "/for-remote-teams" && request.method === "POST") {
+      // Allocate only on an explicit click. The existing lobby opens the host socket.
+      return new Response(null, { status: 303, headers: {
+        location: `${origin}/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+      } });
+    }
+    if (pathname === "/help" || pathname === "/for-remote-teams") {
+      const help = pathname === "/help";
+      const page = help ? helpCenter() : remoteTeams();
+      return htmlResponse(pageLayout(page.title, page.description, `${origin}${pathname}/`,
+        `${origin}/og/${help ? "home" : "word-mole"}.svg`, [page.schema], page.body, { hostPage: help ? "help" : "teams" }));
+    }
+
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
     if (pathname === "/pricing" || pathname === "/host-pass") return htmlResponse(renderTrustPage(origin, "pricing"));
     if (pathname === "/privacy") return htmlResponse(renderTrustPage(origin, "privacy"));
@@ -1204,7 +1217,6 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
       return notFound(request);
     }
-
     if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
