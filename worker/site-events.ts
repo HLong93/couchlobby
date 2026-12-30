@@ -60,16 +60,16 @@ function withinLimit(headers: Headers): boolean {
   return true;
 }
 
-async function readEvent(request: Request): Promise<unknown> {
+async function readEvent(request: Request, limit = MAX_BYTES): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  const bytes = new Uint8Array(MAX_BYTES);
+  const bytes = new Uint8Array(limit);
   let length = 0;
   try {
     for (;;) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      if (chunk.value.byteLength > MAX_BYTES - length) {
+      if (chunk.value.byteLength > limit - length) {
         await reader.cancel();
         throw new RangeError('Body too large');
       }
@@ -80,6 +80,51 @@ async function readEvent(request: Request): Promise<unknown> {
     reader.releaseLock();
   }
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length)));
+}
+
+// HLO-379 steps 4–5 only. A login or JSON checkout URL is not evidence of
+// checkout_redirect; that and purchase_confirmed are server-only milestones.
+export async function handleFunnel(request: Request, env: SiteEventEnv): Promise<Response> {
+  if (request.method !== 'POST') return reply(405);
+  const url = new URL(request.url);
+  const headers = request.headers;
+  const production = env.ENVIRONMENT === 'production' && url.origin === PRODUCTION_ORIGIN;
+  const isolated = (env.ENVIRONMENT === 'preview' || env.ENVIRONMENT === 'local') &&
+    url.origin === env.SHIPSITE_PREVIEW_ORIGIN && url.origin !== PRODUCTION_ORIGIN;
+  if ((!production && !isolated) || url.search || headers.get('origin') !== url.origin ||
+      (headers.has('host') && headers.get('host')?.toLowerCase() !== url.host) ||
+      (headers.has('sec-fetch-site') && headers.get('sec-fetch-site') !== 'same-origin') ||
+      headers.get('x-shipsite-analytics-consent') !== '1' || headers.get('sec-gpc') === '1' ||
+      /^(1|yes)$/i.test(headers.get('dnt') || '') || headers.has('cookie') || headers.has('referer')) return reply(403);
+  if (production && (headers.has('x-shipsite-probe') || headers.has('x-shipsite-qa-visit') ||
+      /HeadlessChrome|HeadlessShell|Playwright|Puppeteer|WebDriver|Selenium/i.test(headers.get('user-agent') || ''))) return reply(403);
+  if (!withinLimit(headers)) return reply(429);
+  if (!/^(?:text\/plain|application\/json)(?:;|$)/i.test(headers.get('content-type') || '')) return reply(415);
+  if (Number(headers.get('content-length')) > 256) return reply(413);
+  let hit: unknown;
+  try {
+    hit = await readEvent(request, 256);
+  } catch (error) {
+    return reply(error instanceof RangeError ? 413 : 400);
+  }
+  if (!isRecord(hit) || hit.v !== 1 || (hit.surface !== 'page' && hit.surface !== 'panel')) return reply(400);
+  const { surface, event } = hit;
+  if (event !== 'paywall_cta_click' && event !== 'paywall_impression') return reply(400);
+  const click = event === 'paywall_cta_click';
+  const kind = click ? (surface === 'page' ? 'nav_pricing_click' : 'buy_cta_click') : '';
+  if (click && hit.cta_kind !== kind) return reply(400);
+  if (Object.keys(hit).length !== (click ? 4 : 3)) return reply(400);
+  if (!env.DB) return reply(503);
+  try {
+    // The site has a dedicated DB. Attribute the only approved SKU/variant
+    // here, never from a browser-supplied plan or a visitor's URL.
+    const result = await env.DB.prepare(`
+      INSERT INTO weekend_funnel_daily (day, release, variant, event, surface, cta_kind, hits)
+      VALUES (date('now', '+8 hours'), 'weekend_v1', ?, ?, ?, ?, 1)
+      ON CONFLICT(day, release, variant, event, surface, cta_kind) DO UPDATE SET hits = hits + 1
+    `).bind(surface === 'page' ? 'weekend_card_v1' : 'weekend_lobby_v1', event, surface, kind).run();
+    return reply(result.success === false ? 503 : 204);
+  } catch { return reply(503); }
 }
 
 function campaignLabel(key: string, value: unknown): value is string {

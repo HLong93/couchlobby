@@ -519,7 +519,7 @@
     recordDailyPassport(slug, Number(day != null ? day : 1), secNum);
     renderTopbar();
     renderDock();
-    if (ui.activeTab === 'daily') renderDailyView();
+    if (!ui.currentGame && ui.activeTab === 'daily') renderDailyView();
   }
   function getDailySolved(slug) {
     const rec = state.dailyBySlug[slug] || {};
@@ -2351,6 +2351,16 @@
     dock.querySelectorAll('[data-dock-tab]').forEach(btn => { btn.onclick = () => { safeSFX.tap(); switchTab(btn.dataset.dockTab); }; });
   }
 
+  // Inactive views stay mounted, but their headings are rebuilt on entry.
+  function showView(activeId) {
+    for (const id of ['lobbyView', 'dailyView', 'roomView', 'savedView', 'stageView']) {
+      const view = document.getElementById(id);
+      if (!view) continue;
+      view.style.display = id === activeId ? 'block' : 'none';
+      if (id !== activeId) view.querySelector('h1')?.remove();
+    }
+  }
+
   function switchTab(tab) {
     ui.activeTab = tab; ui.openDropdown = null; ui.audioPopoverOpen = false; ui.rulesDrawerOpen = false;
     closeAudioPopover(); closeRulesDrawer();
@@ -2369,9 +2379,7 @@
     }
     const appShell = document.getElementById('clApp');
     if (appShell) { appShell.classList.toggle('has-cinema', tab === 'games'); appShell.classList.toggle('sub-page', tab !== 'games'); }
-    const views = { games: document.getElementById('lobbyView'), daily: document.getElementById('dailyView'), room: document.getElementById('roomView'), saved: document.getElementById('savedView') };
-    Object.entries(views).forEach(([k,el]) => { if (el) el.style.display = k === tab ? 'block' : 'none'; });
-    const stage = document.getElementById('stageView'); if (stage) stage.style.display = 'none';
+    showView(tab === 'games' ? 'lobbyView' : `${tab}View`);
     if (tab !== 'games' && tab !== 'daily') { clearInterval(ui.dailyClockTimer); ui.dailyClockTimer = null; }
     removeReactionBar();
     renderTopbar(); renderCinemaHero();
@@ -3593,7 +3601,13 @@
     renderPlaylistBar();
     const back = document.getElementById('btnBack');
     if (back) { back.innerHTML = `<span class="cl-icon-s">${icon('chevronLeft','‹')}</span>`; back.setAttribute('aria-label', t('Back','返回')); back.onclick = () => { safeSFX.tap(); requestLeaveGame(); }; }
-    const titleEl = document.getElementById('gameTitle'); if (titleEl) titleEl.textContent = gameTitle(g);
+    let titleEl = document.getElementById('gameTitle');
+    if (!titleEl) {
+      titleEl = document.createElement('h1');
+      titleEl.id = 'gameTitle';
+      document.querySelector('#stageHead .cl-stage-title-wrap').prepend(titleEl);
+    }
+    titleEl.textContent = gameTitle(g);
     const metaEl = document.getElementById('gameMeta'); if (metaEl) metaEl.textContent = `${cueText(g)} · ${formatPlayers(g)}`;
     const actions = document.getElementById('stageActions');
     if (actions) {
@@ -3832,8 +3846,7 @@
       closeAudioPopover(); closeRulesDrawer(); closeTableMenu();
       stopBokeh(); stopSlideAuto();
       recordRecent(g.slug);
-      ['lobbyView','dailyView','roomView','savedView'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
-      const stage = document.getElementById('stageView'); if (stage) stage.style.display = 'block';
+      showView('stageView');
       document.body.classList.add('is-in-stage');
       const liveMode = getLiveMode();
       document.body.classList.toggle('is-controller-mode', liveMode === 'controller' || liveMode === 'audience');

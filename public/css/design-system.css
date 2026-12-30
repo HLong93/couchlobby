@@ -9946,23 +9946,42 @@ body.is-host-pass-preview .cl-ad-slot {
   gap: 10px;
   padding: 18px 16px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1.5px solid rgba(244, 195, 92, 0.22);
-  color: inherit;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(249, 243, 234, 0.13);
+  color: rgba(249, 243, 234, 0.82);
 }
 [data-theme="paper"] .cl-hp-card {
-  background: #FFFFFF;
-  border-color: rgba(26, 21, 18, 0.16);
+  background: rgba(255, 253, 249, 0.72);
+  border-color: rgba(26, 21, 18, 0.13);
+  color: #4A4052;
 }
 .cl-hp-card.is-popular {
-  background: linear-gradient(180deg, rgba(244, 195, 92, 0.16) 0%, rgba(164, 110, 24, 0.07) 100%);
+  background:
+    radial-gradient(ellipse 90% 60% at 20% 0%, rgba(244, 195, 92, 0.18) 0%, transparent 64%),
+    linear-gradient(160deg, #165D45 0%, #0C3527 100%);
   border: 2px solid #F4C35C;
-  box-shadow: 0 16px 34px -14px rgba(244, 195, 92, 0.32);
+  color: #FFF8EC;
+  box-shadow: 0 18px 38px -14px rgba(10, 42, 31, 0.72), inset 0 0 0 3px rgba(244, 195, 92, 0.12);
 }
 [data-theme="paper"] .cl-hp-card.is-popular {
-  background: linear-gradient(180deg, #FFFBF0 0%, #FEF3C7 100%);
-  border-color: #B87914;
+  background:
+    radial-gradient(ellipse 90% 60% at 20% 0%, rgba(244, 195, 92, 0.20) 0%, transparent 64%),
+    linear-gradient(160deg, #165D45 0%, #0C3527 100%);
+  border-color: #C48A20;
+  color: #FFF8EC;
+  box-shadow: 0 18px 34px -14px rgba(12, 53, 39, 0.42), inset 0 0 0 3px rgba(244, 195, 92, 0.14);
 }
+.cl-hp-card.is-popular .cl-hp-price { color: #F6CC6A; }
+.cl-hp-card.is-popular .cl-hp-period { color: rgba(255, 248, 236, 0.80); }
+.cl-hp-card.is-popular strong.cl-hp-period {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(244, 195, 92, 0.36);
+  color: #FCE6B0;
+  font-size: 0.78rem;
+  line-height: 1.42;
+}
+.cl-hp-card.is-popular .cl-hp-perks li::before { color: #F6CC6A; }
 .cl-hp-kicker {
   font-family: var(--font-mono);
   font-size: 0.72rem;
@@ -10004,13 +10023,19 @@ body.is-host-pass-preview .cl-ad-slot {
   align-self: flex-start;
   padding: 3px 9px;
   border-radius: 999px;
-  background: #F4C35C;
-  color: #181123;
+  background: rgba(249, 243, 234, 0.09);
+  border: 1px solid rgba(249, 243, 234, 0.18);
+  color: rgba(249, 243, 234, 0.72);
   font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+[data-theme="paper"] .cl-hp-badge {
+  background: rgba(24, 19, 31, 0.07);
+  border-color: rgba(24, 19, 31, 0.15);
+  color: #544B5E;
 }
 .cl-hp-price {
   font-family: var(--font-display);

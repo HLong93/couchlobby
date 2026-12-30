@@ -5,11 +5,12 @@ import { payment } from '../billing/payment.mjs';
 // 100 /<slug>/rules pages, 16 /collections/* hubs, /guides/*, /about, /pricing, /privacy, /terms, /ads.txt.
 // Zero external npm dependencies. Zero CDN calls. Zero banned trademarks.
 
+import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
-import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
 
 export { PartyRoomDO };
 
@@ -154,7 +155,8 @@ function pageLayout(
   canonical: string,
   ogImage: string,
   jsonLd: unknown[],
-  bodyHtml: string
+  bodyHtml: string,
+  localTool?: { css: string; script: string }
 ): string {
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
@@ -175,8 +177,8 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
-<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
-  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
+${localTool ? '' : `<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
+  <script defer src="/clarity-consent.js?v=20261230pass" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>`}
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -218,7 +220,7 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
-<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
+${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
 <body>
 <div class="wrap">
   <header>
@@ -253,11 +255,12 @@ function renderOgSvg(origin: string, slug: string): string {
   const isDaily = game?.engine === "E09";
   const engineMeta = game ? (ENGINE_LABELS[game.engine] ?? { kicker: "PARTY GAME", accent: "#F4C35C" }) : { kicker: "GRAND GAME SALON", accent: "#F4C35C" };
 
-  const titleRaw = game ? game.name : "CouchLobby — 100 Free Party Games";
-  const subRaw = game
+  const isWheel = slug === 'icebreaker-wheel';
+  const titleRaw = isWheel ? 'Icebreaker Wheel' : game ? game.name : "CouchLobby — 100 Free Party Games";
+  const subRaw = isWheel ? 'Three questions · 90 seconds · No sign-in' : game
     ? `${formatPlayersEn(game)}  ·  ${formatDurationEn(game)}  ·  Zero Downloads`
     : "Zero Downloads · Play on Phones & TV · 8 Daily Puzzles";
-  const kickerRaw = game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
+  const kickerRaw = isWheel ? 'REMOTE TEAM WARM-UP' : game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
 
   const titleSize = titleRaw.length > 26 ? 54 : titleRaw.length > 18 ? 64 : 74;
   const bg1 = isDaily ? "#FAF4E8" : "#140F1E";
@@ -441,7 +444,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     // are readable even when scripts have not loaded.
     const steps = (game.howToPlay ?? []).map(step => `<li>${escapeHtml(step)}</li>`).join("");
     const tips = (game.tips ?? []).map(tip => `<p>${escapeHtml(tip)}</p>`).join("");
-    out = out.replace('<h1 id="gameTitle">Game Name</h1>', '<h1 id="gameTitle">Category Sprint</h1>')
+    out = out.replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
       .replace('id="stageView" style="display:none;"', 'id="stageView"')
       .replace('<div id="playArea"></div>', `<div id="playArea">
         <p>${escapeHtml(game.tagline)}</p>
@@ -663,7 +666,7 @@ function renderGuidesIndex(origin: string): string {
     canonical,
     `${origin}/og/home.svg`,
     jsonLd,
-    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><div class="card-grid">${cards}</div>`
+    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><a class="chip" href="${wheelPath}">Try the 90-second Icebreaker Wheel &rarr;</a><div class="card-grid">${cards}</div>`
   );
 }
 
@@ -731,14 +734,31 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
       `${origin}/pricing`,
       og,
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
-      `<div class="kicker">TRANSPARENT HOST PASS</div><h1>Weekend Party Pass</h1>
-       <p class="lead">Only the Weekend Party Pass is on sale. Pay once in the lobby under Host Pass. No automatic renewal. All 100 original games, 8 Morning Chronicle daily puzzles, and live 16-player rooms stay 100% free with zero paywalls.</p>
+      `<link rel="stylesheet" href="/css/fonts.css?v=15">
+       <link rel="stylesheet" href="/css/weekend-pass.css?v=2">
+       <main class="pass-pricing">
+       <p class="lead">All 100 games, 8 daily puzzles and rooms for up to 16 players are free.</p>
        <div class="card-grid">
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ONE-TIME PURCHASE</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players in a new room</li><li>Zero hub ad slots</li><li>Seasonal prompts and Gazette crest</li></ul></div>
-         <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
+         <section class="card card-popular" id="weekend-pass" aria-labelledby="weekend-title">
+           <div>
+             <h1 id="weekend-title">Weekend Party Pass</h1>
+             <p class="price">$4.99 <span>/ 72 hours</span></p>
+             <p>Hosting 17–32 players? Open a new room with a 72-hour pass.</p>
+             <ul><li>Ad-free lobby and TV stage</li><li>Seasonal prompts and a Gazette crest</li></ul>
+           </div>
+           <div class="pass-stub">
+             <strong>One-Time Payment · No Auto-Renewal · Instant Room Unlock</strong>
+             <p class="card-meta">For new rooms after payment is confirmed.</p>
+             <a class="cta" href="/?pass=weekend">Open Weekend Party Pass — $4.99</a>
+             <p class="card-meta">Pay once in the lobby. No renewal. Rooms for up to 16 stay free.</p>
+             <p class="card-meta">Sign in with Google and pay via Waffo. Use the same browser after checkout.</p>
+           </div>
+         </section>
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
          <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED FOR ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Proposed annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
-       <div class="cta-box"><div><strong>Open Host Pass in the lobby</strong><div class="card-meta">Choose Weekend Party Pass and pay via Waffo. Use the same browser after checkout.</div></div><a class="cta" href="/?pass=weekend">Open Host Pass &rarr;</a></div>`
+       </main>
+       <script src="/js/weekend-funnel.js?v=1"></script>`
     );
   }
   if (kind === "privacy") {
@@ -754,7 +774,10 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
        <p>Your display name, avatar, custom decks, daily streaks, and Party Passport live directly in your browser's local storage. You can export or clear them anytime.</p>
        <h2>Ephemeral Live Rooms</h2>
        <p>When you open a 4-letter live room, temporary game state and reconnect tokens are held only to keep devices synchronized and automatically expire after four hours of inactivity.</p>
-       <h2>Host Pass</h2><p>A local preview does not collect payment information. Waffo processes payments and a secure cookie links the purchasing browser to the order. We store order references and payment status for delivery and refunds.</p><h2>Third-Party Trackers</h2>
+       <h2>Host Pass</h2><p>A local preview does not collect payment information. Waffo processes payments and a secure cookie links the purchasing browser to the order. We store order references and payment status for delivery and refunds.</p>
+       <h2>Optional pass analytics</h2>
+       <p>If you allow analytics, we count views and clicks on the Weekend Party Pass card and purchase panel. These counts exclude names, room codes and order details. You can change your choice in Analytics settings. We respect Global Privacy Control and Do Not Track.</p>
+       <h2>Third-Party Trackers</h2>
        <p>CouchLobby ships zero external font CDNs and zero mandatory third-party trackers. Optional ad slots remain collapsed at 0px unless explicitly enabled by an operator.</p>`
     );
   }
@@ -802,6 +825,7 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/`, priority: "1.0", freq: "weekly" },
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
+    { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
@@ -842,6 +866,37 @@ function htmlResponse(html: string, status = 200, cache = "public, max-age=300",
   headers.set("cache-control", cache);
   headers.set("x-couchlobby-version", "15.0.0");
   return new Response(html, { status, headers });
+}
+
+function notFound(request: Request): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Page not found | CouchLobby</title>
+    <style>
+      :root{color-scheme:light dark;--bg:#F4EFE6;--card:#FFFDF9;--ink:#18131F;--muted:#564D5E;--line:rgba(24,19,31,.12);--gold:#B8862B;--red:#9E2119;--red-hi:#C73424}
+      @media(prefers-color-scheme:dark){:root{--bg:#0D0914;--card:#1A1228;--ink:#F9F3EA;--muted:#C0B4CB;--line:rgba(249,243,234,.14);--gold:#F4C35C;--red:#A62320;--red-hi:#CF3B2A}}
+      *{box-sizing:border-box}
+      body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:var(--bg);background-image:radial-gradient(ellipse 74% 46% at 50% 0%,rgba(244,195,92,.14) 0%,transparent 72%);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+      main{width:min(520px,100%);background:var(--card);border:1.5px solid rgba(184,134,43,.46);border-radius:24px;overflow:hidden;box-shadow:0 26px 56px -22px rgba(24,19,31,.28)}
+      .top{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:linear-gradient(155deg,#165D45 0%,#0D392B 100%);color:#FFF9EE;border-bottom:1.5px solid rgba(244,195,92,.36);font-family:Georgia,"Iowan Old Style",serif;font-weight:700;font-size:1.15rem}
+      .top span{color:#F6CC6A;font:700 .82rem system-ui,sans-serif;letter-spacing:.08em}
+      .body{padding:28px 26px 30px}
+      h1{margin:0 0 10px;font:700 clamp(1.7rem,4vw,2.15rem)/1.15 Georgia,"Iowan Old Style",serif;letter-spacing:-.02em}
+      p{margin:0 0 22px;color:var(--muted)}
+      nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+      a{color:inherit;font-weight:650;text-underline-offset:3px}
+      a:first-child{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:13px;background:linear-gradient(180deg,var(--red-hi) 0%,var(--red) 100%);color:#FFFDF8;text-decoration:none;border:1px solid rgba(255,226,204,.28);box-shadow:inset 0 1px 0 rgba(255,232,212,.32),0 10px 22px -10px rgba(154,30,33,.52)}
+      a:first-child:hover{filter:brightness(1.06)}
+      a:not(:first-child):hover{color:var(--gold)}
+      :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+    </style></head>
+    <body><main><div class="top">&#10022; CouchLobby<span>404</span></div><div class="body"><h1>Page not found</h1><p>This link doesn't lead to a game or guide.</p>
+    <nav><a href="/">Open the lobby</a><a href="/collections">Collections</a><a href="/guides">Guides</a></nav>
+    </div></main></body></html>`;
+  return new Response(request.method === "HEAD" ? null : html, {
+    status: 404, statusText: "Not Found",
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, follow" },
+  });
 }
 
 const PLAUSIBLE_ORIGIN = "https://plausible.shipsolo.io";
@@ -899,6 +954,7 @@ export default {
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    if (url.pathname === "/_funnel") return handleFunnel(request, env);
     if (pathname === "/api/_site/events") {
       return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
     }
@@ -964,6 +1020,10 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(`${origin}/info?code=${code}`, { method: "GET" }));
     }
 
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return jsonResponse({ ok: false, error: "NOT_FOUND" }, 404);
+    }
+
     if (pathname === "/robots.txt") {
       return new Response(renderRobots(origin), { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
@@ -981,10 +1041,20 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
 
     const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
     if (ogMatch) {
-      return new Response(renderOgSvg(origin, ogMatch[1].toLowerCase()), {
+      const slug = ogMatch[1].toLowerCase();
+      if (slug !== "home" && slug !== "icebreaker-wheel" && !resolveGame(slug)) return notFound(request);
+      return new Response(renderOgSvg(origin, slug), {
         status: 200,
         headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
       });
+    }
+
+    if (pathname + '/' === wheelPath) {
+      if (url.pathname !== wheelPath) return Response.redirect(origin + wheelPath + url.search, 308);
+      const page = wheelPage(origin);
+      return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/icebreaker-wheel.svg`, page.schema, page.body, {
+        css: '/css/icebreaker-wheel.css', script: '/js/icebreaker-wheel.js',
+      }));
     }
 
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));
@@ -996,7 +1066,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const colMatch = /^\/collections\/([a-z0-9-]+)$/i.exec(pathname);
     if (colMatch) {
       const col = COLLECTIONS.find((c) => c.slug === colMatch[1].toLowerCase());
-      if (!col) return htmlResponse(pageLayout("Collection Not Found", "Collection not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Collection not found</h1><p><a class="cta" href="/collections">Browse Collections</a></p>`), 404);
+      if (!col) return notFound(request);
       return htmlResponse(renderCollectionDetail(origin, col));
     }
 
@@ -1004,30 +1074,33 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const guideMatch = /^\/guides\/([a-z0-9-]+)$/i.exec(pathname);
     if (guideMatch) {
       const guide = GUIDES.find((g) => g.slug === guideMatch[1].toLowerCase());
-      if (!guide) return htmlResponse(pageLayout("Guide Not Found", "Guide not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Guide not found</h1><p><a class="cta" href="/guides">Browse Guides</a></p>`), 404);
+      if (!guide) return notFound(request);
       return htmlResponse(renderGuideDetail(origin, guide));
     }
 
+    const isRoomRoute = /^\/room(?:\/[A-Za-z0-9]{4}(?:\/player)?)?$/i.test(pathname);
     const rulesMatch = /^\/([a-z0-9-]+)\/rules$/i.exec(pathname);
-    if (rulesMatch) {
+    if (rulesMatch && !isRoomRoute) {
       const game = resolveGame(rulesMatch[1]);
-      if (!game) return htmlResponse(pageLayout("Rules Not Found", "Game rules not found.", `${origin}${pathname}`, `${origin}/og/home.svg`, [], `<h1>Rules not found</h1><p><a class="cta" href="/">Open Lobby</a></p>`), 404);
+      if (!game) return notFound(request);
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Static assets & Edge SSR-injected SPA routes (/, /tv, /join/:code, /<game-slug>)
-    if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
+    // Only recognized app routes get the lobby shell, never an arbitrary asset miss.
+    const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute =
+      pathname === "/" ||
+      pathname === "/tv" ||
+      pathname === "/play-100.html" ||
+      isRoomRoute ||
+      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
+      Boolean(matchedGame);
 
-      if (!isAppRoute) {
+    if (!isAppRoute) {
+      if (env.ASSETS) {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404) {
-          if (isVersionedStatic(pathname, url)) {
+          if (assetResp.ok && isVersionedStatic(pathname, url)) {
             const headers = new Headers(assetResp.headers);
             headers.set("cache-control", "public, max-age=31536000, immutable");
             headers.set("x-couchlobby-version", "15.0.0");
@@ -1036,7 +1109,10 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
           return assetResp;
         }
       }
+      return notFound(request);
+    }
 
+    if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
@@ -1051,15 +1127,6 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
     }
 
-    return htmlResponse(
-      pageLayout(
-        "CouchLobby — 100 Free Browser Party Games",
-        "Zero-download party games with live multi-device room sync, TV mode, audience voting, and daily brain puzzles.",
-        `${origin}${pathname}`,
-        `${origin}/og/home.svg`,
-        [],
-        `<h1>CouchLobby Live Worker</h1><p class="lead">Edge SSR SEO, dynamic OG cards, rules, collections, and WebSocket rooms are active.</p><p><a class="cta" href="/collections">Browse Collections</a></p>`
-      ),
-      200
-    );
+    // A missing binding or unavailable app shell is an outage, not a successful page.
+    return new Response(null, { status: 503, headers: { "cache-control": "no-store", "retry-after": "60" } });
 }
