@@ -778,7 +778,7 @@
       .cl-chrome-btn { width:38px; height:38px; border-radius:50%; border:1px solid var(--cl-border, rgba(247,240,228,0.18)); background:var(--cl-glass, rgba(247,240,228,0.08)); color:var(--cl-ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; white-space:nowrap; }
       .cl-chrome-btn-pill { width:auto; border-radius:999px; padding:0 12px; gap:6px; font-size:12.5px; font-weight:700; }
       .cl-stage-title-wrap { min-width:0; }
-      .cl-stage-title-wrap h1 { margin:0; font-family:var(--font-display, 'Fraunces', Georgia, serif); font-size:clamp(20px,2.3vw,26px); font-weight:700; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .cl-stage-title-wrap #gameTitle { margin:0; font-family:var(--font-display, 'Fraunces', Georgia, serif); font-size:clamp(20px,2.3vw,26px); font-weight:700; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .cl-stage-title-wrap #gameMeta { font-size:12.5px; color:var(--cl-muted); }
       .cl-sb-stamp { position:fixed; left:50%; top:24%; transform:translate(-50%,-50%) rotate(-6deg); z-index:940; pointer-events:none; padding:10px 22px; border-radius:12px; border:3px solid #F4C35C; background:rgba(20,13,30,0.92); color:#FCE08B; font-family:var(--font-display,'Fraunces',Georgia,serif); font-size:clamp(20px,3.2vw,34px); font-weight:800; letter-spacing:0.08em; text-transform:uppercase; box-shadow:0 14px 34px rgba(0,0,0,0.45); animation:clSbStampPop 1.35s cubic-bezier(.16,.84,.44,1) forwards; }
       .cl-sb-stamp small { display:block; font-family:var(--font-body,'Plus Jakarta Sans',sans-serif); font-size:11px; letter-spacing:0.12em; text-align:center; color:rgba(247,240,228,0.82); margin-top:2px; }
@@ -4054,7 +4054,9 @@
   function handleBootDeepLinks() {
     try {
       const params = new URLSearchParams(location.search || '');
-      const joinCode = (params.get('join') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
+      // The Worker validates room paths. Explicit TV, host and join links keep their priority.
+      const roomPath = /^\/(?:room|join)\/([a-z2-9]{4})\/*$/i.exec(location.pathname);
+      const joinCode = (params.get('join') || roomPath?.[1] || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
       const hostCode = (params.get('host') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
       const tvCode = (params.get('tv') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
       const roleParam = params.get('role') === 'audience' ? 'audience' : 'player';
