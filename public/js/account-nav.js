@@ -81,11 +81,21 @@
   async function refresh() {
     if (pending) return
     pending = true
+    let available = false
     try {
       const res = await fetch('/api/pay/plan',{cache:'no-store'})
-      if (res.ok) plan = await res.json()
+      if (res.ok) {
+        plan = await res.json()
+        available = plan.ready === true && Array.isArray(plan.products) && plan.products.includes('weekend') &&
+          Array.isArray(plan.grants) && !plan.grants.includes('weekend')
+      }
     } catch { /* The account link also works if the status request fails. */ }
-    finally { pending = false; render() }
+    finally {
+      pending = false
+      render()
+      // Share only eligibility, not the account, order or plan response.
+      window.CL_WEEKEND_FUNNEL?.pricingAvailable(available)
+    }
   }
   new MutationObserver(render).observe(top,{childList:true,subtree:true})
   render()

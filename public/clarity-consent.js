@@ -60,8 +60,10 @@
       }
     } catch { /* The browser may disable site storage. */ }
   }
-  function choose(allow) {
+  function choose(allow, restored = false) {
     try { localStorage.setItem(key, allow ? 'yes' : 'no'); } catch {}
+    // A stored choice is not a fresh grant for session-only analytics.
+    if (!restored) window.dispatchEvent(new CustomEvent('cl:analytics-choice', { detail: allow }));
     panel.replaceChildren();
     if (!allow) clearAnalyticsCookies();
     if (allow && !blocked() && !active && !window.clarity) {
@@ -89,7 +91,7 @@
   function promptChoice() {
     const p = document.createElement('p');
     p.style.cssText = 'margin:12px;color:inherit;font:inherit';
-    p.textContent = 'Allow Google Analytics to count visits and tool use, and Microsoft Clarity to record masked interactions for heatmaps and replay? Both use analytics cookies. You can change this here anytime.';
+    p.textContent = 'Allow us to count pass views and clicks, Google Analytics to measure visits and tool use, and Microsoft Clarity to record masked interactions for heatmaps and replay? Both services use analytics cookies. Change this here anytime.';
     panel.replaceChildren(p);
     button('Allow', () => choose(true));
     button('Decline', () => choose(false));
@@ -97,7 +99,7 @@
   document.body.append(panel);
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
-  if (saved === 'yes' || saved === 'no') choose(saved === 'yes');
+  if (saved === 'yes' || saved === 'no') choose(saved === 'yes', true);
   else if (localStorageSafeDecline()) choose(false);
   else promptChoice();
   function localStorageSafeDecline() {

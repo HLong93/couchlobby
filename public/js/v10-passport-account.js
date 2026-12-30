@@ -1677,7 +1677,7 @@
     if (activeSheet && activeSheet.key !== sheetKey()) openHostPassModal(activeSheet.options);
   }
   function sheetKey() {
-    return [weekendActive(), passPlan.weekendUntil, passPlan.products.includes('weekend'),
+    return [weekendActive(), passPlan.weekendUntil, weekendAvailable(),
       passState, paymentNotice, passReturn].join('|');
   }
   async function getPass(ref) {
@@ -1747,9 +1747,13 @@
     });
   }
 
-  async function buyWeekend(btn, tr) {
-    if (checkoutBusy || weekendActive() || passReturn || passState !== 'ready') return;
+  function weekendAvailable() {
+    return passState === 'ready' && passPlan.ready === true && passPlan.products.includes('weekend');
+  }
+  async function buyWeekend(btn, tr, event) {
+    if (checkoutBusy || btn.disabled || weekendActive() || passReturn || !weekendAvailable()) return;
     checkoutBusy=true;
+    global.CL_WEEKEND_FUNNEL?.buy(event, btn);
     btn.disabled=true;
     btn.textContent=tr('Opening checkout…','正在打开收银台…');
     var reason=tr('Enable cookies and tab storage to keep your pass.','请允许本站使用 Cookie 和标签页存储以恢复通行证。');
@@ -1925,7 +1929,7 @@
     var lastFocus=prev ? prev.lastFocus : global.document.activeElement;
     if (prev) prev.destroy();
     var paid=weekendActive();
-    var ready=passState==='ready' && passPlan.products.includes('weekend');
+    var ready=weekendAvailable();
     var backdrop=global.document.createElement('div');
     backdrop.className='cl-modal-backdrop cl-hp-backdrop';
     var title=paid ? tr('Weekend Pass active','周末通行证已生效') : tr('CouchLobby Host Pass','CouchLobby 主理人通行证');
@@ -1943,7 +1947,7 @@
     else if (paymentNotice==='ended' || paymentNotice==='expired' || paymentNotice==='refunded')
       notice=tr('Your previous pass has ended. Free games and 16-player rooms remain available.','原通行证已失效。免费游戏和 16 人房间仍可使用。');
     else if (!ready) notice=tr('Checkout is temporarily unavailable.','收银台暂时不可用。');
-    else notice=tr('All games are free. The optional pass is $4.99 once for 72 hours, with no automatic renewal. Sign in with Google before payment.','所有游戏免费。周末通行证单次支付 4.99 美元，有效期 72 小时，不自动续费。付款前请使用 Google 登录。');
+    else notice=tr('Rooms for up to 16 stay free. Sign in with Google before payment and use the same browser after checkout.','16 人以内的房间免费。付款前请使用 Google 登录，付款后请使用同一浏览器。');
     var needCheck=passReturn || passState==='unavailable' || paymentNotice==='unknown' || (!paid && !ready && passState!=='loading');
     var cards=paid ? '' : '<div class="cl-hp-grid">'+HOST_PASS_TIERS.map(function(tier) {
       var weekend=tier.id==='weekend';
@@ -1953,9 +1957,10 @@
         '<h3 class="cl-hp-name">'+escHtml(isZh?tier.nameZh:tier.nameEn)+'</h3>'+
         '<div class="cl-hp-price">'+escHtml(isZh?tier.priceZh:tier.priceEn)+'</div>'+
         '<div class="cl-hp-period">'+escHtml(isZh?tier.periodZh:tier.periodEn)+'</div>'+
-        '<ul class="cl-hp-perks">'+perks.map(function(p){return '<li>✦ '+escHtml(p)+'</li>';}).join('')+'</ul>'+
+        '<ul class="cl-hp-perks">'+perks.map(function(p){return '<li>'+escHtml(p)+'</li>';}).join('')+'</ul>'+
         (weekend && ready && !needCheck
-          ? '<button type="button" class="cl-btn cl-btn-gold" data-weekend="1" '+(checkoutBusy?'disabled':'')+'>'+
+          ? '<strong class="cl-hp-period">'+tr('One-Time Payment · No Auto-Renewal · Instant Room Unlock for new rooms after confirmation.','一次付款 · 不自动续费 · 付款确认后，新房间立即解锁。')+'</strong>'+
+            '<button type="button" class="cl-btn cl-btn-gold" data-weekend="1" '+(checkoutBusy?'disabled':'')+'>'+
              tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')+'</button>'
           : '')+'</div>';
     }).join('')+'</div>';
@@ -1975,6 +1980,7 @@
         '</button> <a href="mailto:hello@couchlobby.com">'+tr('Help with a receipt','凭收据寻求帮助')+'</a></div>':'')+
       '<a style="color:inherit" href="/api/pay/account">'+tr('Google account · Restore pass','Google 账号 · 恢复通行证')+'</a>'+perks+cards+'</div>';
     global.document.body.appendChild(backdrop);
+    global.CL_WEEKEND_FUNNEL?.panel(backdrop.querySelector('[data-weekend]:enabled'));
 
     if (paid) {
       var picker=backdrop.querySelector('select');
@@ -2002,6 +2008,7 @@
       backdrop.querySelector('[data-hp-season]').onclick=nextCard;
     }
     function destroy() {
+      global.CL_WEEKEND_FUNNEL?.panel(null);
       global.document.removeEventListener('keydown',onKey);
       backdrop.remove();
       if (activeSheet && activeSheet.node===backdrop) activeSheet=null;
@@ -2029,7 +2036,7 @@
       var btn=ev.target.closest('button');
       if (!btn) return;
       if (btn.hasAttribute('data-hp-close')) close();
-      if (btn.hasAttribute('data-weekend')) buyWeekend(btn,tr);
+      if (btn.hasAttribute('data-weekend')) buyWeekend(btn,tr,ev);
       if (btn.hasAttribute('data-hp-retry')) refreshPass();
       if (btn.hasAttribute('data-hp-room')) {
         if (!weekendActive()) {syncPass();return;}

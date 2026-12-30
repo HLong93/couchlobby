@@ -9,7 +9,7 @@ import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
 import type { GameDefinition } from "../src/types.ts";
-import { handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
 
 export { PartyRoomDO };
 
@@ -176,7 +176,7 @@ function pageLayout(
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
 <template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
-  <script defer src="/clarity-consent.js?v=20261229ga1" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
+  <script defer src="/clarity-consent.js?v=20261230pass" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
   @media(prefers-color-scheme:dark){:root{--bg:#15111B;--ink:#F6F0E6;--muted:#C2B7C8;--card:#211B2A;--line:rgba(246,240,230,.14);--accent:#B93228;--accent-ink:#FFFDF8;--gold:#E8B95B;}}
@@ -218,7 +218,7 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
-<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
+<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script></head>
 <body>
 <div class="wrap">
   <header>
@@ -731,14 +731,31 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
       `${origin}/pricing`,
       og,
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
-      `<div class="kicker">TRANSPARENT HOST PASS</div><h1>Weekend Party Pass</h1>
-       <p class="lead">Only the Weekend Party Pass is on sale. Pay once in the lobby under Host Pass. No automatic renewal. All 100 original games, 8 Morning Chronicle daily puzzles, and live 16-player rooms stay 100% free with zero paywalls.</p>
+      `<link rel="stylesheet" href="/css/fonts.css?v=15">
+       <link rel="stylesheet" href="/css/weekend-pass.css?v=2">
+       <main class="pass-pricing">
+       <p class="lead">All 100 games, 8 daily puzzles and rooms for up to 16 players are free.</p>
        <div class="card-grid">
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">ONE-TIME PURCHASE</div><div class="card-title">Weekend Party Pass</div><div class="price">$4.99</div><div class="card-meta">72-hour event unlock</div><ul><li>Up to 32 active players in a new room</li><li>Zero hub ad slots</li><li>Seasonal prompts and Gazette crest</li></ul></div>
-         <div class="card card-popular"><div class="card-meta" style="color:var(--gold);font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
+         <section class="card card-popular" id="weekend-pass" aria-labelledby="weekend-title">
+           <div>
+             <h1 id="weekend-title">Weekend Party Pass</h1>
+             <p class="price">$4.99 <span>/ 72 hours</span></p>
+             <p>Hosting 17–32 players? Open a new room with a 72-hour pass.</p>
+             <ul><li>Ad-free lobby and TV stage</li><li>Seasonal prompts and a Gazette crest</li></ul>
+           </div>
+           <div class="pass-stub">
+             <strong>One-Time Payment · No Auto-Renewal · Instant Room Unlock</strong>
+             <p class="card-meta">For new rooms after payment is confirmed.</p>
+             <a class="cta" href="/?pass=weekend">Open Weekend Party Pass — $4.99</a>
+             <p class="card-meta">Pay once in the lobby. No renewal. Rooms for up to 16 stay free.</p>
+             <p class="card-meta">Sign in with Google and pay via Waffo. Use the same browser after checkout.</p>
+           </div>
+         </section>
+         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
          <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED FOR ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Proposed annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
-       <div class="cta-box"><div><strong>Open Host Pass in the lobby</strong><div class="card-meta">Choose Weekend Party Pass and pay via Waffo. Use the same browser after checkout.</div></div><a class="cta" href="/?pass=weekend">Open Host Pass &rarr;</a></div>`
+       </main>
+       <script src="/js/weekend-funnel.js?v=1"></script>`
     );
   }
   if (kind === "privacy") {
@@ -754,7 +771,10 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
        <p>Your display name, avatar, custom decks, daily streaks, and Party Passport live directly in your browser's local storage. You can export or clear them anytime.</p>
        <h2>Ephemeral Live Rooms</h2>
        <p>When you open a 4-letter live room, temporary game state and reconnect tokens are held only to keep devices synchronized and automatically expire after four hours of inactivity.</p>
-       <h2>Host Pass</h2><p>A local preview does not collect payment information. Waffo processes payments and a secure cookie links the purchasing browser to the order. We store order references and payment status for delivery and refunds.</p><h2>Third-Party Trackers</h2>
+       <h2>Host Pass</h2><p>A local preview does not collect payment information. Waffo processes payments and a secure cookie links the purchasing browser to the order. We store order references and payment status for delivery and refunds.</p>
+       <h2>Optional pass analytics</h2>
+       <p>If you allow analytics, we count views and clicks on the Weekend Party Pass card and purchase panel. These counts exclude names, room codes and order details. You can change your choice in Analytics settings. We respect Global Privacy Control and Do Not Track.</p>
+       <h2>Third-Party Trackers</h2>
        <p>CouchLobby ships zero external font CDNs and zero mandatory third-party trackers. Optional ad slots remain collapsed at 0px unless explicitly enabled by an operator.</p>`
     );
   }
@@ -930,6 +950,7 @@ export default {
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    if (url.pathname === "/_funnel") return handleFunnel(request, env);
     if (pathname === "/api/_site/events") {
       return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
     }
@@ -1045,7 +1066,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGuideDetail(origin, guide));
     }
 
-    const isRoomRoute = pathname === "/room" || pathname.startsWith("/room/");
+    const isRoomRoute = /^\/room(?:\/[A-Za-z0-9]{4}(?:\/player)?)?$/i.test(pathname);
     const rulesMatch = /^\/([a-z0-9-]+)\/rules$/i.exec(pathname);
     if (rulesMatch && !isRoomRoute) {
       const game = resolveGame(rulesMatch[1]);
@@ -1053,29 +1074,33 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderGameRulesPage(origin, game));
     }
 
-    // Only application routes can fall through to the SEO-injected game shell.
-    if (env.ASSETS) {
-      const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
-      const isAppRoute =
-        pathname === "/" ||
-        pathname === "/tv" ||
-        pathname === "/play-100.html" ||
-        isRoomRoute ||
-        /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
-        Boolean(matchedGame);
+    // Only recognized app routes get the lobby shell, never an arbitrary asset miss.
+    const matchedGame = pathname === "/" ? undefined : resolveGame(pathname.slice(1));
+    const isAppRoute =
+      pathname === "/" ||
+      pathname === "/tv" ||
+      pathname === "/play-100.html" ||
+      isRoomRoute ||
+      /^\/join\/[A-Za-z0-9]{4}$/i.test(pathname) ||
+      Boolean(matchedGame);
 
-      if (!isAppRoute) {
+    if (!isAppRoute) {
+      if (env.ASSETS) {
         const assetResp = await env.ASSETS.fetch(request);
-        if (assetResp.status === 404) return notFound(request);
-        if (assetResp.ok && isVersionedStatic(pathname, url)) {
-          const headers = new Headers(assetResp.headers);
-          headers.set("cache-control", "public, max-age=31536000, immutable");
-          headers.set("x-couchlobby-version", "15.0.0");
-          return new Response(assetResp.body, { status: assetResp.status, headers });
+        if (assetResp.status !== 404) {
+          if (assetResp.ok && isVersionedStatic(pathname, url)) {
+            const headers = new Headers(assetResp.headers);
+            headers.set("cache-control", "public, max-age=31536000, immutable");
+            headers.set("x-couchlobby-version", "15.0.0");
+            return new Response(assetResp.body, { status: assetResp.status, headers });
+          }
+          return assetResp;
         }
-        return assetResp;
       }
+      return notFound(request);
+    }
 
+    if (env.ASSETS) {
       let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
       if (!appResp.ok) {
         appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
