@@ -10,6 +10,9 @@
     en: ['Would you prefer this page in English?', 'Switch to English', 'Close'],
     es: ['¿Prefieres ver esta página en español?', 'Cambiar a Español', 'Cerrar'],
     de: ['Möchtest du diese Seite auf Deutsch lesen?', 'Zu Deutsch wechseln', 'Schließen'],
+    fr: ['Préférez-vous cette page en français ?', 'Passer en français', 'Fermer'],
+    ja: ['このページを日本語で表示しますか？', '日本語に切り替える', '閉じる'],
+    pt: ['Prefere ver esta página em português?', 'Mudar para Português', 'Fechar'],
   };
   const dismissalKey = 'cl_locale_bar_dismissed';
   let dismissed = false;
@@ -58,7 +61,7 @@
     slot.replaceChildren();
     const lang = (navigator.language || '').toLowerCase().split('-')[0];
     const choice = Array.from(list.querySelectorAll('a')).find(a => a.hreflang === lang);
-    if (dismissed || !choice || choice.hasAttribute('aria-current') || wasDismissed()) return;
+    if (dismissed || !choice || !words[lang] || choice.hasAttribute('aria-current') || wasDismissed()) return;
     const [question, action, close] = words[lang];
     const aside = document.createElement('aside');
     aside.lang = lang;

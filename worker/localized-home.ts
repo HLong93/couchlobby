@@ -8,20 +8,23 @@ export const homes = [
   { lang: 'en', path: '/', name: 'English', label: 'Language', close: 'Close' },
   { lang: 'es', path: '/es/', name: 'Español', label: 'Idioma', close: 'Cerrar' },
   { lang: 'de', path: '/de/', name: 'Deutsch', label: 'Sprache', close: 'Schließen' },
+  { lang: 'fr', path: '/fr/', name: 'Français', label: 'Langue', close: 'Fermer' },
+  { lang: 'ja', path: '/ja/', name: '日本語', label: '言語', close: '閉じる' },
+  { lang: 'pt', path: '/pt/', name: 'Português', label: 'Idioma', close: 'Fechar' },
 ] as const;
-type Language = typeof homes[number]['lang'];
+export type HomeLanguage = typeof homes[number]['lang'];
 
-export function homeAlternates(xml = false): string {
+export function homeAlternates(xml = false, origin = siteOrigin): string {
   const tag = xml ? 'xhtml:link' : 'link';
   return [...homes, { lang: 'x-default', path: '/' }].map(({ lang, path }) =>
-    `<${tag} rel="alternate" hreflang="${lang}" href="${siteOrigin}${path}" />`
+    `<${tag} rel="alternate" hreflang="${lang}" href="${esc(origin + path)}" />`
   ).join('\n');
 }
 
 const localeAssets = `<link rel="stylesheet" href="/css/home-languages.css?v=1">
 <script defer src="/js/home-languages.js?v=2"></script>`;
 
-function switcher(lang: Language): string {
+function switcher(lang: HomeLanguage): string {
   const current = homes.find(home => home.lang === lang)!;
   return `<nav class="cl-languages" aria-label="${current.label}" data-close="${current.close}">
     <details>

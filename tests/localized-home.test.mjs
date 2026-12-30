@@ -14,13 +14,13 @@ const load = (path, options = {}, env = { ASSETS: assets }, origin = site) =>
   worker.fetch(new Request(origin + path, options), env)
 
 // Independent release inventory: deleting a locale must not silently turn a
-// three-way symmetry test into a passing two-way symmetry test.
-const paths = { en: '/', es: '/es/', de: '/de/' }
+// six-way symmetry test into a passing smaller symmetry test.
+const paths = { en: '/', es: '/es/', de: '/de/', fr: '/fr/', ja: '/ja/', pt: '/pt/' }
 const expected = Object.entries({ ...paths, 'x-default': '/' }).map(([lang, path]) => [lang, site + path])
 const links = html => Array.from(html.matchAll(/<(?:xhtml:)?link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g), m => m.slice(1))
 const canonicals = html => Array.from(html.matchAll(/<link rel="canonical" href="([^"]+)"/g), m => m[1])
 
-test('each home has a self canonical, the identical four alternates and native navigation before JS', async () => {
+test('each home has a self canonical, the identical seven alternates and native navigation before JS', async () => {
   for (const [lang, path] of Object.entries(paths)) {
     const response = await load(path)
     assert.equal(response.status, 200)
@@ -29,11 +29,19 @@ test('each home has a self canonical, the identical four alternates and native n
     assert.match(html, new RegExp(`<html lang="${lang}"`))
     assert.deepEqual(canonicals(html), [site + path])
     assert.deepEqual(links(html.split('</head>')[0]), expected)
-    const nav = html.match(/<nav class="cl-languages"[^>]*>([\s\S]*?)<\/nav>/)[1]
-    const anchors = Array.from(nav.matchAll(/<a lang="(\w+)" hreflang="\1"[^>]*href="([^"]+)"([^>]*)>([^<]+)<\/a>/g))
-    assert.deepEqual(anchors.map(m => [m[1], m[2]]), Object.entries(paths))
-    assert.deepEqual(anchors.map(m => m[4]), ['English', 'Español', 'Deutsch'])
-    assert.deepEqual(anchors.filter(m => m[3].includes('aria-current="page"')).map(m => m[1]), [lang])
+    const navMatch = html.match(/<(?:nav|details) class="cl-languages"[^>]*>([\s\S]*?)<\/(?:nav|details)>/)
+    assert.ok(navMatch, path)
+    const anchors = Array.from(navMatch[1].matchAll(/<a ([^>]+)>([^<]+)<\/a>/g)).map(([, attrs, label]) => ({
+      lang: attrs.match(/\blang="(\w+)"/)?.[1],
+      hreflang: attrs.match(/\bhreflang="(\w+)"/)?.[1],
+      href: attrs.match(/\bhref="([^"]+)"/)?.[1],
+      current: attrs.includes('aria-current="page"'),
+      label,
+    }))
+    assert.deepEqual(anchors.map(a => [a.lang, a.href]), Object.entries(paths))
+    assert.deepEqual(anchors.map(a => a.hreflang), Object.keys(paths))
+    assert.deepEqual(anchors.map(a => a.label), ['English', 'Español', 'Deutsch', 'Français', '日本語', 'Português'])
+    assert.deepEqual(anchors.filter(a => a.current).map(a => a.lang), [lang])
     assert.doesNotMatch(html, /http-equiv="refresh"/i)
     for (const headers of [{ 'accept-language': 'de-DE', 'user-agent': 'Googlebot' },
       { 'accept-language': 'es-MX', cookie: '__Host-siteLang=es', 'user-agent': 'Browser' }]) {
@@ -80,7 +88,7 @@ test('native landing copy: one H1, eight visible Q&As in JSON-LD order and worki
   }
 })
 
-test('sitemap keeps all English games and rules; only three canonical homes have xhtml links', async () => {
+test('sitemap keeps all English games and rules; only six canonical homes have xhtml links', async () => {
   const response = await load('/sitemap.xml', {}, undefined, 'https://preview.example')
   assert.match(response.headers.get('content-type'), /application\/xml/)
   const xml = await response.text()
@@ -93,7 +101,7 @@ test('sitemap keeps all English games and rules; only three canonical homes have
     seen.add(loc.pathname)
     assert.deepEqual(links(entry), Object.values(paths).includes(loc.pathname) ? expected : [], loc.href)
   }
-  assert.equal((xml.match(/<xhtml:link /g) || []).length, 12)
+  assert.equal((xml.match(/<xhtml:link /g) || []).length, 42)
   for (const path of [...Object.values(paths), '/about', '/pricing', '/terms', '/privacy', '/collections', '/guides',
     ...GAMES_REGISTRY.flatMap(g => ['/' + g.slug, '/' + g.slug + '/rules'])]) assert.ok(seen.has(path), path)
   for (const path of seen) {
@@ -108,7 +116,7 @@ test('sitemap keeps all English games and rules; only three canonical homes have
 test('GET and HEAD for unregistered pages never reach assets, redirect, or leak an English lobby', async () => {
   const env = { ASSETS: { fetch: () => assert.fail('unexpected asset lookup') } }
   for (const path of ['/es/nonexistent', '/de/nonexistent', '/de/flash-buzzer', '/es/room/ABCD', '/de/api/room/create',
-    '/es/index.html', '/de/missing.css', '/es', '/de', '/es//', '/DE/', '/es-MX/', '/en/', '/ja/', '/fr/', '/pt/',
+    '/es/index.html', '/de/missing.css', '/es', '/de', '/es//', '/DE/', '/es-MX/', '/en/', '/ja/nonexistent', '/fr/nonexistent', '/pt/nonexistent',
     '//', '//es/', '/%65s/', '/de%2F', '/es%2Fnonexistent', '/og/nonexistent.svg',
     '/zz/missing', '/unregistered', '/es/unknown?join=ABCD']) {
     for (const method of ['GET', 'HEAD']) {

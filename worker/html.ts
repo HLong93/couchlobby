@@ -6,3 +6,7 @@ export function escapeHtml(raw: unknown): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+export function safeJsonLd(obj: unknown): string {
+  return JSON.stringify(obj).replace(/<\//g, "<\\/");
+}

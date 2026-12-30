@@ -16,6 +16,8 @@ import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.
 import { helpCenter, remoteTeams } from "./host-pages.ts";
 import { analyticsConsent, escapeHtml, safeJsonLd } from "./markup.ts";
 import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from "./localized-home.ts";
+import { languages } from "../src/content/lobby-landings.ts";
+import { renderLanding } from "./landing.ts";
 
 export { PartyRoomDO };
 
@@ -107,7 +109,9 @@ const COLLECTIONS: CollectionDef[] = [
 // Only public, known page paths may enter aggregate measurement. In particular,
 // never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
 const EVENT_PATHS = new Set<string>([
-  "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides", "/vs-jackbox/",
+  "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
+  "/vs-jackbox/", "/icebreaker-wheel/", "/help/", "/for-remote-teams/", "/methodology/",
+  "/es/", "/de/", "/fr/", "/ja/", "/pt/",
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
   ...GAMES_REGISTRY.flatMap(game => [`/${game.slug}`, `/${game.slug}/rules`]),
   ...COLLECTIONS.map(collection => `/collections/${collection.slug}`),
@@ -1085,7 +1089,20 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
       }
-      return htmlResponse(request.method === 'HEAD' ? '' : localizedHome(home.lang));
+      if (home.lang === 'es' || home.lang === 'de') {
+        return htmlResponse(request.method === 'HEAD' ? '' : localizedHome(home.lang));
+      }
+      const landing = languages.find(entry => entry.lang === home.lang);
+      if (landing && landing.lang !== 'en') {
+        return htmlResponse(request.method === 'HEAD' ? '' : renderLanding(origin, landing));
+      }
+    }
+    const landingNoSlash = languages.find(entry => entry.lang !== 'en' && url.pathname + '/' === entry.path);
+    if (landingNoSlash && landingNoSlash.lang !== 'en') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return htmlResponse(request.method === 'HEAD' ? '' : renderLanding(origin, landingNoSlash));
     }
     if (url.pathname.startsWith('//') || /^\/(en|es|de|fr|ja|pt)(?:[-_][a-z]{2})?(?:\/|$)/i.test(url.pathname)) {
       return notFound(request);
