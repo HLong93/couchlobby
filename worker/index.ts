@@ -220,7 +220,7 @@ ${staticOnly ? '' : `<template id="analytics-google-tag"><script async src="http
   footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
-  ${staticOnly ? `main{max-width:70ch;margin:32px auto;overflow-wrap:anywhere}main a{color:inherit;text-underline-offset:3px}main h3{margin:0}main .card-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}footer a{display:inline-flex;align-items:center;min-height:44px}` : ''}
+  ${staticOnly ? `main{max-width:70ch;margin:34px auto;overflow-wrap:anywhere}header .nav-links a.cta{background:transparent;color:var(--ink);border:1px solid var(--line)}header .nav-links a.cta:hover{border-color:var(--gold);color:var(--ink)}main a{color:var(--accent);font-weight:600;text-underline-offset:3px}main h2{margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}main h3{margin:0 0 4px}main .card-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:18px 0 22px}main .card{border-radius:18px;padding:18px 20px;border-top:3px solid var(--gold);box-shadow:0 14px 32px -20px rgba(24,19,31,.22)}main .card:first-child{border-top-color:#14563F}footer a{display:inline-flex;align-items:center;min-height:44px}` : ''}
 </style>
 ${staticOnly ? '' : `<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script>`}</head>
 <body>
