@@ -9,6 +9,8 @@ import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
+import { methodology, METHODOLOGY_PATH } from "../src/content/methodology.ts";
+import { icebreakerResponse, ICEBREAKER_PATH } from "./icebreaker.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
 import { escapeHtml } from "./html.ts";
@@ -149,11 +151,12 @@ function pageLayout(
   ogImage: string,
   jsonLd: unknown[],
   bodyHtml: string,
-  options?: { localTool?: { css: string; script: string }; stylesheet?: string; hostPage?: "help" | "teams" }
+  options?: { localTool?: { css: string; script: string }; stylesheet?: string; hostPage?: "help" | "teams"; staticOnly?: boolean }
 ): string {
   const localTool = options?.localTool;
   const stylesheet = options?.stylesheet;
   const hostPage = options?.hostPage;
+  const staticOnly = Boolean(options?.staticOnly);
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -173,7 +176,7 @@ function pageLayout(
 <meta name="twitter:description" content="${escapeHtml(description)}" />
 <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
 ${ldTags}
-${localTool ? '' : `<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
+${localTool || staticOnly ? '' : `<template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
   <script defer src="/clarity-consent.js?v=20261230pass" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>`}
 <style>
   :root{--bg:#F6F0E6;--ink:#1D1916;--muted:#5B524A;--card:#FFFBF5;--line:rgba(29,25,22,.12);--accent:#A82820;--accent-ink:#FFFDF8;--gold:#B8862B;}
@@ -215,11 +218,12 @@ ${localTool ? '' : `<template id="analytics-google-tag"><script async src="https
   footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:.84rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
+  ${staticOnly ? `main{max-width:70ch;margin:34px auto;overflow-wrap:anywhere}header .nav-links a.cta{background:transparent;color:var(--ink);border:1px solid var(--line)}header .nav-links a.cta:hover{border-color:var(--gold);color:var(--ink)}main a{color:var(--accent);font-weight:600;text-underline-offset:3px}main h2{margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}main h3{margin:0 0 4px}main .card-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:18px 0 22px}main .card{border-radius:18px;padding:18px 20px;border-top:3px solid var(--gold);box-shadow:0 14px 32px -20px rgba(24,19,31,.22)}main .card:first-child{border-top-color:#14563F}footer a{display:inline-flex;align-items:center;min-height:44px}` : ''}
 </style>
 ${stylesheet ? `<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="${escapeHtml(stylesheet)}">` : ""}
 ${hostPage ? '<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="/css/host-pages.css?v=2">' : ""}
 ${hostPage === "help" ? '<script type="module" src="/js/help.js?v=1"></script>' : ""}
-${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
+${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : staticOnly ? '' : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
 <body>
 <div class="wrap">
   <header>
@@ -239,6 +243,8 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="/about">About</a>
       <a href="/help/">Help center</a>
       <a href="/for-remote-teams/">Remote teams</a>
+      <a href="${METHODOLOGY_PATH}">How rooms work</a>
+      <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -872,6 +878,24 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
   );
 }
 
+function methodologyResponse(origin: string, head: boolean): Response {
+  const url = origin + METHODOLOGY_PATH;
+  const publisher = { "@type": "Organization", "@id": `${origin}/#publisher`, name: "CouchLobby", url: `${origin}/`, email: "hello@couchlobby.com" };
+  const schema = {
+    "@context": "https://schema.org", "@type": "AboutPage", "@id": `${url}#page`,
+    url, name: methodology.title, description: methodology.description, inLanguage: "en",
+    isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "CouchLobby", url: `${origin}/` },
+    publisher, about: { "@id": publisher["@id"] },
+  };
+  const html = pageLayout(methodology.title, methodology.description, url, `${origin}/og/home.svg`, [schema], methodology.body, { staticOnly: true });
+  const response = htmlResponse(html, 200, "public, max-age=300, no-transform");
+  response.headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  response.headers.set("x-content-type-options", "nosniff");
+  response.headers.set("strict-transport-security", "max-age=86400");
+  response.headers.set("referrer-policy", "no-referrer");
+  return head ? new Response(null, { headers: response.headers }) : response;
+}
+
 function renderRobots(origin: string): string {
   return [
     // Keep search agents in the same group so private-path rules still apply.
@@ -902,6 +926,8 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
     { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
+    { loc: origin + METHODOLOGY_PATH, priority: "0.5", freq: "monthly" },
+    { loc: origin + ICEBREAKER_PATH, priority: "0.6", freq: "daily" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
@@ -922,14 +948,13 @@ function renderSitemap(origin: string): string {
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-couchlobby-version": "15.0.0",
-    },
-  });
+  const headers: Record<string, string> = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-couchlobby-version": "15.0.0",
+  };
+  if (status === 404) headers["x-robots-tag"] = "noindex";
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
 function htmlResponse(html: string, status = 200, cache = "public, max-age=300", assetHeaders?: Headers): Response {
@@ -971,7 +996,7 @@ function notFound(request: Request): Response {
     </div></main></body></html>`;
   return new Response(request.method === "HEAD" ? null : html, {
     status: 404, statusText: "Not Found",
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, follow" },
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
   });
 }
 
@@ -1029,6 +1054,15 @@ export default {
     if (new URL(request.url).pathname.startsWith('/metrics/')) return googleGateway(request);
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
+    // Standalone pages have their own CSP. Never add the lobby's analytics allowlist.
+    for (const path of [ICEBREAKER_PATH, METHODOLOGY_PATH]) {
+      if (url.pathname !== path && url.pathname !== path.slice(0, -1)) continue;
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      if (url.pathname !== path) return Response.redirect(url.origin + path + url.search, 308);
+      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD");
+    }
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if (url.pathname === "/_funnel") return handleFunnel(request, env);
     if (pathname === "/api/_site/events") {
