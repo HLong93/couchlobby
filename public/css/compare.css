@@ -1,50 +1,396 @@
+/* CouchLobby vs Jackbox — Grand Game Salon Editorial Comparison Ledger */
+:root {
+  --bg: #F4EFE6;
+  --ink: #18131F;
+  --muted: #564D5E;
+  --card: #FFFDF9;
+  --line: rgba(24, 19, 31, 0.12);
+  --accent: #9E2119;
+  --accent-ink: #FFFDF8;
+  --gold: #9A6414;
+  --brass: #B8862B;
+  --brass-edge: rgba(184, 134, 43, 0.46);
+  --felt: linear-gradient(155deg, #165D45 0%, #0D392B 100%);
+  --col-cl: rgba(20, 86, 63, 0.045);
+  --band-bg: #EFE7D8;
+  --cta-bg: linear-gradient(180deg, #C73424 0%, #9A1E21 100%);
+  --cta-shadow: inset 0 1px 0 rgba(255, 232, 212, 0.34), inset 0 -2px 0 rgba(74, 12, 10, 0.42),
+    0 12px 24px -10px rgba(154, 30, 33, 0.50);
+  --ledger-shadow: 0 22px 48px -22px rgba(24, 19, 31, 0.18), 0 3px 10px -4px rgba(24, 19, 31, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0D0914;
+    --ink: #F9F3EA;
+    --muted: #C0B4CB;
+    --card: #1A1228;
+    --line: rgba(249, 243, 234, 0.13);
+    --accent: #C73424;
+    --accent-ink: #FFFDF8;
+    --gold: #F4C35C;
+    --brass: #F4C35C;
+    --brass-edge: rgba(244, 195, 92, 0.42);
+    --felt: linear-gradient(155deg, #165B43 0%, #0B3124 100%);
+    --col-cl: rgba(244, 195, 92, 0.045);
+    --band-bg: #231935;
+    --cta-bg: linear-gradient(180deg, #CF3B2A 0%, #9E211E 100%);
+    --cta-shadow: inset 0 1px 0 rgba(255, 232, 212, 0.30), inset 0 -2px 0 rgba(68, 10, 8, 0.48),
+      0 14px 28px -10px rgba(0, 0, 0, 0.60);
+    --ledger-shadow: 0 28px 60px -20px rgba(4, 2, 10, 0.80);
+  }
+}
+
+body {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 76% 42% at 20% 0%, rgba(244, 195, 92, 0.10) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+.wrap { max-width: 980px; padding: 20px 24px 64px; }
+
+.brand,
+h1,
+h2,
+.compare caption,
+.pass-stub .price {
+  font-family: "Fraunces", Georgia, "Iowan Old Style", serif;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  letter-spacing: -0.024em;
+}
+
+.brand { font-size: 1.4rem; }
+
+/* Keep header Open Lobby quiet so Start a free room owns focal priority */
+header { padding: 6px 0 18px; gap: 12px 18px; }
+header .nav-links { gap: 16px; }
+header .nav-links a { font-size: 0.9rem; }
+
+header .nav-links a.cta,
+header .nav-links a.cta:hover {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+header .nav-links a.cta:hover {
+  border-color: var(--brass);
+  background: rgba(184, 134, 43, 0.08);
+}
+
+/* Hero Spread */
 .compare .host-choice {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 15rem;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
   align-items: center;
-  gap: 2rem;
-  padding: 2.4rem 0 1rem;
+  gap: 2.2rem;
+  padding: 2.1rem 0 1.4rem;
 }
-.compare .kicker { margin-top: 0; color: var(--muted); }
-.compare h1 { text-wrap: balance; }
-.compare a:not(.cta) { color: inherit; text-underline-offset: .18em; }
-.host-actions { display: flex; gap: .65rem; flex-wrap: wrap; }
-.host-actions button { border: none; font-family: inherit; line-height: inherit; cursor: pointer; }
-.host-actions .cta:hover { text-decoration: underline; text-underline-offset: .2em; }
+
+/* Warm conversational attribution instead of generic tracked ALL-CAPS eyebrow */
+.compare .kicker {
+  margin-top: 0;
+  margin-bottom: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--gold);
+}
+
+.compare h1 {
+  font-size: clamp(2rem, 3.8vw, 2.85rem);
+  line-height: 1.1;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+
+.compare .lead {
+  font-size: 1.04rem;
+  line-height: 1.6;
+  max-width: 54ch;
+  margin-bottom: 22px;
+}
+
+.compare h2 {
+  font-size: clamp(1.38rem, 2.5vw, 1.68rem);
+  margin: 38px 0 12px;
+}
+
+.compare p { max-width: 68ch; }
+.compare a:not(.cta) { color: inherit; text-underline-offset: 0.2em; text-decoration-color: var(--brass-edge); }
+.compare a:not(.cta):hover { color: var(--gold); }
+
+.host-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+
+.host-actions button.cta,
+.host-actions a.cta {
+  min-height: 48px;
+  padding: 11px 22px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 750;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: transform 130ms ease, filter 130ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.host-actions button.cta {
+  background: var(--cta-bg);
+  color: #FFFDF8;
+  border: 1px solid rgba(255, 226, 204, 0.28);
+  box-shadow: var(--cta-shadow);
+}
+
+.host-actions button.cta:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+.host-actions button.cta:active { transform: translateY(1px); }
+
+.host-actions .cta-ghost,
+.host-actions .cta-ghost:hover {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px -8px rgba(24, 19, 31, 0.14);
+}
+
+.host-actions .cta-ghost:hover {
+  border-color: var(--brass);
+  text-decoration: none;
+}
+
+/* Emerald Parlor Baize & Brass Pass Ticket Stub (kills garish flat yellow #f6cf79) */
 .pass-stub {
-  background: #f6cf79;
-  color: #301d18;
-  border-radius: .9rem;
-  padding: 1.25rem;
-  box-shadow: inset 0 0 0 4px #f6cf79, inset 0 0 0 5px #8f551d;
-  font-size: .92rem;
+  position: relative;
+  background:
+    radial-gradient(ellipse 95% 65% at 15% 0%, rgba(244, 195, 92, 0.18) 0%, transparent 65%),
+    var(--felt);
+  color: #FFF8EC;
+  border: 1.5px solid var(--brass-edge);
+  border-radius: 20px;
+  padding: 22px 22px 20px;
+  box-shadow:
+    inset 0 0 0 3px rgba(244, 195, 92, 0.11),
+    0 22px 44px -18px rgba(10, 42, 31, 0.56);
+  font-size: 0.9rem;
   line-height: 1.5;
+  overflow: hidden;
 }
-.pass-stub small { font: 600 .92rem system-ui, sans-serif; }
-.pass-stub p { margin-bottom: .85rem; }
-.pass-stub div:last-child { padding-top: .85rem; border-top: 1px dashed currentColor; }
+
+.pass-stub strong {
+  display: block;
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  font-size: 1.08rem;
+  color: #FFF9EE;
+}
+
+.pass-stub .price {
+  color: #F6CC6A;
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 10px;
+}
+
+.pass-stub small {
+  color: rgba(255, 248, 236, 0.80);
+  font: 600 0.88rem "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.pass-stub p {
+  margin: 0 0 14px;
+  color: rgba(255, 248, 236, 0.90);
+}
+
+.pass-stub div:last-child {
+  position: relative;
+  padding-top: 13px;
+  border-top: 1.5px dashed rgba(244, 195, 92, 0.45);
+  color: rgba(255, 248, 236, 0.88);
+  font-size: 0.86rem;
+}
+
+/* Salon Comparison Ledger */
 .compare table {
   width: 100%;
   table-layout: fixed;
+  border-collapse: separate;
   border-spacing: 0;
-  margin: 1.5rem 0 .75rem;
+  margin: 1.75rem 0 0.9rem;
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  border: 1.5px solid var(--brass-edge);
+  border-radius: 20px;
+  box-shadow: var(--ledger-shadow);
   overflow: hidden;
   text-align: left;
 }
-.compare caption { font: bold 1.3rem Georgia, serif; text-align: left; margin-bottom: 1rem; }
-.compare th, .compare td { padding: .9rem 1.2rem; vertical-align: top; overflow-wrap: anywhere; }
-.compare thead { background: #35213c; color: #fffaf3; }
-.compare tbody th { border-top: 1px solid var(--line); padding-bottom: 0; color: var(--muted); font-size: .9rem; }
-.compare td + td { border-left: 1px solid var(--line); }
-.compare details { border-bottom: 1px solid var(--line); }
-.compare summary { padding: .85rem 0; cursor: pointer; font-weight: 650; }
-.compare .disclosure { margin-top: 2rem; }
-@media (max-width: 44rem) {
-  .compare .host-choice { grid-template-columns: 1fr; gap: 1.25rem; padding-top: 1.4rem; }
-  .pass-stub { padding: 1rem; }
-  .compare table { font-size: .92rem; line-height: 1.45; }
-  .compare th, .compare td { padding: .75rem .6rem; }
+
+.compare caption {
+  font-size: 1.38rem;
+  font-weight: 700;
+  text-align: left;
+  margin-bottom: 12px;
+  color: var(--ink);
+}
+
+.compare th,
+.compare td {
+  padding: 1rem 1.3rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.compare thead th {
+  background: #1B132A;
+  color: #FFF9EE;
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  font-size: 1.08rem;
+  font-weight: 700;
+  padding: 1.05rem 1.3rem;
+  border-bottom: 1px solid rgba(244, 195, 92, 0.25);
+}
+
+.compare thead th:first-child {
+  background: linear-gradient(155deg, #165D45 0%, #0E3C2D 100%);
+  color: #FFF9EE;
+  box-shadow: inset 0 3px 0 #F4C35C;
+  border-top-left-radius: 18px;
+}
+
+.compare thead th:last-child {
+  border-top-right-radius: 18px;
+}
+
+.compare tbody th {
+  background: var(--band-bg);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 750;
+  padding: 0.68rem 1.3rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.compare tbody td {
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.compare tbody td:first-child {
+  background: var(--col-cl);
+  font-weight: 500;
+}
+
+.compare td + td {
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* Tactile FAQ Accordion */
+.compare details {
+  border-top: 1px solid var(--line);
+}
+.compare details:last-of-type { border-bottom: 1px solid var(--line); }
+
+.compare summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+
+.compare summary::-webkit-details-marker { display: none; }
+
+.compare summary::after {
+  content: "+";
+  color: var(--brass);
+  font: 600 1.35rem/1 "Plus Jakarta Sans", system-ui, sans-serif;
+  flex-shrink: 0;
+}
+
+.compare details[open] summary::after { content: "−"; }
+.compare summary:hover { color: var(--gold); }
+.compare details p { padding: 0 0 16px; color: var(--muted); }
+
+.compare .disclosure {
+  margin-top: 2.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  max-width: 72ch;
+}
+
+@media (max-width: 48rem) {
+  .wrap { padding: 12px 14px 44px; }
+
+  header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 4px 0 12px;
+  }
+  .brand { font-size: 1.24rem; }
+  header .nav-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+  header .nav-links a { font-size: 0.78rem; white-space: nowrap; }
+  header .nav-links a.cta,
+  header .nav-links a.cta:hover { padding: 4px 9px; font-size: 0.76rem; }
+  header .nav-links a.purchase-nav { min-height: 30px; padding: 0 9px; font-size: 0.76rem; }
+
+  .compare .host-choice {
+    grid-template-columns: 1fr;
+    gap: 1.35rem;
+    padding: 1.2rem 0 0.8rem;
+  }
+  .compare h1 { font-size: clamp(1.75rem, 7.2vw, 2.3rem); }
+  .compare .lead { font-size: 0.96rem; margin-bottom: 16px; }
+  .host-actions button.cta,
+  .host-actions a.cta { padding: 10px 15px; font-size: 0.9rem; }
+  .pass-stub { padding: 18px; border-radius: 18px; }
+  .pass-stub .price { font-size: 1.95rem; }
+
+  .compare table { font-size: 0.88rem; line-height: 1.48; border-radius: 16px; }
+  .compare thead th { font-size: 0.94rem; padding: 0.8rem 0.75rem; }
+  .compare thead th:first-child { border-top-left-radius: 14px; }
+  .compare thead th:last-child { border-top-right-radius: 14px; }
+  .compare tbody th { font-size: 0.82rem; padding: 0.55rem 0.75rem; }
+  .compare tbody td { font-size: 0.86rem; padding: 0.75rem 0.75rem; }
+}
+
+@media (max-width: 24rem) {
+  .compare table { font-size: 0.82rem; }
+  .compare thead th,
+  .compare tbody th,
+  .compare tbody td { padding: 0.65rem 0.55rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .host-actions button.cta,
+  .host-actions a.cta,
+  header .nav-links a.cta { transition: none; }
+  .host-actions button.cta:hover,
+  .host-actions button.cta:active { transform: none; }
 }

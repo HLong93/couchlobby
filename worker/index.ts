@@ -219,7 +219,7 @@ ${ldTags}
   footer a{color:var(--muted);text-decoration:none;margin-right:12px;}
   footer a:hover{color:var(--ink);}
 </style>
-${stylesheet ? `<link rel="stylesheet" href="${escapeHtml(stylesheet)}">` : ""}
+${stylesheet ? `<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="${escapeHtml(stylesheet)}">` : ""}
 <link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=3"></script></head>
 <body>
 <div class="wrap">
