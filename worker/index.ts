@@ -18,6 +18,7 @@ import { analyticsConsent, escapeHtml, safeJsonLd } from "./markup.ts";
 import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from "./localized-home.ts";
 import { languages } from "../src/content/lobby-landings.ts";
 import { renderLanding } from "./landing.ts";
+import { featuredGames, gameIndex, lobbyIndex } from "./game-index.ts";
 
 export { PartyRoomDO };
 
@@ -338,15 +339,16 @@ function renderOgSvg(origin: string, slug: string): string {
 </svg>`;
 }
 
-function injectAppSeo(html: string, origin: string, game?: GameDefinition): string {
+function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: GameDefinition): string {
   const isHome = !game;
+  const pick = featuredGames.find(entry => entry.slug === game?.slug);
   const slug = game ? game.slug : "home";
   const canonical = isHome ? `${origin}/` : `${origin}/${encodeURIComponent(game.slug)}`;
   const title = isHome
-    ? "CouchLobby — 100 Free Browser Party Games & Daily Puzzles"
+    ? `CouchLobby — ${GAMES_REGISTRY.length} Free Browser Party Games & Daily Puzzles`
     : (game.seoTitle || `${game.name} — Free Online Party Game | CouchLobby`);
   const description = isHome
-    ? "Play 100 original, family-safe browser party games and 8 daily brain puzzles with live multi-device room sync, TV mode, and zero downloads."
+    ? `Choose from ${GAMES_REGISTRY.length} free browser games, including eight daily puzzles. Share one phone or join a live room for word games, trivia and team challenges. No download needed.`
     : (game.seoDescription || game.tagline || `Play ${game.name} free in your browser.`);
   const ogImage = `${origin}/og/${encodeURIComponent(slug)}.svg`;
 
@@ -354,18 +356,19 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     ? [
         { "@context": "https://schema.org", "@type": "WebSite", name: "CouchLobby", url: `${origin}/`, description },
         { "@context": "https://schema.org", "@type": "Organization", name: "CouchLobby", url: `${origin}/`, logo: `${origin}/og/home.svg` },
-        {
+        ...(isLobby ? [{
           "@context": "https://schema.org",
           "@type": "ItemList",
-          name: "CouchLobby 100 Free Browser Party Games",
-          numberOfItems: GAMES_REGISTRY.length,
-          itemListElement: GAMES_REGISTRY.slice(0, 25).map((g, idx) => ({
+          name: "Six games to try first",
+          numberOfItems: featuredGames.length,
+          itemListElement: featuredGames.map(({ game: g, summary }, idx) => ({
             "@type": "ListItem",
             position: idx + 1,
             name: g.name,
+            description: summary,
             url: `${origin}/${encodeURIComponent(g.slug)}`,
           })),
-        },
+        }] : []),
       ]
     : [
         {
@@ -376,6 +379,7 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
           url: canonical,
           image: ogImage,
           gamePlatform: "Web Browser",
+          gameTip: { "@type": "CreativeWork", url: `${canonical}/rules` },
           applicationCategory: "Game",
           operatingSystem: "Any",
           offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
@@ -420,8 +424,8 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
     ? GAMES_REGISTRY.filter((g) => g.engine === game.engine && g.slug !== game.slug).slice(0, 8)
     : [];
 
-  const noscriptHtml = isHome
-    ? `<noscript class="cl-seo-noscript"><p>${escapeHtml(description)}</p><nav><a href="/vs-jackbox/">CouchLobby vs Jackbox</a> <a href="/collections">Collections</a> <a href="/guides">Party Guides</a> <a href="/help/">Help center</a> <a href="/for-remote-teams/">Remote teams</a> <a href="/pricing">Host Pass</a> <a href="/about">About</a></nav><ul>${GAMES_REGISTRY.slice(0, 20).map((g) => `<li><a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a> — ${escapeHtml(g.tagline)}</li>`).join("")}</ul></noscript>`
+  const noscriptHtml = !game || pick
+    ? ""
     : `<noscript class="cl-seo-noscript"><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</noscript>`;
 
   let out = html;
@@ -444,31 +448,18 @@ function injectAppSeo(html: string, origin: string, game?: GameDefinition): stri
   }
 
   out = out.replace(/<\/head>/i, `${metaTags}\n</head>`);
-  // Hydration replaces the lobby or play area. Keep one real heading outside
-  // noscript and retain the same #gameTitle mount for in-app navigation.
+  // Only the public lobby gets the index, not TV, invite or payment flows.
+  // lobby.js replaces these children when it renders the lobby or game engine.
   if (!game) {
-    return out.replace('<main id="lobbyView"></main>', `<main id="lobbyView"><h1>CouchLobby — 100 Free Browser Party Games</h1>${noscriptHtml}</main>`);
+    const content = isLobby ? lobbyIndex() : '<h1>CouchLobby — 100 Free Browser Party Games</h1>';
+    return out.replace('<main id="lobbyView"></main>', () => `<main id="lobbyView">${content}</main>`);
   }
   out = out.replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
     .replace('id="stageView" style="display:none;"', 'id="stageView"');
-  if (game.slug === "category-sprint") {
-    // The game takes over playArea. Until then the actual heading and rules
-    // are readable even when scripts have not loaded.
-    const steps = (game.howToPlay ?? []).map(step => `<li>${escapeHtml(step)}</li>`).join("");
-    const tips = (game.tips ?? []).map(tip => `<p>${escapeHtml(tip)}</p>`).join("");
-    out = out.replace('<div id="playArea"></div>', `<div id="playArea">
-        <p>${escapeHtml(game.tagline)}</p>
-        <noscript><p>Turn on JavaScript to roll a letter and play with the timer.</p></noscript>
-        <h2>How to play a round</h2><ol>${steps}</ol>
-        <h2>Which answers count?</h2>${tips}
-        <p>${escapeHtml(game.exampleRound.setup)} ${escapeHtml(game.exampleRound.samplePrompts.join(" "))}</p>
-        <h2>Play another round</h2><p>${escapeHtml(game.exampleRound.outcome)}</p>
-        <p><a href="/category-sprint/rules">Category Sprint rules</a></p>
-      </div>`);
-  } else {
-    out = out.replace('<div id="playArea"></div>', `<div id="playArea">${noscriptHtml}</div>`);
-  }
-  return out;
+  const content = pick
+    ? gameIndex(pick, `${formatPlayersEn(game)} · ${formatDurationEn(game)}`, related)
+    : noscriptHtml;
+  return out.replace('<div id="playArea"></div>', () => `<div id="playArea">${content}</div>`);
 }
 
 function describeRules(game: GameDefinition): string {
@@ -1339,7 +1330,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         const rawHtml = await appResp.text();
         const isLobby = home?.lang === "en" &&
           !["join", "tv", "host", "game", "room", "tab", "pass", "waffo", "play", "solo"].some(key => url.searchParams.has(key));
-        const injected = injectAppSeo(rawHtml, isLobby ? siteOrigin : origin, matchedGame);
+        const injected = injectAppSeo(rawHtml, isLobby ? siteOrigin : origin, isLobby, matchedGame);
         const response = htmlResponse(
           isLobby ? withHomeLanguages(injected) : injected,
           200,

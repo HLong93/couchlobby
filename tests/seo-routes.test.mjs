@@ -61,10 +61,20 @@ test('room and join links retain the app shell without indexing or caching; game
     assert.equal(response.status, 200, path)
     assert.match(response.headers.get('cache-control'), /no-store/)
     assert.equal(response.headers.get('x-robots-tag'), 'noindex')
-    assert.match(await response.text(), /id="roomView"/)
+    const html = await response.text()
+    assert.match(html, /id="roomView"/)
+    assert.doesNotMatch(html, /<article class="cl-game-index"|"@type":"ItemList"/)
   }
   assert.equal((await load('/tv')).status, 200)
   assert.match(await (await load('/quiz-showdown')).text(), /rel="canonical" href="https:\/\/couchlobby.com\/relay-trivia"/)
+})
+
+test('the public game index survives campaign links but stays out of special app views', async () => {
+  const index = /<article class="cl-game-index"/
+  assert.match(await (await load('/?utm_source=directory')).text(), index)
+  for (const path of ['/tv', '/?tab=room', '/?game=word-mole', '/?pass=weekend', '/?waffo=return']) {
+    assert.doesNotMatch(await (await load(path)).text(), index, path)
+  }
 })
 
 test('room creation, info and WS dispatch retain their API boundaries and server-side pass check', async () => {
