@@ -12,7 +12,7 @@ import guidesData from "../src/content/guides-data.ts";
 import { methodology, METHODOLOGY_PATH } from "../src/content/methodology.ts";
 import { icebreakerResponse, ICEBREAKER_PATH } from "./icebreaker.ts";
 import type { GameDefinition } from "../src/types.ts";
-import { handleFunnel, handleSiteEvent, type SiteEventEnv } from "./site-events.ts";
+import { handleFunnel, handleSiteEvent, resolveSiteVersionId, type SiteEventEnv } from "./site-events.ts";
 import { helpCenter, remoteTeams } from "./host-pages.ts";
 import { analyticsConsent, escapeHtml, safeJsonLd } from "./markup.ts";
 import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from "./localized-home.ts";
@@ -876,7 +876,35 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
   );
 }
 
-function methodologyResponse(origin: string, head: boolean): Response {
+const DEFAULT_SITE_VERSION_ID = "ver_cl_b2";
+
+function htmlSiteVersionId(env: WorkerEnv): string {
+  return resolveSiteVersionId(env) ?? DEFAULT_SITE_VERSION_ID;
+}
+
+function stampSiteVersion(html: string, versionId: string): string {
+  return html.replace(/<html\b([^>]*)>/i, (match, attrs: string) =>
+    /\bdata-shipsite-version-id=/i.test(attrs)
+      ? match
+      : `<html${attrs} data-shipsite-version-id="${escapeHtml(versionId)}">`
+  );
+}
+
+async function withSiteVersion(response: Response, env: WorkerEnv, isHead: boolean): Promise<Response> {
+  if (isHead || response.status !== 200) return response;
+  if (!/^text\/html(?:;|$)/i.test(response.headers.get("content-type") || "")) return response;
+  const html = await response.text();
+  if (!html) return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(stampSiteVersion(html, htmlSiteVersionId(env)), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function methodologyResponse(origin: string, head: boolean, env: WorkerEnv): Response {
   const url = origin + METHODOLOGY_PATH;
   const publisher = { "@type": "Organization", "@id": `${origin}/#publisher`, name: "CouchLobby", url: `${origin}/`, email: "hello@couchlobby.com" };
   const schema = {
@@ -885,7 +913,10 @@ function methodologyResponse(origin: string, head: boolean): Response {
     isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "CouchLobby", url: `${origin}/` },
     publisher, about: { "@id": publisher["@id"] },
   };
-  const html = pageLayout(methodology.title, methodology.description, url, `${origin}/og/home.svg`, [schema], methodology.body, { staticOnly: true });
+  const html = stampSiteVersion(
+    pageLayout(methodology.title, methodology.description, url, `${origin}/og/home.svg`, [schema], methodology.body, { staticOnly: true }),
+    htmlSiteVersionId(env)
+  );
   const response = htmlResponse(html, 200, "public, max-age=300, no-transform");
   response.headers.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   response.headers.set("x-content-type-options", "nosniff");
@@ -1064,14 +1095,15 @@ export default {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }
       if (url.pathname !== path) return Response.redirect(url.origin + path + url.search, 308);
-      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD");
+      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD", env);
     }
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if (url.pathname === "/_funnel") return handleFunnel(request, env);
     if (pathname === "/api/_site/events") {
       return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
     }
-    const response = await serveSite(request, env, url, pathname);
+    const served = await serveSite(request, env, url, pathname);
+    const response = await withSiteVersion(served, env, request.method === "HEAD");
     if (url.origin !== siteOrigin || pathname.startsWith("/api/") || response.status === 101) {
       return response;
     }

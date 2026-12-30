@@ -98,7 +98,9 @@
         props.reason = details.reason;
       }
       if (probe) props.probe = 1;
-      const version = root.__SHIPSITE_EVENT_VERSION__ || document.querySelector('meta[name="shipsite-version"]')?.content;
+      const version = root.__SHIPSITE_EVENT_VERSION__ ||
+        document.documentElement?.dataset?.shipsiteVersionId ||
+        document.querySelector('meta[name="shipsite-version"]')?.content;
       if (typeof version === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(version)) props.site_version_id = version;
       if (!root.__shipsiteEvents) root.__shipsiteEvents = [];
       if (Array.isArray(root.__shipsiteEvents)) root.__shipsiteEvents.push({ name, path, at: new Date().toISOString() });

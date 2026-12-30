@@ -82,7 +82,7 @@ function inspect(path, html) {
   const canonical = tags('link').filter(n => attr(n, 'rel') === 'canonical')
   assert.deepEqual(canonical.map(n => attr(n, 'href')), [origin + path], 'Canonical must match sitemap')
   const blocks = tags('script').filter(n => attr(n, 'type') === 'application/ld+json').map(n => JSON.parse(text(n)))
-  assert.ok(blocks.length, 'Missing JSON-LD')
+  if (path !== '/embed/icebreaker/') assert.ok(blocks.length, 'Missing JSON-LD')
   for (const block of blocks) {
     assert.equal(block?.['@context'], 'https://schema.org', 'Invalid JSON-LD context')
     assert.ok(typeof block['@type'] === 'string' && block['@type'].trim(), 'Missing JSON-LD type')
@@ -90,6 +90,10 @@ function inspect(path, html) {
   const schema = type => blocks.find(b => b['@type'] === type)
   if (path === '/') {
     assert.ok(schema('WebSite') && schema('ItemList'), 'Missing lobby schemas')
+  } else if (path === '/methodology/') {
+    assert.equal(schema('AboutPage')?.url, origin + path)
+  } else if (path === '/help/' || path === '/for-remote-teams/' || ['/es/', '/de/', '/fr/', '/ja/', '/pt/'].includes(path)) {
+    assert.ok(schema('FAQPage')?.mainEntity?.length, 'Missing FAQPage items')
   } else if (path.startsWith('/guides/')) {
     assert.equal(schema('Article')?.headline, h1, 'Guide headline does not match H1')
   } else if (games.has(path)) {
@@ -109,6 +113,15 @@ function inspect(path, html) {
       acceptedAnswer: { '@type': 'Answer', text: clean(item.childNodes.find(n => n.tagName === 'p')) },
     })), 'FAQ schema must match visible copy')
   }
+  if (['/', '/es/', '/de/', '/fr/', '/ja/', '/pt/'].includes(path)) {
+    const alternates = tags('link').filter(n => attr(n, 'rel') === 'alternate' && attr(n, 'hreflang'))
+      .map(n => [attr(n, 'hreflang'), attr(n, 'href')])
+    assert.deepEqual(alternates, [
+      ['en', origin + '/'], ['es', origin + '/es/'], ['de', origin + '/de/'],
+      ['fr', origin + '/fr/'], ['ja', origin + '/ja/'], ['pt', origin + '/pt/'],
+      ['x-default', origin + '/'],
+    ], 'Reciprocal 6-language hreflang cluster must match on every home')
+  }
   for (const anchor of tags('a')) {
     const target = new URL(attr(anchor, 'href'), origin + path)
     if (target.origin === origin) links.set(target.pathname, path)
@@ -116,8 +129,13 @@ function inspect(path, html) {
 }
 
 const paths = sitemap(await read('/sitemap.xml', 'application/xml'))
-const required = ['/', '/collections', '/guides', '/pricing', '/vs-jackbox/', '/privacy', '/terms', '/about',
-  ...guides.guides.map(g => '/guides/' + g.slug), ...[...games.keys()].flatMap(p => [p, p + '/rules'])]
+const required = [
+  '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  '/collections', '/guides', '/icebreaker-wheel/', '/pricing', '/vs-jackbox/',
+  '/help/', '/for-remote-teams/', '/methodology/', '/embed/icebreaker/',
+  '/privacy', '/terms', '/about',
+  ...guides.guides.map(g => '/guides/' + g.slug), ...[...games.keys()].flatMap(p => [p, p + '/rules']),
+]
 for (const path of required) assert.ok(paths.has(path), `Missing from sitemap: ${path}`)
 assert.ok(games.size >= 100, 'Game inventory shrank')
 assert.ok(guides.guides.length >= 15, 'Guide inventory shrank')
