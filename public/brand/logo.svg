@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none" role="img" aria-label="CouchLobby Sunlit Linen and Emerald Baize star-diamond brand emblem">
+  <defs>
+    <linearGradient id="cl-linen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFDF9" />
+      <stop offset="100%" stop-color="#F1E9DB" />
+    </linearGradient>
+    <linearGradient id="cl-baize" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#196A4F" />
+      <stop offset="55%" stop-color="#14563F" />
+      <stop offset="100%" stop-color="#0B3326" />
+    </linearGradient>
+    <linearGradient id="cl-brass" x1="18%" y1="10%" x2="82%" y2="90%">
+      <stop offset="0%" stop-color="#FDE9A8" />
+      <stop offset="48%" stop-color="#F4C35C" />
+      <stop offset="100%" stop-color="#C68A24" />
+    </linearGradient>
+  </defs>
+
+  <!-- Sunlit Linen outer plaque -->
+  <rect x="12" y="12" width="488" height="488" rx="96" fill="url(#cl-linen)" />
+  <rect x="16" y="16" width="480" height="480" rx="92" stroke="#B8862B" stroke-opacity="0.46" stroke-width="8" />
+  <rect x="34" y="34" width="444" height="444" rx="76" stroke="#B8862B" stroke-opacity="0.22" stroke-width="3" />
+
+  <!-- Corner brass diamond ornaments -->
+  <path d="M84 68L95 84L84 100L73 84Z" fill="#C99634" fill-opacity="0.65" />
+  <path d="M428 68L439 84L428 100L417 84Z" fill="#C99634" fill-opacity="0.65" />
+  <path d="M84 412L95 428L84 444L73 428Z" fill="#C99634" fill-opacity="0.65" />
+  <path d="M428 412L439 428L428 444L417 428Z" fill="#C99634" fill-opacity="0.65" />
+
+  <!-- Emerald baize tabletop medallion -->
+  <circle cx="256" cy="256" r="184" fill="url(#cl-baize)" stroke="#C68A24" stroke-width="10" />
+  <circle cx="256" cy="256" r="164" stroke="#F4C35C" stroke-opacity="0.42" stroke-width="3.5" stroke-dasharray="10 10" />
+
+  <!-- Sculpted brass four-point star-diamond matching the CouchLobby header emblem -->
+  <path d="M256 112L294 218L400 256L294 294L256 400L218 294L112 256L218 218Z" fill="url(#cl-brass)" stroke="#8A5710" stroke-width="6" stroke-linejoin="round" />
+
+  <!-- Upper-left facet highlight for tactile brass depth -->
+  <path d="M256 126L256 256L222 222Z" fill="#FFF7D6" fill-opacity="0.55" />
+  <path d="M126 256L256 256L222 222Z" fill="#FCE297" fill-opacity="0.38" />
+
+  <!-- Warm ivory center jewel -->
+  <circle cx="256" cy="256" r="28" fill="#FFFDF8" stroke="#9B6615" stroke-width="5" />
+  <circle cx="256" cy="256" r="11" fill="#F4C35C" />
+</svg>

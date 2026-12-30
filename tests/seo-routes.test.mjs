@@ -42,6 +42,17 @@ test('unknown paths never enter the app, even with an HTML asset fallback or no 
   const asset = await load('/js/lobby.js?v=18')
   assert.match(asset.headers.get('cache-control'), /immutable/)
   assert.match((await load('/indexnow-key.txt')).headers.get('content-type'), /^text\/plain/)
+  const logo = await load('/brand/logo.svg')
+  assert.equal(logo.status, 200)
+  assert.match(logo.headers.get('content-type'), /^image\/svg\+xml\b/i)
+  assert.match(logo.headers.get('cache-control'), /public, max-age=86400/)
+  for (const shot of ['/press/couchlobby-home.png', '/press/couchlobby-wheel.png', '/press/couchlobby-pricing.png']) {
+    const res = await load(shot)
+    assert.equal(res.status, 200, shot)
+    assert.equal(res.headers.get('content-type'), 'image/png', shot)
+    assert.match(res.headers.get('cache-control'), /public, max-age=86400/, shot)
+  }
+  assert.equal((await load('/press/missing.png')).status, 404)
 })
 
 test('room and join links retain the app shell without indexing or caching; game alias and TV still work', async () => {
