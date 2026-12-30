@@ -1764,7 +1764,10 @@
       if (!response.ok) throw Error('checkout');
       var data=await response.json();
       var target=new URL(data.redirect);
-      if (target.origin !== 'https://pancake.waffo.ai' || !/^[a-f0-9-]{36}$/.test(data.ref)) throw Error('invalid');
+      if (target.protocol !== 'https:' || target.port || target.username || target.password ||
+         !['waffo.ai', 'waffo.com'].some(domain =>
+           target.hostname === domain || target.hostname.endsWith('.' + domain)) ||
+         !/^[a-f0-9-]{36}$/.test(data.ref)) throw Error('invalid');
       var check=await getPass(data.ref);
       if (check.receiptStatus !== 'pending') {
         reason=tr('Allow first-party cookies and try again.','请允许本站使用 Cookie 后重试。');
