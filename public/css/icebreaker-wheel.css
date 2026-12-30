@@ -1,0 +1,638 @@
+/* CouchLobby Icebreaker Wheel — Grand Parlor Brass Turntable on Emerald Baize Felt */
+:root {
+  --bg: #F4EFE6;
+  --ink: #18131F;
+  --muted: #564D5E;
+  --card: #FFFDF9;
+  --line: rgba(24, 19, 31, 0.12);
+  --accent: #9E2119;
+  --accent-ink: #FFFDF8;
+  --gold: #B8862B;
+  --serif: "Fraunces", Georgia, serif;
+  --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ruby: #A32024;
+  --ruby-hi: #C73424;
+  --felt: #14563F;
+  --felt-deep: #0B3325;
+  --trim: #D9A84E;
+  --brass-ring: rgba(184, 134, 43, 0.44);
+  --placard-bg: #FAF5EC;
+  --placard-edge: rgba(24, 19, 31, 0.09);
+  --stage-shadow: 0 26px 56px -22px rgba(24, 19, 31, 0.24), 0 4px 12px -4px rgba(24, 19, 31, 0.08);
+  --cta-shadow: inset 0 1px 0 rgba(255, 232, 212, 0.34), inset 0 -2px 0 rgba(74, 12, 10, 0.42),
+    0 12px 24px -10px rgba(154, 30, 33, 0.52);
+  --focus-ring: #B87914;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0D0914;
+    --ink: #F9F3EA;
+    --muted: #C0B4CB;
+    --card: #1A1228;
+    --line: rgba(249, 243, 234, 0.13);
+    --accent: #C73424;
+    --accent-ink: #FFFDF8;
+    --gold: #F4C35C;
+    --trim: #F4C35C;
+    --brass-ring: rgba(244, 195, 92, 0.42);
+    --placard-bg: #130D1F;
+    --placard-edge: rgba(244, 195, 92, 0.18);
+    --stage-shadow: 0 32px 68px -20px rgba(4, 2, 10, 0.85), 0 0 0 1px rgba(244, 195, 92, 0.08);
+    --cta-shadow: inset 0 1px 0 rgba(255, 232, 212, 0.30), inset 0 -2px 0 rgba(68, 10, 8, 0.48),
+      0 14px 28px -10px rgba(0, 0, 0, 0.60);
+    --focus-ring: #F4C35C;
+  }
+}
+
+body {
+  font-family: var(--sans);
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 76% 42% at 20% 0%, rgba(244, 195, 92, 0.10) 0%, transparent 72%);
+  background-repeat: no-repeat;
+}
+
+.wrap { max-width: 1140px; padding: 14px 28px 56px; }
+
+header { padding: 6px 0 16px; }
+.nav-links { gap: 20px; }
+
+/* Quiet header Open Lobby pill so Spin the wheel owns primary focus */
+header .nav-links a.cta,
+header .nav-links a.cta:hover {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+header .nav-links a.cta:hover {
+  border-color: var(--gold);
+  background: rgba(184, 134, 43, 0.09);
+}
+
+.brand,
+h1,
+h2,
+#question,
+#clock {
+  font-family: var(--serif);
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+}
+
+.brand { font-size: 1.48rem; letter-spacing: -0.025em; }
+
+[hidden] { display: none !important; }
+.sr, #topics input { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; }
+
+button, input, textarea { color: inherit; font: inherit; }
+button, #topics label, .settings label, summary { cursor: pointer; }
+
+button, #topics label, .settings label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  border: 0;
+  border-radius: 13px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+
+button { background: transparent; padding: 9px 16px; transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease, filter 140ms ease; }
+svg { flex-shrink: 0; }
+button:hover { background: var(--line); }
+
+:focus-visible,
+#topics label:has(:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.intro, .settings, .clock-row, #add div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.intro { margin: 26px 0 20px; }
+
+h1 {
+  font-size: clamp(2.25rem, 4.1vw, 3.45rem);
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  margin: 0 0 8px;
+}
+
+.intro p, .guide p, dialog p, #next p { color: var(--muted); }
+.intro p { margin: 0; font-size: 1.02rem; max-width: 58ch; }
+
+#share {
+  background: var(--card);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 0.88rem;
+  box-shadow: 0 4px 12px -6px rgba(24, 19, 31, 0.14);
+}
+#share:hover { border-color: var(--gold); background: var(--card); }
+
+/* Tactile Parlor Deck Selector Tiles */
+#topics {
+  margin: 0 0 18px;
+  padding: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#topics label {
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 4px 12px -8px rgba(24, 19, 31, 0.14);
+  transition: border-color 150ms ease, background-color 150ms ease, transform 130ms ease, box-shadow 150ms ease;
+}
+
+#topics:not(:disabled) label:hover {
+  border-color: var(--brass-ring);
+  transform: translateY(-1px);
+  background: var(--card);
+}
+
+#topics label:has(:checked),
+#topics:not(:disabled) label:has(:checked):hover {
+  background: linear-gradient(155deg, #176047 0%, #0D3A2B 100%);
+  color: #FFF9EE;
+  border-color: var(--trim);
+  box-shadow: inset 0 0 0 1px rgba(244, 195, 92, 0.28), 0 10px 22px -12px rgba(13, 58, 43, 0.65);
+  transform: none;
+}
+
+#topics label:has(:checked) svg { color: #F6CC6A; }
+#topics:disabled label { cursor: default; opacity: 0.72; }
+#topics:disabled label:has(:checked) { opacity: 1; }
+
+/* Main Game Tabletop Stage */
+.stage {
+  display: grid;
+  grid-template-columns: 46% minmax(0, 1fr);
+  background: var(--card);
+  border: 1.5px solid var(--brass-ring);
+  border-radius: 26px;
+  box-shadow: var(--stage-shadow);
+  overflow: hidden;
+}
+
+/* Left Bay: Emerald Parlor Baize Felt Turntable (zero fake floating star clutter) */
+.table {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 464px;
+  padding: 28px;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(244, 195, 92, 0.16) 0%, rgba(244, 195, 92, 0.04) 44%, transparent 72%),
+    radial-gradient(ellipse 90% 90% at 50% 0%, #19684D 0%, #114734 52%, #0A2E21 100%);
+  box-shadow: inset -1px 0 0 rgba(244, 195, 92, 0.24), inset 0 0 48px rgba(4, 18, 12, 0.45);
+}
+
+/* Subtle architectural brass inlay frame inside the baize felt bay */
+.table::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(244, 195, 92, 0.24);
+  pointer-events: none;
+}
+
+/* Physical Brass & Walnut Spin Wheel */
+.wheel {
+  container-type: inline-size;
+  position: relative;
+  width: min(86%, 388px);
+  aspect-ratio: 1;
+  color: #1B1325;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #4B2C22 0%, #241319 100%);
+  border: 4px solid #2A1619;
+  box-shadow:
+    0 22px 42px -12px rgba(4, 16, 11, 0.72),
+    0 6px 0 #1C0E13,
+    0 0 0 2px rgba(244, 195, 92, 0.56),
+    inset 0 0 0 5px #E6B75A;
+}
+
+#disc {
+  position: absolute;
+  inset: 4.5%;
+  border: 3px solid #F6CC6A;
+  border-radius: 50%;
+  box-shadow: inset 0 0 18px rgba(14, 8, 18, 0.28);
+  transition: transform 680ms cubic-bezier(0.14, 0.84, 0.22, 1);
+}
+
+#disc span {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 44%;
+  width: 12%;
+  height: 50%;
+  transform-origin: 50% 100%;
+  font: 700 5.8cqi/1 var(--serif);
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  text-align: center;
+  padding-top: 6%;
+  letter-spacing: -0.02em;
+}
+
+#disc span:nth-child(odd) { color: #FFF9E8; }
+
+/* Brass Rim Pegs at each slice boundary */
+#disc span::before {
+  content: "";
+  position: absolute;
+  top: -6%;
+  left: 50%;
+  width: 2.3cqi;
+  height: 2.3cqi;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFF4CC 0%, #E7B24B 72%, #8F5D14 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+#disc span::after {
+  content: "·";
+  display: block;
+  font-size: 5.5cqi;
+  line-height: 0.7;
+  margin-top: 2.2cqi;
+  opacity: 0.65;
+}
+
+.hub, .pin {
+  position: absolute;
+  filter: drop-shadow(0 5px 7px rgba(12, 6, 16, 0.52));
+}
+
+.hub { top: 34.5%; left: 34.5%; width: 31%; }
+.pin { width: 12.5%; top: -5.5%; left: 43.75%; }
+
+/* Right Bay: Prompt Placard & Round Console */
+.play {
+  padding: clamp(24px, 3vw, 40px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 16px;
+}
+
+.clock-row { gap: 16px; }
+
+#clock {
+  font-size: clamp(2.15rem, 3.6vw, 3.1rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.progress { display: flex; gap: 7px; flex: 1; }
+
+.progress i {
+  height: 9px;
+  flex: 1;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--trim) var(--left, 100%), var(--line) 0);
+  box-shadow: inset 0 1px 2px rgba(24, 19, 31, 0.14);
+}
+
+#step {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--placard-bg);
+  border: 1px solid var(--placard-edge);
+  white-space: nowrap;
+}
+
+.settings, #pass { color: var(--muted); font-size: 0.88rem; font-weight: 600; }
+
+/* Recessed Parlor Prompt Card */
+.face {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 26px;
+  min-height: 186px;
+  border-radius: 18px;
+  background: var(--placard-bg);
+  border: 1px solid var(--placard-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+#label {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(184, 134, 43, 0.15);
+  color: #7A4E05;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+}
+
+#question {
+  font-size: clamp(1.7rem, 2.7vw, 2.45rem);
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* Tactile Party-Game Controls */
+.controls { display: flex; gap: 9px; flex-wrap: wrap; }
+
+.controls button {
+  min-height: 50px;
+  flex: 1 auto;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.controls button:hover {
+  border-color: var(--brass-ring);
+  background: var(--placard-bg);
+}
+
+.controls button.primary,
+.controls button#pause,
+button.primary {
+  background: linear-gradient(180deg, var(--ruby-hi) 0%, var(--ruby) 100%);
+  color: #FFFDF8;
+  border: 1px solid rgba(255, 226, 204, 0.28);
+  box-shadow: var(--cta-shadow);
+}
+
+.controls button.primary:hover,
+.controls button#pause:hover,
+button.primary:hover {
+  background: linear-gradient(180deg, #D23C2C 0%, #A92327 100%);
+  border-color: rgba(255, 232, 212, 0.42);
+  transform: translateY(-1px);
+}
+
+.controls button.primary:active,
+.controls button#pause:active,
+button.primary:active { transform: translateY(1px); }
+
+#spin {
+  min-height: 56px;
+  font-size: 1.06rem;
+  border-radius: 14px;
+}
+
+.controls button#copy {
+  background: linear-gradient(155deg, #176047 0%, #0D3A2B 100%);
+  color: #FFF9EE;
+  border: 1px solid rgba(244, 195, 92, 0.36);
+}
+
+.controls button#copy:hover {
+  background: linear-gradient(155deg, #1B6E52 0%, #104533 100%);
+  border-color: var(--trim);
+}
+
+#skip[aria-disabled="true"] { opacity: 0.52; cursor: default; }
+#skip[aria-disabled="true"]:hover { border-color: var(--line); background: var(--card); transform: none; }
+
+.settings { margin-top: -2px; }
+.settings label, #edit { font-size: 0.875rem; min-height: 44px; }
+#edit { padding-inline: 10px; gap: 6px; border-radius: 10px; }
+#edit:hover { background: var(--placard-bg); }
+#unique { margin: 0; accent-color: var(--felt); width: 19px; height: 19px; }
+#pass { margin: -4px 0 0; font-size: 0.86rem; }
+
+/* Post-Round Next Steps Parlor Card */
+#next {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin-top: 24px;
+  border: 1.5px solid var(--brass-ring);
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--stage-shadow);
+  overflow: hidden;
+}
+
+#next > div { padding: 26px 28px; display: flex; flex-direction: column; gap: 8px; }
+#next > div:first-child {
+  background: linear-gradient(155deg, #165D45 0%, #0D392B 100%);
+  color: #FFF8EC;
+}
+#next > div:first-child p { color: rgba(255, 248, 236, 0.86); }
+#next > div:first-child .cta {
+  align-self: flex-start;
+  margin-top: 6px;
+  background: #F4C35C;
+  color: #181122;
+}
+#next > div:last-child { border-left: 2px dashed var(--brass-ring); }
+#next h2, dialog h2 { margin-top: 0; margin-bottom: 4px; }
+#next a:not(.cta) { color: var(--gold); text-underline-offset: 4px; font-weight: 750; margin-top: auto; }
+
+/* Editorial Guide & Tactile FAQ Accordion */
+.guide { max-width: 780px; margin: 44px auto 0; }
+.guide h2 { font-size: 1.55rem; line-height: 1.22; margin: 32px 0 12px; }
+.guide h2:first-child { margin-top: 0; }
+
+details {
+  border-top: 1px solid var(--line);
+}
+details:last-of-type { border-bottom: 1px solid var(--line); }
+
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  font-weight: 700;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: "+";
+  color: var(--gold);
+  font: 600 1.35rem/1 var(--sans);
+  flex-shrink: 0;
+}
+details[open] summary::after { content: "−"; }
+summary:hover { color: var(--gold); }
+details p { padding: 0 0 16px; max-width: 66ch; }
+
+/* Dialogs */
+dialog {
+  color: var(--ink);
+  background: var(--card);
+  width: min(540px, 94vw);
+  max-height: 86dvh;
+  border: 1.5px solid var(--brass-ring);
+  padding: 24px;
+  border-radius: 22px;
+  box-shadow: 0 28px 68px rgba(8, 4, 16, 0.56);
+}
+dialog::backdrop { background: rgba(13, 9, 20, 0.72); backdrop-filter: blur(4px); }
+.close { float: right; font-size: 1.5rem; padding: 0 12px; border-radius: 999px; }
+#draft, textarea {
+  padding: 11px 13px;
+  width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+}
+#draft:focus, textarea:focus { border-color: var(--gold); }
+#list { max-height: 32dvh; overflow: auto; overflow-wrap: anywhere; margin-top: 14px; }
+#list button { text-decoration: underline; color: var(--ruby); }
+#error { font-weight: 700; color: var(--ruby); margin-top: 6px; }
+
+#notice:not(:empty) {
+  position: fixed;
+  inset: auto 50% 22px auto;
+  transform: translateX(50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: 11px 18px;
+  border-radius: 999px;
+  color: #FFF9EE;
+  background: #18131F;
+  border: 1px solid var(--trim);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+  font-weight: 650;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  #label { background: rgba(244, 195, 92, 0.14); color: #F6CC6A; }
+  #unique { accent-color: #5CE0A8; }
+  #list button, #error { color: #FF9C90; }
+  #notice:not(:empty) { background: #261B3A; color: #FFF9EE; }
+}
+
+@media (max-width: 900px) {
+  #topics { grid-template-columns: 1fr 1fr; }
+  .intro p { max-width: 49ch; }
+  .stage { grid-template-columns: 42% minmax(0, 1fr); }
+  .table { min-height: 410px; padding: 20px; }
+  .controls button { padding-inline: 10px; }
+  #copy { flex-basis: 100%; }
+}
+
+@media (max-width: 720px) {
+  .wrap { padding: 8px 14px 36px; }
+  header { padding: 6px 0 10px; }
+  .brand { font-size: 1.24rem; }
+  .nav-links a:not(.cta) { display: none; }
+
+  .intro {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    margin: 14px 0 12px;
+    gap: 6px;
+  }
+  .intro div { display: contents; }
+  h1 { font-size: clamp(1.65rem, 7.2vw, 2.25rem); margin: 0; }
+  .intro p { grid-column: 1 / -1; grid-row: 2; max-width: none; font-size: 0.9rem; line-height: 1.42; }
+  #share { font-size: 0; gap: 0; width: 44px; min-height: 44px; padding: 0; }
+
+  #topics { gap: 7px; margin-bottom: 12px; }
+  #topics label {
+    font-size: 0.8rem;
+    gap: 6px;
+    min-height: 46px;
+    padding: 6px 8px;
+    border-radius: 11px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  #topics svg { width: 17px; }
+
+  .stage { display: flex; flex-direction: column; border-radius: 20px; }
+  .play { display: contents; }
+
+  .table {
+    min-height: 0;
+    padding: 16px 0 18px;
+    box-shadow: inset 0 -1px 0 rgba(244, 195, 92, 0.24), inset 0 0 28px rgba(4, 18, 12, 0.40);
+  }
+  .table::before { inset: 8px; border-radius: 12px; }
+
+  .wheel {
+    width: 174px;
+    border-width: 3px;
+    box-shadow: 0 10px 22px -6px rgba(4, 16, 11, 0.65), 0 4px 0 #1C0E13, inset 0 0 0 3px #E6B75A;
+  }
+  #disc { border-width: 2px; }
+
+  .clock-row { padding: 14px 16px 0; gap: 12px; }
+  #clock { font-size: 2.1rem; }
+
+  .face {
+    min-height: 128px;
+    margin: 12px 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+  #label { margin-bottom: 6px; font-size: 0.76rem; }
+  #question { font-size: 1.52rem; }
+
+  .controls { padding: 0 14px; }
+  .controls button, #spin { min-height: 48px; }
+  .settings, #pass { margin: 4px 14px 10px; }
+  .settings label, #edit { font-size: 0.8rem; }
+
+  .stage:has(#pause:not([hidden])) .table { order: 1; padding: 10px 0; }
+  .stage:has(#pause:not([hidden])) .wheel { width: 144px; }
+
+  #next { grid-template-columns: 1fr; }
+  #next > div { padding: 20px; }
+  #next > div:last-child { border-left: none; border-top: 2px dashed var(--brass-ring); }
+
+  .guide { margin-top: 28px; }
+  .guide h2 { font-size: 1.32rem; }
+}
+
+@media (max-height: 700px) and (max-width: 720px) {
+  .stage:has(#pause:not([hidden])) .table { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #disc { transition: none; }
+  button, #topics label, header .nav-links a.cta { transition: none; }
+  .primary:hover, #pause:hover, .primary:active, #pause:active, #topics:not(:disabled) label:hover { transform: none; }
+}
