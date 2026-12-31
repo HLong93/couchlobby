@@ -8,6 +8,9 @@ import { prices } from '../billing/catalog.mjs'
 import { load } from '../scripts/local-worker.mjs'
 
 const quickstartSrc = readFileSync(new URL('../public/js/host-quickstart.js', import.meta.url), 'utf8')
+const liveRoomSrc = readFileSync(new URL('../public/js/v10-live-room.js', import.meta.url), 'utf8')
+const lobbySrc = readFileSync(new URL('../public/js/lobby.js', import.meta.url), 'utf8')
+const tabletopSrc = readFileSync(new URL('../public/js/ui-engines-tabletop.js', import.meta.url), 'utf8')
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
 
 function loadQuickstart() {
@@ -18,8 +21,20 @@ function loadQuickstart() {
   return sandbox.CL_QUICKSTART
 }
 
-test('2-step picker covers all 9 (size x vibe) combinations with 2-3 verified, distinct games', () => {
+function loadLiveSyncSet() {
+  const sandbox = { location: { protocol: 'https:', origin: 'https://couchlobby.com', pathname: '/', href: 'https://couchlobby.com/' } }
+  sandbox.window = sandbox
+  sandbox.globalThis = sandbox
+  runInNewContext(liveRoomSrc, sandbox)
+  return new Set(sandbox.CL_LIVE.LIVE_SYNC_SLUGS)
+}
+
+test('2-step picker covers all 9 (size x vibe) combinations with 2-3 verified LIVE SYNC games & clear player bounds', () => {
   const qs = loadQuickstart()
+  const liveSet = loadLiveSyncSet()
+  // Engines known to lack full remote stage_sync must never appear in Host Room quickstart picks
+  const nonSyncedForbidden = new Set(['category-sprint', 'two-facts-one-fib', 'liar-dice-table', 'bluff-deck', 'climb-rank'])
+
   assert.deepEqual(Array.from(qs.SIZE_OPTIONS, s => s.id), ['2-4', '5-8', '9+'])
   assert.deepEqual(Array.from(qs.VIBE_OPTIONS, v => v.id), ['laughs', 'words', 'bluffing'])
   assert.deepEqual(Array.from(qs.VIBE_OPTIONS, v => v.labelEn), ['Quick Laughs', 'Word Challenge', 'Bluffing'])
@@ -34,6 +49,9 @@ test('2-step picker covers all 9 (size x vibe) combinations with 2-3 verified, d
       for (let i = 1; i < picks.length; i++) assert.equal(picks[i].isTopPick, false)
 
       for (const item of picks) {
+        assert.ok(liveSet.has(item.game.slug), `${size.id} x ${vibe.id}: ${item.game.slug} must be in LIVE_SYNC_SLUGS`)
+        assert.ok(qs.isVerifiedLiveSyncSlug(item.game.slug), `${item.game.slug} must be verified live-synced`)
+        assert.ok(!nonSyncedForbidden.has(item.game.slug), `${item.game.slug} lacks full multi-device sync`)
         assert.ok(item.whyEn && item.whyEn.trim().length > 10, `Missing whyEn for ${item.game.slug}`)
         assert.ok(item.whyZh && item.whyZh.trim().length > 4, `Missing whyZh for ${item.game.slug}`)
         if (size.id === '2-4') {
@@ -49,6 +67,14 @@ test('2-step picker covers all 9 (size x vibe) combinations with 2-3 verified, d
       }
     }
   }
+
+  // Boundary coverage assertions (P2-2)
+  assert.ok(qs.pickRecommendedGames(GAMES_REGISTRY, '2-4', 'laughs')[0].game.minPlayers <= 2)
+  assert.ok(qs.pickRecommendedGames(GAMES_REGISTRY, '2-4', 'words')[0].game.minPlayers <= 2)
+  assert.ok(qs.pickRecommendedGames(GAMES_REGISTRY, '9+', 'laughs')[0].game.maxPlayers >= 16)
+  assert.ok(qs.pickRecommendedGames(GAMES_REGISTRY, '9+', 'words')[0].game.maxPlayers >= 16)
+  assert.ok(qs.getBoundaryNote('2-4', 'bluffing')?.en.includes('3+'))
+  assert.ok(qs.getBoundaryNote('9+', 'bluffing')?.en.includes('12'))
 })
 
 test('party invite formatter builds clean couchlobby.com/join/CODE short links and bilingual share copy', () => {
@@ -86,6 +112,38 @@ test('party invite formatter builds clean couchlobby.com/join/CODE short links a
   assert.equal(fallback.canonicalShortUrl, 'https://couchlobby.com/join/PLAY')
 })
 
+test('PR17 regression guards: deep-link priority, TV /room manual guidance, guest host guard, clipboard failure & forehead timer sync', () => {
+  // P1-2: explicit host/join/game params must run before bare /tv and /room fallbacks
+  const bootStart = lobbySrc.indexOf('function handleBootDeepLinks()')
+  const bootSlice = lobbySrc.slice(bootStart, bootStart + 4200)
+  const hostIdx = bootSlice.indexOf('if (hostCode.length === 4)')
+  const joinIdx = bootSlice.indexOf('if (joinCode.length === 4)')
+  const gameIdx = bootSlice.lastIndexOf('if (gameParam)')
+  const bareTvIdx = bootSlice.indexOf('if (isTvPath) {')
+  const bareRoomIdx = bootSlice.indexOf('if (isRoomPath) {')
+  assert.ok(hostIdx > 0 && joinIdx > hostIdx && gameIdx > joinIdx, 'explicit params order intact')
+  assert.ok(bareTvIdx > gameIdx && bareRoomIdx > bareTvIdx, 'bare /tv and /room fallbacks must come after explicit params')
+
+  // P1-3: TV manual entry points to working /room (never 404 bare couchlobby.com/join) and says 4-character (not 4-letter)
+  assert.doesNotMatch(lobbySrc, /couchlobby\.com\/join(?![\/$])/, 'must not tell users to visit 404 bare /join')
+  assert.doesNotMatch(lobbySrc, /4-letter code/, 'room codes include digits 2-9; must not say 4-letter code')
+  assert.match(lobbySrc, /couchlobby\.com\/room/)
+
+  // P1-4: non-host connected user triggers hostLeaveConfirm instead of fake-hosting in old room
+  assert.match(lobbySrc, /st\.connected && st\.role !== 'host'/)
+  assert.match(lobbySrc, /type:\s*'hostLeaveConfirm'/)
+  assert.match(lobbySrc, /function leaveAndHostNewRoom/)
+
+  // P2-1: copyText checks execCommand('copy') return value and exposes selectable fallback
+  assert.match(lobbySrc, /ok = Boolean\(document\.execCommand && document\.execCommand\('copy'\)\)/)
+  assert.match(lobbySrc, /clManualCopyText/)
+
+  // Forehead Act live timer broadcasts sync ticks
+  const fhStartIdx = tabletopSrc.indexOf("areaEl.querySelector('#fhStart').onclick")
+  const fhSlice = tabletopSrc.slice(fhStartIdx, fhStartIdx + 650)
+  assert.ok((fhSlice.match(/pushFhSync\(\)/g) || []).length >= 3, 'forehead-act timer must push sync on start, tick, pause, and reset')
+})
+
 test('Weekend Pass summary stays aligned with verified catalog price and shipped entitlements', () => {
   const qs = loadQuickstart()
   assert.equal(prices.weekend, 499)
@@ -106,7 +164,7 @@ test('index.html loads host-quickstart.js before lobby.js and Worker serves /tv 
   const lobbyIdx = indexHtml.indexOf('/js/lobby.js')
   assert.ok(qsIdx > 0 && lobbyIdx > qsIdx, 'host-quickstart.js must load before lobby.js')
 
-  const qsAsset = await load('/js/host-quickstart.js?v=1')
+  const qsAsset = await load('/js/host-quickstart.js?v=2')
   assert.equal(qsAsset.status, 200)
   assert.match(qsAsset.headers.get('cache-control') || '', /immutable/)
 

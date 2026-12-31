@@ -10386,6 +10386,48 @@ body.is-host-pass-preview .cl-ad-slot {
   background: rgba(244, 195, 92, 0.10);
 }
 
+.cl-qs-choice:focus-visible {
+  outline: 2.5px solid #F4C35C;
+  outline-offset: 2px;
+}
+
+.cl-qs-boundary-note {
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: rgba(244, 195, 92, 0.11);
+  border: 1px solid rgba(244, 195, 92, 0.34);
+  color: #FCE094;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.42;
+}
+
+[data-theme="paper"] .cl-qs-boundary-note {
+  background: rgba(184, 134, 43, 0.10);
+  border-color: rgba(184, 134, 43, 0.34);
+  color: #6B4408;
+}
+
+.cl-qs-fit-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(244, 195, 92, 0.14);
+  border: 1px solid rgba(244, 195, 92, 0.32);
+  color: #FCE094;
+  font-size: 0.68rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+[data-theme="paper"] .cl-qs-fit-pill {
+  background: rgba(184, 134, 43, 0.12);
+  border-color: rgba(184, 134, 43, 0.32);
+  color: #6B4408;
+}
+
 .cl-qs-choice.is-active {
   background: linear-gradient(150deg, #176148 0%, #0D3C2C 100%);
   border-color: #F4C35C;
@@ -10877,6 +10919,28 @@ body.is-host-pass-preview .cl-ad-slot {
   color: #F6CC6A !important;
 }
 
+.cl-room-jump-join {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 195, 92, 0.48);
+  background: rgba(14, 10, 22, 0.62);
+  color: #FCE094;
+  font-size: 0.80rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.cl-room-jump-join:hover {
+  background: rgba(244, 195, 92, 0.16);
+  border-color: #F4C35C;
+}
+
 .cl-invite-card .cl-live-status-pill {
   background: rgba(14, 10, 22, 0.62) !important;
   border: 1px solid rgba(244, 195, 92, 0.34) !important;
@@ -10944,6 +11008,111 @@ body.is-host-pass-preview .cl-ad-slot {
   border-radius: 16px;
   background: rgba(13, 9, 20, 0.64);
   border: 1px solid rgba(244, 195, 92, 0.36);
+}
+
+.cl-invite-guest-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(13, 9, 20, 0.62);
+  border: 1px solid rgba(167, 243, 208, 0.36);
+}
+
+.cl-invite-guest-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.cl-invite-guest-copy strong {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #A7F3D0;
+}
+
+.cl-invite-guest-copy span {
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: rgba(255, 249, 238, 0.84);
+}
+
+.cl-invite-leave-host-btn {
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 195, 92, 0.56);
+  background: rgba(244, 195, 92, 0.14);
+  color: #FCE094;
+  font-size: 0.80rem;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cl-invite-leave-host-btn:hover {
+  background: rgba(244, 195, 92, 0.24);
+}
+
+.cl-manual-copy-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(14, 10, 22, 0.86);
+  border: 1.5px solid #F4C35C;
+}
+
+.cl-manual-copy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cl-manual-copy-head strong {
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #FCE094;
+}
+
+.cl-manual-copy-dismiss {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 249, 238, 0.28);
+  background: transparent;
+  color: #FFF9EE;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cl-manual-copy-input {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 195, 92, 0.45);
+  background: #0D0817;
+  color: #FFFDF8;
+  font-family: var(--font-mono);
+  font-size: 0.80rem;
+  line-height: 1.45;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.cl-manual-copy-hint {
+  font-size: 0.72rem;
+  color: rgba(255, 249, 238, 0.76);
 }
 
 .cl-invite-game-info {
@@ -11415,6 +11584,9 @@ body.is-tv-mode .cl-roundtable-stage.is-tv-room .cl-room-shell {
     text-align: center;
   }
 
+  body.is-tv-mode .cl-roundtable-stage.is-tv-room {
+    padding: 14px 10px 20px;
+  }
   .cl-invite-card,
   .cl-invite-card.is-tv-card {
     padding: 16px 14px 14px;
@@ -11436,10 +11608,19 @@ body.is-tv-mode .cl-roundtable-stage.is-tv-room .cl-room-shell {
     font-size: clamp(1.75rem, 8.2vw, 2.35rem);
     border-radius: 13px;
   }
+  .cl-invite-shortlink-row {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
   .cl-invite-shortlink-url,
   .cl-invite-card.is-tv-card .cl-invite-shortlink-url {
-    font-size: 0.86rem;
-    white-space: nowrap;
+    font-size: 0.84rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+    flex: 1 1 0;
   }
   .cl-invite-actions {
     display: grid;
@@ -11462,6 +11643,7 @@ body.is-tv-mode .cl-roundtable-stage.is-tv-room .cl-room-shell {
     justify-content: flex-start;
     padding: 12px;
     gap: 12px;
+    min-width: 0;
   }
   .cl-invite-qr-plate svg,
   .cl-invite-card.is-tv-card .cl-invite-qr-plate svg {
@@ -11470,12 +11652,34 @@ body.is-tv-mode .cl-roundtable-stage.is-tv-room .cl-room-shell {
   }
   .cl-invite-qr-caption {
     max-width: none;
+    min-width: 0;
   }
   .cl-invite-game-btns {
     width: 100%;
   }
   .cl-invite-start-btn {
     flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 400px) {
+  .cl-invite-card,
+  .cl-invite-card.is-tv-card {
+    padding: 14px 11px 12px;
+  }
+  .cl-invite-shortlink-row {
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+  .cl-invite-shortlink-url,
+  .cl-invite-card.is-tv-card .cl-invite-shortlink-url {
+    font-size: 0.78rem;
+    flex-basis: 100%;
+  }
+  .cl-invite-qr-col {
+    flex-direction: column;
+    text-align: center;
+    align-items: center;
   }
 }
 
