@@ -918,6 +918,9 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
 
 function renderCollectionsIndex(origin: string): string {
   const canonical = `${origin}/collections`;
+  const directory = [...GAMES_REGISTRY].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+    .map(game => `<li><a href="/${game.slug}">${escapeHtml(game.name)}</a> · <a href="/${game.slug}/rules" aria-label="${escapeHtml(game.name)} rules">Rules</a></li>`)
+    .join('\n');
   const cards = COLLECTIONS.map((c) => {
     const count = GAMES_REGISTRY.filter(c.filter).length;
     return `<a class="card" href="/collections/${encodeURIComponent(c.slug)}">
@@ -947,7 +950,9 @@ function renderCollectionsIndex(origin: string): string {
     canonical,
     `${origin}/og/home.svg`,
     jsonLd,
-    `<div class="kicker">CURATED LINEUPS</div><h1>Party Game Collections</h1><p class="lead">Pick the occasion and jump straight into free, zero-download games tuned for your crowd size.</p><div class="card-grid">${cards}</div>`
+    `<div class="kicker">CURATED LINEUPS</div><h1>Party Game Collections</h1><p class="lead">Pick the occasion and jump straight into free, zero-download games tuned for your crowd size.</p><div class="card-grid">${cards}</div>
+    <h2>All games and rules A–Z</h2>
+    <ul style="columns:16rem;line-height:2.4;list-style:none;padding:0">${directory}</ul>`
   );
 }
 

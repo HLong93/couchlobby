@@ -7,7 +7,8 @@ import { GAMES_REGISTRY } from '../src/data/games-registry.ts'
 const origin = 'https://couchlobby.com'
 const load = (path, method = 'GET') => worker.fetch(new Request(origin + path, { method }), {})
 const routes = ['/party-games-for-4-players/', '/party-games-for-6-to-10-players/', '/remote-team-icebreaker-games/',
-  '/zoom-party-games/', '/discord-voice-call-games/', '/icebreaker-games-for-work/', '/party-games-for-large-groups/']
+  '/zoom-party-games/', '/discord-voice-call-games/', '/icebreaker-games-for-work/', '/party-games-for-large-groups/',
+  '/online-games-for-couples/', '/family-game-night-online/', '/college-dorm-party-games/']
 
 test('scenario guides are linked from the lobby and llms.txt', async () => {
   const home = await (await loadAsset('/')).text()
@@ -27,9 +28,10 @@ for (const [i, path] of routes.entries()) test(path + ' matches registry, sitema
   assert.equal(html.match(/<h1\b/g)?.length, 1)
   const schema = JSON.parse(html.match(/application\/ld\+json">(.*?)<\/script>/)[1])
   assert.equal(schema['@type'], 'CollectionPage')
-  const count = [4,8,6,6,8,6,12][i]
+  const count = [4,8,6,6,8,6,12,2,6,8][i]
   assert.ok(html.includes(`value="${count}" selected`))
-  const sizes = path === '/party-games-for-large-groups/' ? [8, 12, 16, 17, 20] : [2, count, 10, 16]
+  const sizes = path === '/party-games-for-large-groups/' ? [8, 12, 16, 17, 20]
+    : path === '/college-dorm-party-games/' ? Array.from({ length: 15 }, (_, j) => j + 2) : [2, count, 10, 16]
   for (const n of sizes) {
     const filtered = await (await load(path + '?players=' + n)).text()
     const games = [...filtered.matchAll(/data-game="([\w-]+)"/g)].map(m => m[1])

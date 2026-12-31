@@ -85,6 +85,42 @@ export const partyGuides = [
       ['17 or more · Count seats per room', 'Free rooms hold up to 16 active players. The filter shows game limits, not room access. For 18 players, split into two rooms of nine with a host in each. Compare results back on the call. For groups above 20, filter by the size of each smaller room.'],
     ],
   },
+  {
+    path: '/online-games-for-couples/', title: 'Online games for couples', count: 2,
+    label: 'Couples', art: 'mind_dial',
+    description: 'Turn a long-distance date into a two-player game night. Open a room, text your partner the link and play in your browsers without downloading an app.',
+    games: ['odd-spectrum', 'four-drop', 'tier-match', 'mind-dial'],
+    heading: 'A date night across two time zones',
+    steps: [
+      ['Start with a guess', 'Keep your call open and pick Odd Spectrum. Before you compare sliders, guess where your partner landed. Take turns explaining the widest gap.'],
+      ['Play for the next pick', 'Try Four Drop for a change of pace. Take turns dropping a token and watch the diagonals. Whoever connects four gets to pick the next movie.'],
+      ['Plan the next date', 'Play Tier Match, then make a shortlist of your own on the call. Rank a walk with headphones, a shared recipe and a movie night separately. Put your highest shared pick on the calendar.'],
+    ],
+  },
+  {
+    path: '/family-game-night-online/', title: 'Host a family game night online', count: 6,
+    label: 'Family night', art: 'lounge',
+    description: 'Bring relatives in different cities together this weekend. Open a free browser room, share the link in the family chat and pick a game for everyone who joins.',
+    games: ['emoji-quiz', 'quick-sketch', 'last-card', 'mind-dial'],
+    heading: 'Make the first round easy to join',
+    steps: [
+      ['One call per household', 'Use one speaker for the family call in each home to avoid echoes. Open the room link on individual phones. Count players in the lobby, not faces on the call.'],
+      ['Warm up with a picture', 'Try Emoji Quiz. For a practice puzzle, send 🍎🥧 in the family chat and ask everyone to say the answer together on three. Then start the first riddle in the room.'],
+      ['Give the next host a turn', 'With up to eight players, try Last Card and keep hands off the shared screen. For a bigger gathering, play Mind Dial. Ask a different household to choose next weekend’s opener.'],
+    ],
+  },
+  {
+    path: '/college-dorm-party-games/', title: 'College dorm party games', count: 8,
+    label: 'Dorm parties', art: 'word_mole',
+    description: 'Count the roommates and friends in the lounge, then filter by player count. Everyone can join from a phone browser without installing a game.',
+    games: ['five-sec-doodle', 'word-mole', 'emoji-act', 'split-dilemma'],
+    heading: 'From two roommates to a full lounge',
+    steps: [
+      ['2–4 · Start at the desk', 'Open a room and show your roommate the QR code. Pick Five-Sec Doodle. Try drawing a desk fan in five seconds with one finger before the first round.'],
+      ['5–10 · Make space for arrivals', 'Between rounds, count the new players and use Find games again. For Word Mole, keep screens angled away from neighbors and pass the clue turn around the couch.'],
+      ['11–16 · Switch to quiet hours', 'Choose Split Dilemma and vote on phones. Instead of a loud debate, ask each side to send a single emoji in the group chat to explain its choice.'],
+    ],
+  },
 ];
 
 export function partyPage(guide: typeof partyGuides[number], origin: string, requested: string | null) {
