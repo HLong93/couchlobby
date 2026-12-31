@@ -856,6 +856,7 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
     {
       "@context": "https://schema.org",
       "@type": "HowTo",
+      url: canonical,
       name: `How to Play ${game.name}`,
       description: game.tagline,
       step: (game.howToPlay ?? []).map((text, idx) => ({
@@ -998,6 +999,7 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
      <div class="kicker">${escapeHtml(col.kicker)}</div>
      <h1>${escapeHtml(col.title)}</h1>
      <p class="lead">${escapeHtml(col.description)}</p>
+     ${col.slug === "quick-5-minute-games" ? `<p>Have 5–10 minutes? Try <a class="cl-inline-link" href="/lucky-seven">Lucky Seven</a>, a card game for 2–8 players.</p>` : ""}
      ${col.slug === "tv-couch-party-games" ? `<section aria-labelledby="host-device">
        <h2 id="host-device">Which device hosts the game?</h2>
        <p>Open CouchLobby on a laptop or tablet and connect it to the TV. Keep the host controls on that device. The TV is the shared display for prompts, scores and the room code.</p>
@@ -1707,6 +1709,11 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (env.ASSETS && /\.[a-z0-9]+$/i.test(pathname)) {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404 && !/^text\/html\b/i.test(assetResp.headers.get("content-type") || "")) {
+          if (pathname === "/llms.txt" && assetResp.ok) {
+            const response = new Response(assetResp.body, assetResp);
+            response.headers.set("content-type", "text/plain; charset=utf-8");
+            return response;
+          }
           const isBrandOrPress = pathname === "/brand/logo.svg" || /^\/press\/[a-z0-9-]+\.png$/i.test(pathname);
           if (assetResp.ok && isBrandOrPress) {
             const headers = new Headers(assetResp.headers);

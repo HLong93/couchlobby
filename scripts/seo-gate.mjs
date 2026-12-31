@@ -10,6 +10,7 @@ async function read(path, type) {
   const response = await load(path)
   assert.equal(response.status, 200, `${path}: HTTP ${response.status}`)
   assert.equal(response.headers.get('content-type')?.split(';')[0], type, `${path}: content type`)
+  if (path === '/llms.txt') assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8')
   assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /\b(noindex|none)\b/i, path)
   return response.text()
 }
@@ -57,6 +58,7 @@ const attr = (node, name) => node.attrs.find(a => a.name === name)?.value
 const text = node => node.value ?? (node.childNodes || []).map(text).join('')
 const clean = node => text(node).replace(/\s+/g, ' ').trim()
 const links = new Map()
+const graph = new Map()
 const games = new Map(GAMES_REGISTRY.map(game => ['/' + game.slug, game]))
 
 const featured = ['/word-mole', '/wit-duel', '/mind-dial', '/agent-grid', '/daily-stars', '/category-sprint']
@@ -152,6 +154,7 @@ function inspect(path, html) {
     assert.equal(schema('VideoGame').url, origin + path)
   } else if (path.endsWith('/rules')) {
     assert.ok(schema('HowTo')?.step?.length, 'Missing rule steps')
+    assert.equal(schema('HowTo').url, origin + path)
   } else if (path === '/vs-jackbox/') {
     assert.equal(schema('Article')?.headline, h1)
     assert.equal(schema('Article').mainEntityOfPage, origin + path)
@@ -172,9 +175,15 @@ function inspect(path, html) {
       ['x-default', origin + '/'],
     ], 'Reciprocal 6-language hreflang cluster must match on every home')
   }
+  const outgoing = new Set()
+  graph.set(path, outgoing)
   for (const anchor of tags('a')) {
-    const target = new URL(attr(anchor, 'href'), origin + path)
-    if (target.origin === origin) links.set(target.pathname, path)
+    const href = attr(anchor, 'href')
+    if (href === undefined) continue
+    const target = new URL(href, origin + path)
+    if (target.origin !== origin) continue
+    links.set(target.pathname, path)
+    if (paths.has(target.pathname) && target.pathname !== path) outgoing.add(target.pathname)
   }
 }
 
@@ -194,6 +203,20 @@ for (const path of paths) {
   try { inspect(path, await read(path, 'text/html')) }
   catch (error) { throw new Error(`SEO regression at ${path}: ${error.message}`, { cause: error }) }
 }
+for (const slug of ['lucky-seven', 'bluff-deck', 'climb-rank', 'quick-ten', 'bracket-board']) {
+  assert.ok(graph.get('/').has('/' + slug), `Missing lobby link: ${slug}`)
+}
+assert.ok(graph.get('/collections/quick-5-minute-games').has('/lucky-seven'))
+for (const game of games.keys()) {
+  assert.ok(graph.get(game).has(`${game}/rules`) && graph.get(`${game}/rules`).has(game), `Missing reciprocal rules link: ${game}`)
+}
+const depths = new Map([['/', 0]])
+for (const [from, depth] of depths) {
+  for (const to of graph.get(from)) if (!depths.has(to)) depths.set(to, depth + 1)
+}
+const tooDeep = [...paths].filter(path => !depths.has(path) || depths.get(path) > 3)
+assert.deepEqual(tooDeep, [], 'Sitemap pages missing or over three clicks from home')
+console.log(`Static reach: ${depths.size}/${paths.size}, maximum depth ${Math.max(...depths.values())}`)
 for (const [path, from] of links) {
   if (!paths.has(path)) assert.equal((await load(path)).status, 200, `Broken link from ${from} to ${path}`)
 }
@@ -202,7 +225,8 @@ for (const path of ['/not-a-couchlobby-game', '/unknown/deep/path', '/missing/ru
 }
 const llms = await read('/llms.txt', 'text/plain')
 assert.match(llms, /^# CouchLobby\s/)
-assert.ok(llms.includes(`${origin}/vs-jackbox/`))
+assert.ok(llms.includes(`${origin}/lucky-seven/rules`))
+assert.ok(llms.includes(`${origin}/methodology/`))
 for (const [, url] of llms.matchAll(/\]\(([^)]+)\)/g)) {
   const path = new URL(url).pathname
   assert.ok(url === origin + path && paths.has(path), `Non-public llms.txt link: ${url}`)
