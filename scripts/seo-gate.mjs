@@ -59,6 +59,18 @@ const clean = node => text(node).replace(/\s+/g, ' ').trim()
 const links = new Map()
 const games = new Map(GAMES_REGISTRY.map(game => ['/' + game.slug, game]))
 
+const featured = ['/word-mole', '/wit-duel', '/mind-dial', '/agent-grid', '/daily-stars', '/category-sprint']
+
+// Count only readable source content. A hydrated DOM, a large JSON-LD block or
+// a noscript-only fallback cannot satisfy the directory crawler's content check.
+function readable(node) {
+  if (node.nodeName === '#text') return node.value
+  if (!node.tagName || ['script', 'style', 'noscript', 'template', 'nav'].includes(node.tagName) ||
+      attr(node, 'hidden') !== undefined || attr(node, 'aria-hidden') === 'true' ||
+      /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attr(node, 'style') || '')) return ''
+  return node.childNodes.map(readable).join(' ')
+}
+
 function inspect(path, html) {
   // Include noscript fallbacks so a second hidden Game Name heading cannot pass.
   const nodes = [...elements(parse(html, { scriptingEnabled: false }))]
@@ -88,6 +100,34 @@ function inspect(path, html) {
     assert.ok(typeof block['@type'] === 'string' && block['@type'].trim(), 'Missing JSON-LD type')
   }
   const schema = type => blocks.find(b => b['@type'] === type)
+  if (path === '/' || featured.includes(path)) {
+    const body = readable(tags('body')[0]).replace(/\s+/g, ' ')
+    const words = body.match(/[a-z]+(?:['’-][a-z]+)*/gi)?.length ?? 0
+    assert.ok(words >= 300, `Only ${words} readable English words in source`)
+    const description = attr(descriptions[0], 'content')
+    for (const key of ['og:description', 'twitter:description']) {
+      assert.deepEqual(tags('meta').filter(n => [attr(n, 'name'), attr(n, 'property')].includes(key))
+        .map(n => attr(n, 'content')), [description], key)
+    }
+    if (path === '/') {
+      const list = schema('ItemList')
+      assert.equal(list?.numberOfItems, featured.length)
+      assert.deepEqual(list.itemListElement.map(item => item.url), featured.map(p => origin + p))
+      list.itemListElement.forEach((item, i) => {
+        assert.equal(item.position, i + 1)
+        assert.ok(body.includes(item.description) && item.description.trim())
+        assert.ok(tags('a').some(a => attr(a, 'href') === featured[i] && clean(a) === item.name))
+      })
+    } else {
+      assert.equal(schema('VideoGame')?.description, description)
+      assert.equal(schema('VideoGame').gameTip.url, origin + path + '/rules')
+      assert.ok(tags('a').some(a => attr(a, 'href') === path + '/rules'))
+      assert.ok(body.includes(games.get(path).tagline))
+      for (const faq of schema('FAQPage').mainEntity) {
+        assert.ok(body.includes(faq.name) && body.includes(faq.acceptedAnswer.text), 'Invisible FAQ')
+      }
+    }
+  }
   if (path === '/') {
     assert.ok(schema('WebSite') && schema('ItemList'), 'Missing lobby schemas')
   } else if (path === '/methodology/') {
