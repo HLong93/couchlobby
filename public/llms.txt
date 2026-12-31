@@ -10,6 +10,13 @@
 - [Icebreaker Wheel](https://couchlobby.com/icebreaker-wheel/): Run three questions in 90 seconds by sharing a screen or pasting questions into chat.
 - [Lucky Seven](https://couchlobby.com/lucky-seven): A 2–8 player card game lasting about 5–10 minutes. See the [rules](https://couchlobby.com/lucky-seven/rules) for turn and scoring details.
 
+## Games for calls and larger groups
+
+- [Zoom party games](https://couchlobby.com/zoom-party-games/): Host a browser drawing round on Zoom or Google Meet without sharing private prompts.
+- [Discord voice call games](https://couchlobby.com/discord-voice-call-games/): Pass clues in voice chat without installing a bot.
+- [Icebreaker games for work](https://couchlobby.com/icebreaker-games-for-work/): Fit one puzzle or vote into a five-minute stand-up opener.
+- [Party games for large groups](https://couchlobby.com/party-games-for-large-groups/): Filter games for 8–20 players and plan separate rooms above the free room limit.
+
 ## Hosting, access and privacy
 
 - [Host Pass pricing](https://couchlobby.com/pricing): The Weekend Party Pass costs $4.99 once for 72 hours from payment. After confirmation, open a new room for 17–32 active players. It does not renew. Pro Host and Team & School are proposals, not purchasable plans.
