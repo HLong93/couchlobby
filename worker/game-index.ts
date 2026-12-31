@@ -71,8 +71,10 @@ export function lobbyIndex(): string {
     ${featuredGames.map(({ game, summary }) => `<section><h3>${link(game)}</h3><p>${escapeHtml(summary)} <a href="/${game.slug}/rules">${escapeHtml(game.name)} rules</a></p></section>`).join('\n')}
     <h2>More ways to play</h2>
     <p>Browse <a href="/collections">collections</a> by group size, read the <a href="/guides">party guides</a> or choose from <a href="/collections/free-daily-puzzles">eight daily puzzles</a>. For a work call, see the <a href="/for-remote-teams/">remote team guide</a>.</p>
+    <div class="cl-lobby-links">
     <nav aria-label="Party guides by group">${partyGuides.map(guide => `<a href="${guide.path}">${escapeHtml(guide.title)}</a>`).join(' · ')}</nav>
     <nav aria-label="More party games">${moreGames.map(link).join(' · ')}</nav>
+    </div>
     <nav aria-label="Hosting and support"><a href="/help/">Help center</a> · <a href="/vs-jackbox/">CouchLobby vs Jackbox</a> · <a href="/pricing">Host Pass</a> · <a href="/about">About</a></nav>
   </article>`;
 }
