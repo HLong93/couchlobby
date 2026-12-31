@@ -4,7 +4,8 @@ import { chromium } from 'playwright'
 import { load, origin } from './local-worker.mjs'
 
 const paths = ['/lucky-seven', '/bluff-deck', '/climb-rank', '/quick-ten', '/bracket-board',
-  '/party-games-for-4-players/', '/party-games-for-6-to-10-players/', '/remote-team-icebreaker-games/']
+  '/party-games-for-4-players/', '/party-games-for-6-to-10-players/', '/remote-team-icebreaker-games/',
+  '/zoom-party-games/', '/discord-voice-call-games/', '/icebreaker-games-for-work/', '/party-games-for-large-groups/']
 
 async function check(page, label) {
   const result = await page.evaluate(paths => {
@@ -20,7 +21,7 @@ async function check(page, label) {
     return { counts, headings: document.querySelectorAll('h1').length,
       overflow: document.documentElement.scrollWidth - innerWidth }
   }, paths)
-  console.log(label, `${result.counts.filter(Boolean).length}/8`, result)
+  console.log(label, `${result.counts.filter(Boolean).length}/${paths.length}`, result)
   assert.deepEqual(result.counts, paths.map(() => 1), label)
   assert.equal(result.headings, 1)
   assert.ok(result.overflow <= 0)

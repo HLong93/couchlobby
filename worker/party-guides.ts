@@ -37,10 +37,59 @@ export const partyGuides = [
       ['11:00–15:00 · Hand back the call', 'Ask “Which result surprised you?” Give everyone thirty seconds to type, then send together. Read two replies, stop sharing and move to the first agenda item.'],
     ],
   },
+  {
+    path: '/zoom-party-games/', title: 'Zoom party games that also work on Google Meet', count: 6,
+    label: 'Zoom & Meet', art: 'lounge',
+    description: 'Keep your video call open and play in a browser tab. Send one room link in Zoom or Google Meet chat so teammates can join without downloading a game.',
+    games: ['quick-sketch', 'emoji-quiz', 'mind-dial', 'split-dilemma'],
+    heading: 'Host a drawing round on a video call',
+    steps: [
+      ['Set up two windows', 'Put the call beside the game on a laptop. Guests with a small screen can leave the call on their computer and open the room on a phone. Only one device needs audio.'],
+      ['Keep the prompt private', 'Stop screen sharing before the first artist sees the Quick Sketch prompt. Ask everyone to type guesses in the game so a delayed microphone won’t give away the answer.'],
+      ['Switch from drawing to guessing', 'Count everyone again before the next round. If someone is drawing with a trackpad and wants a break, switch to Emoji Quiz and let the former artist solve the first riddle.'],
+    ],
+  },
+  {
+    path: '/discord-voice-call-games/', title: 'Discord voice call games', count: 8,
+    label: 'Discord voice', art: 'word_mole',
+    description: 'Play Word Mole or Place Sleuth while you talk in a Discord voice channel. Open the game in a browser with no bot, server permissions or extra install.',
+    games: ['word-mole', 'place-sleuth', 'mind-dial', 'majority-mind', 'split-dilemma'],
+    heading: 'Run a clue circle on push-to-talk',
+    steps: [
+      ['Keep the invite in the channel', 'Post the room link in the voice channel’s text chat rather than a public server channel. Ask players to use their Discord display names in the lobby.'],
+      ['Pass the mic by name', 'In Word Mole, give one clue and name the next speaker. Try “crunchy” for a food clue. Keep the actual word off stream and out of chat, even after you’ve spoken.'],
+      ['Leave a gap before voting', 'Wait for muted players to type a clue. Read it aloud once, then open discussion. For more than twelve voices, switch to Majority Mind and compare written answers instead.'],
+    ],
+  },
+  {
+    path: '/icebreaker-games-for-work/', title: 'Five-minute icebreaker games for work', count: 6,
+    label: 'Work icebreakers', art: 'mind_dial',
+    description: 'Start a remote stand-up with a five-minute browser game. Filter by team size and try a short puzzle or a single vote before project updates.',
+    games: ['quick-ten', 'five-sec-doodle', 'anagram-blitz', 'split-dilemma', 'fact-or-myth'],
+    heading: 'A five-minute stand-up opener',
+    steps: [
+      ['0:00–1:00 · Count volunteers', 'Paste the room link into the meeting chat. Count only people who want to play. Anyone can watch with their camera off, and nobody needs to share a personal story.'],
+      ['1:00–4:00 · Try one prompt', 'With up to eight people, try finding two cards that add to ten in Quick Ten. For a bigger team, take one Split Dilemma vote. Set a three-minute timer rather than waiting for a full game.'],
+      ['4:00–5:00 · Hand off', 'Ask for one sentence in chat: “What did you spot first?” Read one reply, close the game tab and invite the first project update at the five-minute mark.'],
+    ],
+  },
+  {
+    path: '/party-games-for-large-groups/', title: 'Party games for large groups of 8–20', count: 12,
+    label: 'Large groups', art: 'lounge', maxCount: 20,
+    description: 'Find party games for 8, 12, 16 or more players. Check which games fit your headcount, then choose a team contest or a vote everyone can join at once.',
+    games: ['relay-trivia', 'word-mole', 'majority-mind', 'split-dilemma', 'fact-or-myth', 'rare-answer-dive'],
+    heading: 'Plan for late arrivals',
+    steps: [
+      ['8–12 · Give each team a captain', 'For Relay Trivia, divide the call into red and blue teams. Ask one captain per side to repeat the team’s answer so the host can hear it over the chatter.'],
+      ['13–16 · Collect answers together', 'Choose Majority Mind and have everyone write before anyone speaks. After the reveal, invite just two people with different answers to explain their reasoning.'],
+      ['17 or more · Count seats per room', 'Free rooms hold up to 16 active players. The filter shows game limits, not room access. For 18 players, split into two rooms of nine with a host in each. Compare results back on the call. For groups above 20, filter by the size of each smaller room.'],
+    ],
+  },
 ];
 
 export function partyPage(guide: typeof partyGuides[number], origin: string, requested: string | null) {
-  const count = requested && /^(?:[2-9]|1[0-6])$/.test(requested) ? Number(requested) : guide.count;
+  const sizes = Array.from({ length: (guide.maxCount ?? 16) - 1 }, (_, i) => i + 2);
+  const count = sizes.find(size => String(size) === requested) ?? guide.count;
   const games = guide.games.map(slug => GAMES_REGISTRY.find(game => game.slug === slug)!)
     .filter(game => game.minPlayers <= count && count <= game.maxPlayers);
   const canonical = origin + guide.path;
@@ -56,11 +105,11 @@ export function partyPage(guide: typeof partyGuides[number], origin: string, req
     <section class="party-intro"><div><button id="party-theme" hidden type="button">Midnight Velvet</button>
       <h1>${guide.title}</h1><p class="lead">${guide.description}</p>
       <form method="post" action="${guide.path}"><button class="cta">Open a room →</button></form>
-      <small>Choose your game inside the lobby.</small></div>
+      <small>${count > 16 ? 'Free rooms seat 16. Split into smaller rooms or check your room access first.' : 'Choose your game inside the lobby.'}</small></div>
       <img src="/stage-art/hero_${guide.art}.webp" alt=""></section>
     <section id="picks"><form method="get" action="${guide.path}#picks">
       <label for="players">How many are playing?</label>
-      <select name="players" id="players">${Array.from({length: 15}, (_, i) => `<option value="${i+2}"${i+2 === count ? ' selected' : ''}>${i+2}</option>`).join('')}</select>
+      <select name="players" id="players">${sizes.map(size => `<option value="${size}"${size === count ? ' selected' : ''}>${size}</option>`).join('')}</select>
       <button class="cta">Find games</button></form>
       <h2>${games.length} ${games.length === 1 ? 'pick' : 'picks'} for ${count} players</h2>
       <div class="party-list">${games.map(game => `<article data-game="${game.slug}">
