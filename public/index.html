@@ -7,14 +7,17 @@
 <title>CouchLobby — Turn any room into game night</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23181123'/%3E%3Crect x='11' y='21' width='42' height='26' rx='10' fill='%23F4C35C'/%3E%3Ccircle cx='24' cy='34' r='4' fill='%23120C1B'/%3E%3Ccircle cx='40' cy='34' r='4' fill='%23120C1B'/%3E%3C/svg%3E">
 <link rel="preload" as="image" href="/stage-art/hero_lounge.webp" fetchpriority="high">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/fraunces-latin.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-latin.woff2" crossorigin>
 <link rel="stylesheet" href="/css/fonts.css?v=15">
-<link rel="stylesheet" href="/css/design-system.css?v=20">
+<link rel="stylesheet" href="/css/design-system.css?v=21">
 <script type="application/ld+json" id="cl-home-jsonld">{"@context":"https://schema.org","@type":["VideoGame","WebApplication"],"name":"CouchLobby","applicationCategory":"GameApplication","operatingSystem":"Any","url":"https://couchlobby.com/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <template id="analytics-google-tag"><script async src="https://www.googletagmanager.com/gtag/js?id=G-BB7JYGRN51"></script></template>
   <script defer src="/js/weekend-funnel.js?v=1"></script>
   <script defer src="/clarity-consent.js?v=20261230i18n" data-ga4="G-BB7JYGRN51" data-clarity="https://www.clarity.ms/tag/zzonicp3mh"></script>
   <style>
 .cl-game-index {max-width:70ch;margin:1rem auto;padding:0 1rem;line-height:1.6;overflow-wrap:anywhere}
+#playArea > .cl-game-index {margin-top:0}
 .cl-game-index :is(h2,h3) {margin:1.25em 0 .4em}
 .cl-game-index a {color:inherit;text-decoration:underline;text-underline-offset:.18em}
 .cl-game-index li {margin-block:.4em}
@@ -66,7 +69,6 @@ body:has(#stageView:not([style*="display:none"])) .cl-email-guide-wrap {display:
   <link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script></head>
 <body>
 <header class="cl-topbar" id="clTopbar"></header>
-<section id="clCinemaHeroMount" class="cl-cinema-hero-mount"></section>
 
 <div class="cl-shell" id="clApp">
   <main id="lobbyView"></main>
@@ -98,11 +100,11 @@ body:has(#stageView:not([style*="display:none"])) .cl-email-guide-wrap {display:
       <h2 id="clEmailGuideHeading" class="cl-email-guide-title">Email Me Weekend Party Game Guide &amp; Room Link</h2>
       <p class="cl-email-guide-copy">Get our quick 4-game host lineup (Word Mole, Wit Duel, Mind Dial &amp; Agent Grid) plus a ready-to-share room link for your couch or video call.</p>
     </div>
-    <form id="clEmailGuideForm" class="cl-email-guide-form" action="/api/email-report" method="post" novalidate>
+    <form id="clEmailGuideForm" class="cl-email-guide-form" action="/api/email-report" method="post" novalidate data-email-ready="0" onsubmit="return false">
       <div class="cl-email-guide-row">
         <label class="cl-sr-only" for="clEmailGuideInput">Email address</label>
         <input id="clEmailGuideInput" class="cl-email-guide-input" name="email" type="email" inputmode="email" autocomplete="email" required placeholder="you@example.com">
-        <button id="clEmailGuideSubmit" class="cl-email-guide-btn" type="submit">Send Guide &amp; Link</button>
+        <button id="clEmailGuideSubmit" class="cl-email-guide-btn" type="submit" disabled aria-disabled="true">Send Guide &amp; Link</button>
       </div>
       <div class="cl-email-hp" aria-hidden="true">
         <label for="clEmailGuideWebsite">Website</label>
@@ -115,6 +117,7 @@ body:has(#stageView:not([style*="display:none"])) .cl-email-guide-wrap {display:
       <p class="cl-email-guide-meta">One-time send unless you opt in above. <a href="/privacy">Privacy Policy</a></p>
       <p id="clEmailGuideStatus" class="cl-email-guide-status" role="status" aria-live="polite"></p>
     </form>
+    <script>(function(){var f=document.getElementById('clEmailGuideForm');if(!f)return;f.addEventListener('submit',function(e){if(f.getAttribute('data-email-ready')!=='1'){e.preventDefault();e.stopImmediatePropagation();}},true);})();</script>
   </div>
 </section>
 
@@ -144,7 +147,7 @@ window.__CL_LAZY_MANIFEST__ = {
 <script src="/js/brand-art.js?v=17"></script>
 <script src="/js/v14-lazy-loader.js?v=15"></script>
 <script src="/js/host-quickstart.js?v=2"></script>
-<script src="/js/lobby.js?v=20"></script>
-<script defer src="/js/email-report.js?v=1"></script>
+<script src="/js/lobby.js?v=21"></script>
+<script defer src="/js/email-report.js?v=3"></script>
 </body>
 </html>
