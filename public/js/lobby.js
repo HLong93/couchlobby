@@ -703,6 +703,7 @@
     rulesDrawerOpen: false,
     currentGame: null,
     currentCleanup: null,
+    launchToken: 0,
     botMode: false,
     focusMode: false,
     tvMode: false,
@@ -1753,6 +1754,11 @@
 
   function renderLobby() {
     const lobby = document.getElementById('lobbyView'); if (!lobby) return;
+    let lobbyBody = document.getElementById('lobbyBody');
+    if (!lobbyBody) {
+      lobby.innerHTML = '<section id="clCinemaHeroMount" class="cl-cinema-hero-mount"></section><div id="lobbyBody"></div>';
+      lobbyBody = document.getElementById('lobbyBody');
+    }
     const f = ui.filters;
     const appShell = document.getElementById('clApp');
     if (appShell) { appShell.classList.toggle('has-cinema', !ui.currentGame && ui.activeTab === 'games'); appShell.classList.remove('sub-page'); }
@@ -1853,7 +1859,7 @@
     const qsActiveSizeObj = qsSizes.find(s => s.id === ui.quickstart.size) || qsSizes[0];
     const qsActiveVibeObj = qsVibes.find(vb => vb.id === ui.quickstart.vibe) || qsVibes[0];
 
-    lobby.innerHTML = `
+    lobbyBody.innerHTML = `
       ${showWelcomeBack ? `
         <div class="cl-welcome-back-bar" data-band="welcome" role="status">
           <div class="cl-wb-left">
@@ -2220,11 +2226,11 @@
       </footer>
     `;
 
-    bindTiles(lobby);
-    lobby.querySelectorAll('[data-recent-slug]').forEach(b => {
+    bindTiles(lobbyBody);
+    lobbyBody.querySelectorAll('[data-recent-slug]').forEach(b => {
       b.onclick = () => { const g = GAMES.find(x => x.slug === b.dataset.recentSlug); if (g) { safeSFX.tap(); launchGame(g, state.playMode === 'bots'); } };
     });
-    lobby.querySelectorAll('[data-who]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-who]').forEach(btn => {
       btn.onclick = () => {
         safeSFX.tap();
         const val = btn.dataset.who;
@@ -2232,7 +2238,7 @@
         renderLobby();
       };
     });
-    lobby.querySelectorAll('[data-mood]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-mood]').forEach(btn => {
       btn.onclick = () => {
         safeSFX.tap();
         ui.filters.mood = ui.filters.mood === btn.dataset.mood ? 'ALL' : btn.dataset.mood;
@@ -2241,7 +2247,7 @@
         if (el && ui.filters.mood !== 'ALL') el.scrollIntoView({ behavior: 'smooth' });
       };
     });
-    lobby.querySelectorAll('[data-cat-tab]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-cat-tab]').forEach(btn => {
       btn.onclick = () => {
         safeSFX.tap();
         ui.filters.eng = btn.dataset.catTab;
@@ -2250,7 +2256,7 @@
         if (el) el.scrollIntoView({ behavior: 'smooth' });
       };
     });
-    lobby.querySelectorAll('[data-daily-launch]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-daily-launch]').forEach(btn => {
       btn.onclick = () => {
         const g = GAMES.find(x => x.slug === btn.dataset.dailyLaunch);
         if (g) { ui.dailyGauntlet = false; safeSFX.press(); launchGame(g, false); }
@@ -2260,13 +2266,13 @@
     if (bandGauntlet) bandGauntlet.onclick = () => { ui.dailyGauntlet = true; ui.playlist = null; safeSFX.fanfare(); launchGame(firstUnsolved, false); };
     const openCustomMix = document.getElementById('openCustomMixtapeBtn');
     if (openCustomMix) openCustomMix.onclick = () => { safeSFX.spin(); openOverlay({ type: 'concierge' }); };
-    lobby.querySelectorAll('[data-pillar-launch]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-pillar-launch]').forEach(btn => {
       btn.onclick = () => {
         const g = GAMES.find(x => x.slug === btn.dataset.pillarLaunch);
         if (g) { safeSFX.press(); launchGame(g, false); }
       };
     });
-    lobby.querySelectorAll('[data-pillar-filter]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-pillar-filter]').forEach(btn => {
       btn.onclick = () => {
         safeSFX.tap();
         ui.filters.eng = btn.dataset.pillarFilter;
@@ -2277,7 +2283,7 @@
         if (catEl) catEl.scrollIntoView({ behavior: 'smooth' });
       };
     });
-    lobby.querySelectorAll('[data-mixtape-idx]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-mixtape-idx]').forEach(btn => {
       btn.onclick = () => {
         const mx = MIXTAPES[Number(btn.dataset.mixtapeIdx) || 0];
         const list = mx.slugs.map(s => GAMES.find(g => g.slug === s)).filter(Boolean);
@@ -2285,7 +2291,7 @@
         startNightPlaylist(list, mx, Boolean(mx.botMode));
       };
     });
-    lobby.querySelectorAll('[data-ft-tab]').forEach(btn => {
+    lobbyBody.querySelectorAll('[data-ft-tab]').forEach(btn => {
       btn.onclick = () => { safeSFX.tap(); switchTab(btn.dataset.ftTab); };
     });
     const ftPp = document.getElementById('ftPassportBtn');
@@ -2318,12 +2324,12 @@
       ui.quickstart.pulse = false;
       if (restoreFocus) {
         const attr = kind === 'size' ? 'data-qs-size' : 'data-qs-vibe';
-        const nextBtn = lobby.querySelector(`[${attr}="${CSS.escape ? CSS.escape(value) : value}"]`);
+        const nextBtn = lobbyBody.querySelector(`[${attr}="${CSS.escape ? CSS.escape(value) : value}"]`);
         if (nextBtn && typeof nextBtn.focus === 'function') nextBtn.focus({ preventScroll: true });
       }
     };
     const bindQsRadioGroup = (kind, selector, getVal) => {
-      const buttons = Array.from(lobby.querySelectorAll(selector));
+      const buttons = Array.from(lobbyBody.querySelectorAll(selector));
       buttons.forEach((b, idx) => {
         b.onclick = () => selectQsOption(kind, getVal(b), true);
         b.addEventListener('keydown', e => {
@@ -2341,13 +2347,13 @@
     };
     bindQsRadioGroup('size', '[data-qs-size]', b => b.dataset.qsSize);
     bindQsRadioGroup('vibe', '[data-qs-vibe]', b => b.dataset.qsVibe);
-    lobby.querySelectorAll('[data-qs-host]').forEach(b => {
+    lobbyBody.querySelectorAll('[data-qs-host]').forEach(b => {
       b.onclick = () => {
         const g = GAMES.find(x => x.slug === b.dataset.qsHost);
         if (g) hostGameInRoom(g);
       };
     });
-    lobby.querySelectorAll('[data-qs-play]').forEach(b => {
+    lobbyBody.querySelectorAll('[data-qs-play]').forEach(b => {
       b.onclick = () => {
         const g = GAMES.find(x => x.slug === b.dataset.qsPlay);
         if (g) {
@@ -2368,8 +2374,8 @@
     const ddTypeBtn = document.getElementById('ddTypeBtn'), ddSortBtn = document.getElementById('ddSortBtn');
     if (ddTypeBtn) ddTypeBtn.onclick = e => { e.stopPropagation(); ui.openDropdown = ui.openDropdown === 'type' ? null : 'type'; renderLobby(); };
     if (ddSortBtn) ddSortBtn.onclick = e => { e.stopPropagation(); ui.openDropdown = ui.openDropdown === 'sort' ? null : 'sort'; renderLobby(); };
-    lobby.querySelectorAll('[data-type-val]').forEach(b => { b.onclick = () => { safeSFX.tap(); ui.filters.eng = b.dataset.typeVal; ui.openDropdown = null; renderLobby(); }; });
-    lobby.querySelectorAll('[data-sort-val]').forEach(b => { b.onclick = () => { safeSFX.tap(); ui.filters.sort = b.dataset.sortVal; ui.openDropdown = null; renderLobby(); }; });
+    lobbyBody.querySelectorAll('[data-type-val]').forEach(b => { b.onclick = () => { safeSFX.tap(); ui.filters.eng = b.dataset.typeVal; ui.openDropdown = null; renderLobby(); }; });
+    lobbyBody.querySelectorAll('[data-sort-val]').forEach(b => { b.onclick = () => { safeSFX.tap(); ui.filters.sort = b.dataset.sortVal; ui.openDropdown = null; renderLobby(); }; });
     document.getElementById('btnRandom').onclick = () => { safeSFX.spin(); const g = pick(GAMES); if (g) openOverlay({ type: 'preview', game: g }); };
     const seeAll = document.getElementById('seeAllBtn'); if (seeAll) seeAll.onclick = () => { const el = document.getElementById('allCatalogSec'); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
     const dailyBtn = document.getElementById('openDailyTabBtn'); if (dailyBtn) dailyBtn.onclick = () => { safeSFX.tap(); switchTab('daily'); };
@@ -3000,8 +3006,9 @@
     if (tab !== 'games' && tab !== 'daily') { clearInterval(ui.dailyClockTimer); ui.dailyClockTimer = null; }
     removeReactionBar();
     syncTvCornerBadge();
-    renderTopbar(); renderCinemaHero();
-    if (tab === 'games') renderLobby();
+    renderTopbar();
+    if (tab === 'games') { renderLobby(); renderCinemaHero(); }
+    else renderCinemaHero();
     if (tab === 'daily') renderDailyView();
     if (tab === 'room') renderRoomView();
     if (tab === 'saved') renderSavedView();
@@ -4288,7 +4295,11 @@
       const vnBtn = document.getElementById('btnVoteNext');
       if (vnBtn) vnBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openVoteNextGame(); };
       document.getElementById('stMuteBtn').onclick = () => { closeTableMenu(); safeSFX.tap(); toggleAudioPopover(); };
-      document.getElementById('btnNewRound').onclick = () => { closeTableMenu(); safeSFX.flip(); ui.stageInteracted = false; mountEngine(g); };
+      document.getElementById('btnNewRound').onclick = () => {
+        closeTableMenu(); safeSFX.flip(); ui.stageInteracted = false;
+        if (typeof ENGINES[g.engine] !== 'function') { launchGame(g, Boolean(ui.botMode), { skipCurtain: true }); return; }
+        mountEngine(g);
+      };
       const tmBtn = document.getElementById('btnTableMenu');
       if (tmBtn) tmBtn.onclick = e => { e.stopPropagation(); safeSFX.tap(); toggleTableMenu(); };
     }
@@ -4500,10 +4511,59 @@
   function launchGame(gOrSlug, botMode, opts) {
     const g = typeof gOrSlug === 'string' ? GAMES.find(x => x.slug === resolveSlug(gOrSlug)) : gOrSlug;
     if (!g) return;
+    const myToken = ++ui.launchToken;
     const fromLive = Boolean(opts && opts.fromLive);
     const skipCurtain = Boolean(opts && opts.skipCurtain);
+    const preserveSsr = Boolean(opts && opts.preserveSsr);
     const isSwitchingOrEntering = !ui.currentGame || ui.currentGame.slug !== g.slug;
+    const prepareBootStage = () => {
+      ui.currentGame = g; ui.botMode = Boolean(botMode); ui.focusMode = false; ui.stageInteracted = false; ui.openDropdown = null;
+      closeAudioPopover(); closeRulesDrawer(); closeTableMenu();
+      stopBokeh(); stopSlideAuto();
+      showView('stageView');
+      document.body.classList.add('is-in-stage');
+      const liveMode = getLiveMode();
+      document.body.classList.toggle('is-controller-mode', liveMode === 'controller' || liveMode === 'audience');
+      renderCinemaHero(); applyStageTheme(g);
+      renderStageChrome(g); syncTvCornerBadge(); renderDock();
+      const area = document.getElementById('playArea');
+      if (area && !area.querySelector('.cl-game-index') && !Array.from(area.children).some(el => el.tagName !== 'NOSCRIPT')) {
+        area.innerHTML = `<div class="cl-panel" id="clStageLoading" style="text-align:center;padding:28px;" role="status" aria-live="polite"><p style="margin:0;color:var(--cl-muted);">${esc(t(`Loading ${g.name}…`, `正在加载 ${gameTitle(g)}…`))}</p></div>`;
+      }
+    };
+    const renderStageLoadError = () => {
+      if (myToken !== ui.launchToken) return;
+      prepareBootStage();
+      const area = document.getElementById('playArea');
+      if (!area) return;
+      const existingErr = area.querySelector('#clStageLoadError');
+      if (existingErr) existingErr.remove();
+      const loadingEl = area.querySelector('#clStageLoading');
+      if (loadingEl) loadingEl.remove();
+      const box = document.createElement('div');
+      box.id = 'clStageLoadError';
+      box.className = 'cl-panel';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'text-align:center;padding:24px;margin:0 auto 16px;max-width:560px;';
+      box.innerHTML = `
+        <h2 style="margin:0 0 8px;">${esc(t(`Could not load ${g.name}`, `无法加载 ${gameTitle(g)}`))}</h2>
+        <p style="margin:0 0 16px;color:var(--cl-muted);">${esc(t('Check your connection and retry, or return to the lobby.', '请检查网络后重试，或返回大厅选择其他游戏。'))}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+          <button type="button" class="cl-cta-gold" id="btnStageRetry" style="width:auto;padding:0 22px;min-height:42px;">${esc(t('Retry', '重试加载'))}</button>
+          <button type="button" class="cl-cta-secondary" id="btnStageBackToLobby" style="width:auto;padding:0 20px;min-height:42px;">${esc(t('Back to Lobby', '返回大厅'))}</button>
+        </div>
+      `;
+      area.prepend(box);
+      const retryBtn = box.querySelector('#btnStageRetry');
+      if (retryBtn) retryBtn.onclick = () => {
+        safeSFX.tap();
+        launchGame(g, Boolean(botMode), Object.assign({}, opts, { skipCurtain: true, preserveSsr: Boolean(area.querySelector('.cl-game-index')) }));
+      };
+      const backBtn = box.querySelector('#btnStageBackToLobby');
+      if (backBtn) backBtn.onclick = () => { safeSFX.tap(); exitToHub(); };
+    };
     const doSwap = () => {
+      if (myToken !== ui.launchToken) return;
       // The night summary adds each act once. Each game starts with its own scores.
       livePoints.clear();
       if (getLiveMode() === 'local' || g.engine === 'E09') {
@@ -4537,6 +4597,7 @@
     };
     const atmo = ATMO();
     const proceedLaunch = () => {
+      if (myToken !== ui.launchToken) return;
       if (!skipCurtain && isSwitchingOrEntering && atmo && typeof atmo.enterStage === 'function') {
         safeSFX.curtain();
         try {
@@ -4557,16 +4618,32 @@
     const isLazy = Boolean(loader && typeof loader.isLazyMode === 'function' && loader.isLazyMode());
     const needsDict = isLazy && !(window.CL_DICT && window.CL_DICT.ready);
     if ((!ENGINES[g.engine] || !Object.keys(DECKS).length || needsDict) && loader && typeof loader.ensureForGame === 'function') {
+      if (preserveSsr) prepareBootStage();
       let loadToastTimer = setTimeout(() => {
-        showToast(t(`Loading ${g.name}…`, `正在加载 ${gameTitle(g)}…`));
-      }, 100);
-      const finishLoad = () => {
+        if (myToken === ui.launchToken) showToast(t(`Loading ${g.name}…`, `正在加载 ${gameTitle(g)}…`));
+      }, preserveSsr ? 450 : 100);
+      const onLoaded = () => {
         clearTimeout(loadToastTimer);
         loadToastTimer = null;
+        if (myToken !== ui.launchToken) return;
         if (typeof window.__CL_MERGE_DECKS__ === 'function') window.__CL_MERGE_DECKS__();
+        if (typeof ENGINES[g.engine] !== 'function') {
+          renderStageLoadError();
+          return;
+        }
         proceedLaunch();
       };
-      Promise.resolve(loader.ensureForGame(g)).then(finishLoad, finishLoad);
+      const onFailed = () => {
+        clearTimeout(loadToastTimer);
+        loadToastTimer = null;
+        if (myToken !== ui.launchToken) return;
+        renderStageLoadError();
+      };
+      Promise.resolve(loader.ensureForGame(g)).then(onLoaded, onFailed);
+      return;
+    }
+    if (typeof ENGINES[g.engine] !== 'function') {
+      renderStageLoadError();
       return;
     }
     proceedLaunch();
@@ -4574,6 +4651,7 @@
 
   function requestLeaveGame() { if (ui.stageInteracted) openOverlay({ type: 'leave' }); else { ui.playlist = null; ui.dailyGauntlet = false; exitToHub(); } }
   function exitToHub() {
+    ui.launchToken += 1;
     if (ui.currentGame && ui.currentGame.engine !== 'E09' && getLiveMode() === 'host') {
       LIVE()?.returnToRoom?.();
     }
@@ -4744,41 +4822,41 @@
       if (tvCode.length === 4) {
         state.roomCode = tvCode; saveState();
         ui.hostedGameSlug = null;
-        switchTab('room');
         toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: tvCode, name: nameParam || 'TV', avatarIdx: 4, role: 'tv' }); }
         if (gameParam) {
           const g = GAMES.find(x => x.slug === gameParam);
-          if (g) launchGame(g, false, { fromLive: true, skipCurtain: true });
+          if (g) { ui.activeTab = 'room'; launchGame(g, false, { fromLive: true, skipCurtain: true, preserveSsr: true }); return true; }
         }
-        return;
+        switchTab('room');
+        return true;
       }
       if (hostCode.length === 4) {
         state.roomCode = hostCode; saveState();
-        switchTab('room');
         if (isTvPath) toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: hostCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' }); }
         if (gameParam) {
           const g = GAMES.find(x => x.slug === gameParam);
-          if (g) launchGame(g, false, { skipCurtain: true });
+          if (g) { ui.activeTab = 'room'; launchGame(g, false, { skipCurtain: true, preserveSsr: true }); return true; }
         }
-        return;
+        switchTab('room');
+        return true;
       }
       if (joinCode.length === 4) {
         state.roomCode = joinCode; saveState();
         ui.hostedGameSlug = null;
-        switchTab('room');
         if (isTvPath) toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: joinCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: roleParam }); }
         if (gameParam) {
           const g = GAMES.find(x => x.slug === gameParam);
-          if (g) launchGame(g, false, { fromLive: true, skipCurtain: true });
+          if (g) { ui.activeTab = 'room'; launchGame(g, false, { fromLive: true, skipCurtain: true, preserveSsr: true }); return true; }
         }
-        return;
+        switchTab('room');
+        return true;
       }
       if (gameParam) {
         const g = GAMES.find(x => x.slug === gameParam);
-        if (g) { launchGame(g, false, { skipCurtain: true }); return; }
+        if (g) { launchGame(g, false, { skipCurtain: true, preserveSsr: true }); return true; }
       }
       // Bare path defaults apply only when no explicit room/game query params were given.
       if (isTvPath) {
@@ -4789,33 +4867,36 @@
         switchTab('room');
         toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: state.roomCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' }); }
-        return;
+        return true;
       }
       if (isRoomPath) {
         switchTab('room');
-        return;
+        return true;
       }
       // Open room setup, not a live connection. Existing invite/game links win.
       if (location.pathname === '/' && params.get('tab') === 'room') {
         switchTab('room');
-        return;
+        return true;
       }
       // Recognize direct SEO game pathname routes (e.g. /word-mole, /daily-stars, /quiz-showdown)
       const pathParts = String(location.pathname || '').replace(/^\/+|\/+$/g, '').split('/');
       if (pathParts.length === 1 && pathParts[0] && pathParts[0] !== 'index.html' && pathParts[0] !== 'play-100.html') {
         const seoSlug = resolveSlug(pathParts[0]);
         const g = GAMES.find(x => x.slug === seoSlug);
-        if (g) { launchGame(g, false, { skipCurtain: true }); return; }
+        if (g) { launchGame(g, false, { skipCurtain: true, preserveSsr: true }); return true; }
       }
     } catch (_) { /* ignore malformed URL */ }
-    handleDeepLinkHash(location.hash);
+    return false;
   }
   window.addEventListener('hashchange', () => handleDeepLinkHash(location.hash));
 
+  document.documentElement.dataset.theme = state.theme;
   ensureA11yNodes();
   injectLayoutCss();
   if (ATMO() && ATMO().setTheme) { try { ATMO().setTheme(state.theme); } catch (_) { /* optional */ } }
   bindLiveEvents();
-  renderAll();
-  handleBootDeepLinks();
+  if (!handleBootDeepLinks()) {
+    renderAll();
+    handleDeepLinkHash(location.hash);
+  }
 })();

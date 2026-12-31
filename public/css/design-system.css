@@ -395,9 +395,14 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   padding-bottom: 56px;
 }
 
-/* Give top breathing room ONLY on non-hero hub sub-pages (Daily / Room / Saved), never inside active stages */
-body:not(.is-in-stage) .cl-shell:not(:has(.cl-cinema-hero:not([hidden]))):not(:has(.cl-salon-hero:not([hidden]))) {
+/* Give top breathing room ONLY on non-hero hub sub-pages (Daily / Room / Saved), never inside active stages or SSR lobby */
+body:not(.is-in-stage) .cl-shell.sub-page {
   padding-top: 86px;
+}
+
+#lobbyView > .cl-game-index {
+  margin-top: 0;
+  padding-top: 84px;
 }
 
 body:not(.is-in-stage):has(.cl-cinema-hero:not([hidden])) .cl-shell,
@@ -519,6 +524,11 @@ body.is-in-stage .cl-shell {
 }
 .cl-topbar-right,
 .cl-topbar-group { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+/* Reserve horizontal slot for deferred account-nav pill so topbar controls stay stationary */
+#clTopbar .cl-topbar-right:not(:has(.purchase-nav)) { padding-right: 68px; }
+@media (max-width: 640px) {
+  #clTopbar .cl-topbar-right:not(:has(.purchase-nav)) { padding-right: 61px; }
+}
 
 .cl-brand {
   display: inline-flex;
@@ -1784,7 +1794,7 @@ body[data-world="atelier-wood"] .cl-react-tray {
    Active Play Stage & Continuous Hairline-Divided 1380px Studio Console Rail
    ========================================================================== */
 
-.cl-stage { max-width: 1380px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; padding: 12px 0 48px; }
+.cl-stage { max-width: 1380px; width: 100%; margin: 0 auto; display: block; padding: 12px 0 48px; }
 
 #stageView[data-stage-theme="paper"] {
   --cl-bg: #FAF6F0;
@@ -2026,7 +2036,8 @@ body[data-world="atelier-wood"] .cl-react-tray {
 #stageView[data-stage-theme="paper"] .cl-chrome-btn:hover, #stageView[data-stage-theme="paper"] .cl-icon-btn:hover { background: #F3EDE2; border-color: rgba(27, 21, 37, 0.28); }
 
 .cl-table-surface { position: relative; background: var(--cl-table-bg); color: var(--cl-table-ink); --text-primary: var(--cl-table-ink); --text-muted: var(--cl-table-muted); border: 1px solid var(--cl-border); border-radius: 28px; padding: 26px 24px; min-height: 480px; box-shadow: var(--cl-shadow-sm); overflow-x: clip; width: 100%; max-width: 1380px; margin: 0 auto; }
-.cl-table-surface:has(.cl-arena-layout) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible; }
+.cl-table-surface:has(.cl-arena-layout),
+.cl-table-surface:has(.cl-game-index) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible; }
 
 #stageView .cl-arena-layout, .cl-arena-layout { max-width: 1380px; width: 100%; min-height: calc(100vh - 104px); display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 22px; align-items: start; margin: 0 auto; }
 #stageView.is-focus-mode .cl-arena-layout { grid-template-columns: minmax(0, 1fr); }
@@ -3793,7 +3804,10 @@ body[data-world="carnival-stage"],
   .cl-dock-tab.is-active, .cl-dock-btn.is-active { color: var(--cl-ink); background: var(--glass-3); }
   .cl-dock-badge { position: absolute; top: 4px; right: 12px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--cl-coral); color: #FFFFFF; font-size: 0.65rem; font-weight: 800; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
 
-  /* Never show mobile bottom dock inside active play stage */
+  /* Never show empty or in-stage mobile bottom dock */
+  .cl-bottom-dock:empty {
+    display: none !important;
+  }
   body.is-in-stage .cl-bottom-dock,
   body:has(#stageView:not([hidden]):not([style*="display: none"]):not([style*="display:none"])) .cl-bottom-dock {
     display: none !important;
@@ -6713,6 +6727,13 @@ body.is-in-stage[data-stage-theme="velvet"] .cl-role-badge--audience {
   width: 100%;
   overflow: hidden;
   isolation: isolate;
+}
+
+#lobbyView > #clCinemaHeroMount,
+.cl-shell .cl-cinema-hero-mount {
+  width: 100vw;
+  max-width: none;
+  margin-left: calc(50% - 50vw);
 }
 
 .cl-hero-backdrop-art {

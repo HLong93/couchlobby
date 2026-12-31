@@ -665,6 +665,35 @@ function renderOgSvg(origin: string, slug: string): string {
 </svg>`;
 }
 
+const ENGINE_WORLD_MAP: Record<string, string> = {
+  E01: "noir-felt",
+  E02: "comedy-club",
+  E03: "atelier-wood",
+  E04: "brass-studio",
+  E05: "broadcast-neon",
+  E06: "letterpress-oak",
+  E07: "salon-felt",
+  E08: "heirloom-wood",
+  E09: "morning-paper",
+  E10: "carnival-stage",
+};
+
+function stageMetaForGame(game: GameDefinition): { world: string; stageTheme: "noir" | "paper" | "velvet" } {
+  const variant = game.engineConfig && typeof game.engineConfig === "object"
+    ? String((game.engineConfig as { variant?: unknown }).variant || "")
+    : "";
+  const world = game.slug === "night-village" || variant === "micro_mafia"
+    ? "moonlit-village"
+    : (ENGINE_WORLD_MAP[game.engine] ?? "noir-felt");
+  if (game.engine === "E01" || game.engine === "E06" || world === "noir-felt" || world === "moonlit-village" || world === "letterpress-oak") {
+    return { world, stageTheme: "noir" };
+  }
+  if (game.engine === "E03" || game.engine === "E09") {
+    return { world, stageTheme: "paper" };
+  }
+  return { world, stageTheme: "velvet" };
+}
+
 function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: GameDefinition): string {
   const isHome = !game;
   const pick = featuredGames.find(entry => entry.slug === game?.slug);
@@ -790,10 +819,19 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
     const content = isLobby ? lobbyIndex() : '<h1>CouchLobby — 100 Free Browser Party Games</h1>';
     return out.replace('<main id="lobbyView"></main>', () => `<main id="lobbyView">${content}</main>`);
   }
-  out = out.replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
-    .replace('id="stageView" style="display:none;"', 'id="stageView"');
+  const { world, stageTheme } = stageMetaForGame(game);
+  const metaText = `${formatPlayersEn(game)} · ${formatDurationEn(game)}`;
+  out = out
+    .replace('<body>', `<body class="is-in-stage" data-stage-theme="${stageTheme}" data-world="${world}">`)
+    .replace('<main id="lobbyView"></main>', '<main id="lobbyView" style="display:none;"></main>')
+    .replace('<!-- gameTitle -->', `<h1 id="gameTitle">${escapeHtml(game.name)}</h1>`)
+    .replace('<div id="gameMeta"></div>', `<div id="gameMeta">${escapeHtml(metaText)}</div>`)
+    .replace(
+      'id="stageView" style="display:none;"',
+      `id="stageView" data-engine="${escapeHtml(game.engine)}" data-stage-theme="${stageTheme}" data-world="${world}"`
+    );
   const content = pick
-    ? gameIndex(pick, `${formatPlayersEn(game)} · ${formatDurationEn(game)}`, related)
+    ? gameIndex(pick, metaText, related)
     : noscriptHtml;
   return out.replace('<div id="playArea"></div>', () => `<div id="playArea">${content}</div>`);
 }

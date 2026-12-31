@@ -3,6 +3,17 @@
 
   var EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/;
 
+  function isValidEmail(raw) {
+    if (!raw || raw.length > 254 || /[\r\n\0\s]/.test(raw)) return false;
+    var parts = raw.split('@');
+    if (parts.length !== 2) return false;
+    var local = parts[0];
+    var domain = parts[1];
+    if (!local || local.length > 64 || local.charAt(0) === '.' || local.charAt(local.length - 1) === '.' || local.indexOf('..') !== -1) return false;
+    if (!domain || domain.charAt(0) === '.' || domain.charAt(domain.length - 1) === '.' || domain.indexOf('..') !== -1) return false;
+    return EMAIL_RE.test(raw);
+  }
+
   function setStatus(el, text, kind, linkHref, linkLabel) {
     if (!el) return;
     el.textContent = '';
@@ -20,7 +31,8 @@
 
   function init() {
     var form = document.getElementById('clEmailGuideForm');
-    if (!form) return;
+    if (!form || form.__clEmailBound) return;
+    form.__clEmailBound = true;
 
     var emailInput = document.getElementById('clEmailGuideInput');
     var hpInput = document.getElementById('clEmailGuideWebsite');
@@ -28,20 +40,24 @@
     var submitBtn = document.getElementById('clEmailGuideSubmit');
     var statusEl = document.getElementById('clEmailGuideStatus');
     var defaultLabel = submitBtn ? submitBtn.textContent : 'Send Guide & Room Link';
+    var inFlight = false;
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      if (inFlight) return;
       var email = emailInput ? String(emailInput.value || '').trim() : '';
       var website = hpInput ? String(hpInput.value || '') : '';
 
-      if (!website && (!email || !EMAIL_RE.test(email))) {
+      if (!website && !isValidEmail(email)) {
         setStatus(statusEl, 'Please enter a valid email address.', 'error');
         if (emailInput && typeof emailInput.focus === 'function') emailInput.focus();
         return;
       }
 
+      inFlight = true;
       if (submitBtn) {
         submitBtn.disabled = true;
+        if (typeof submitBtn.setAttribute === 'function') submitBtn.setAttribute('aria-busy', 'true');
         submitBtn.textContent = 'Sending...';
       }
       setStatus(statusEl, '', '');
@@ -87,12 +103,23 @@
           setStatus(statusEl, 'Network error — please try again in a moment.', 'error');
         })
         .finally(function () {
+          inFlight = false;
           if (submitBtn) {
             submitBtn.disabled = false;
+            if (typeof submitBtn.removeAttribute === 'function') submitBtn.removeAttribute('aria-busy');
             submitBtn.textContent = defaultLabel;
           }
         });
     });
+
+    // Unlock form and submit control only after the JS submit listener is bound.
+    if (typeof form.setAttribute === 'function') form.setAttribute('data-email-ready', '1');
+    if (typeof form.removeAttribute === 'function') form.removeAttribute('onsubmit');
+    form.onsubmit = null;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      if (typeof submitBtn.removeAttribute === 'function') submitBtn.removeAttribute('aria-disabled');
+    }
   }
 
   if (document.readyState === 'loading') {
