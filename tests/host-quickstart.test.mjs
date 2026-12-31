@@ -11,6 +11,7 @@ const quickstartSrc = readFileSync(new URL('../public/js/host-quickstart.js', im
 const liveRoomSrc = readFileSync(new URL('../public/js/v10-live-room.js', import.meta.url), 'utf8')
 const lobbySrc = readFileSync(new URL('../public/js/lobby.js', import.meta.url), 'utf8')
 const tabletopSrc = readFileSync(new URL('../public/js/ui-engines-tabletop.js', import.meta.url), 'utf8')
+const socialRoundsSrc = readFileSync(new URL('../public/js/ui-engines-social-rounds.js', import.meta.url), 'utf8')
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
 
 function loadQuickstart() {
@@ -175,4 +176,259 @@ test('index.html loads host-quickstart.js before lobby.js and Worker serves /tv 
     assert.match(html, /host-quickstart\.js/)
     assert.match(html, /id="roomView"/)
   }
+  assert.match(indexHtml, /\/js\/ui-engines-social-rounds\.js\?v=2/, 'index.html must cache-bust ui-engines-social-rounds.js')
+})
+
+test('Majority Mind live E04: round increment unlocks all 8 phones on Next Category, stays locked on same-round broadcasts, preserves host draft & blocks duplicates', () => {
+  function decodeAttr(s) {
+    return String(s || '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  }
+  function createMockArea() {
+    let html = ''
+    let elems = []
+    function parse(str) {
+      const found = []
+      const re = /<(input|button)\b([^>]*)>/gi
+      let m
+      while ((m = re.exec(str))) {
+        const tag = m[1].toLowerCase()
+        const attrs = m[2] || ''
+        const id = (attrs.match(/\bid="([^"]*)"/i) || [])[1] || ''
+        const action = (attrs.match(/\bdata-action="([^"]*)"/i) || [])[1] || ''
+        const value = decodeAttr((attrs.match(/\bvalue="([^"]*)"/i) || [])[1] || '')
+        const disabled = /\bdisabled\b/i.test(attrs)
+        const listeners = {}
+        found.push({
+          tag,
+          id,
+          action,
+          value,
+          disabled,
+          selectionStart: value.length,
+          selectionEnd: value.length,
+          getAttribute(name) { return name === 'data-action' ? action : (name === 'id' ? id : null) },
+          addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn) },
+          dispatch(ev) { (listeners[ev] || []).forEach(fn => fn({ target: this })) },
+          focus() { doc.activeElement = this },
+          setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b },
+        })
+      }
+      elems = found
+    }
+    return {
+      get innerHTML() { return html },
+      set innerHTML(v) { html = String(v || ''); parse(html) },
+      querySelector(sel) {
+        if (sel.startsWith('#')) return elems.find(e => e.id === sel.slice(1)) || null
+        const am = sel.match(/^\[data-action="([^"]+)"\]$/)
+        if (am) return elems.find(e => e.action === am[1]) || null
+        return null
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-action]') return elems.filter(e => !!e.action)
+        return []
+      },
+    }
+  }
+
+  const doc = {
+    activeElement: null,
+    getElementById: () => ({ id: 'cl-social-inline-styles' }),
+    createElement: () => ({ textContent: '' }),
+    head: { appendChild() {} },
+  }
+  const sandbox = { document: doc, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date, console }
+  sandbox.window = sandbox
+  sandbox.globalThis = sandbox
+  runInNewContext(socialRoundsSrc, sandbox)
+  const mountE04 = sandbox.CL_ENGINES.E04
+  assert.equal(typeof mountE04, 'function')
+
+  const players = [
+    { id: 'host_0', name: 'HostA', role: 'host' },
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `p_${i + 1}`, name: `Phone${i + 1}`, role: 'player' })),
+  ]
+  const game = GAMES_REGISTRY.find(g => g.slug === 'majority-mind')
+  assert.ok(game, 'majority-mind exists in GAMES_REGISTRY')
+
+  const broadcasts = []
+  let lastSync = null
+  const hostBus = { stage_sync: [], controller_input: [] }
+  const clientBuses = Array.from({ length: 8 }, () => ({ stage_sync: [] }))
+
+  function makeLive(isHost, myId, clientIdx) {
+    const bus = isHost ? hostBus : clientBuses[clientIdx]
+    return {
+      getStatus: () => ({ connected: true, role: isHost ? 'host' : 'player', players }),
+      isHost: () => isHost,
+      isTv: () => false,
+      isAudience: () => false,
+      getMyId: () => myId,
+      getPlayers: () => players,
+      on(ev, fn) { (bus[ev] = bus[ev] || []).push(fn) },
+      off(ev, fn) { bus[ev] = (bus[ev] || []).filter(f => f !== fn) },
+      getLastStageSync: () => lastSync,
+      broadcastStage(slug, state, priv) {
+        const pkt = { gameId: slug, slug, state: JSON.parse(JSON.stringify(state)), privateState: priv ? priv[myId] : undefined }
+        broadcasts.push(pkt.state)
+        lastSync = pkt
+        clientBuses.forEach(cb => (cb.stage_sync || []).forEach(fn => fn(pkt)))
+      },
+      sendControllerInput(slug, action, payload) {
+        const me = players.find(p => p.id === myId)
+        const ev = { gameId: slug, action, payload: JSON.parse(JSON.stringify(payload)), fromId: myId, fromName: me.name, fromRole: 'player' }
+        ;(hostBus.controller_input || []).forEach(fn => fn(ev))
+      },
+    }
+  }
+
+  let pickCursor = 0
+  const categories = ['US States', 'Flowers', 'Pizza Toppings']
+  function makeCtx(isHost, myId, clientIdx) {
+    const scores = Array(players.length).fill(0)
+    return {
+      t: en => en,
+      esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+      pick: arr => arr[(pickCursor++) % arr.length],
+      shuffle: arr => arr.slice(),
+      decks: { categories },
+      players: players.map(p => p.name),
+      livePlayers: players,
+      liveMode: isHost ? 'host' : 'controller',
+      myId,
+      live: makeLive(isHost, myId, clientIdx),
+      getScores: () => scores.slice(),
+      addScore: (i, d) => { if (i >= 0 && i < scores.length) scores[i] += d },
+      scores,
+      lang: 'en',
+    }
+  }
+
+  const hostArea = createMockArea()
+  const hostCtx = makeCtx(true, 'host_0', -1)
+  const cleanups = [mountE04(hostArea, game, hostCtx)]
+  const phoneAreas = Array.from({ length: 8 }, () => createMockArea())
+  for (let i = 0; i < 8; i++) {
+    cleanups.push(mountE04(phoneAreas[i], game, makeCtx(false, `p_${i + 1}`, i)))
+  }
+
+  // Round 1: all 8 phones see same round=1 & same prompt as host
+  const r1Prompt = broadcasts[broadcasts.length - 1].prompt
+  assert.equal(broadcasts[broadcasts.length - 1].round, 1)
+  for (let i = 0; i < 8; i++) {
+    assert.ok(phoneAreas[i].innerHTML.includes(`<h3>${r1Prompt}</h3>`), `phone ${i + 1} has R1 prompt`)
+    assert.ok(phoneAreas[i].querySelector('#e04HerdIn'), `phone ${i + 1} has R1 input`)
+  }
+
+  // Phone 1 submits, then receives a same-round broadcast BEFORE its own id is in lockedIds -> MUST STAY LOCKED
+  const p0In = phoneAreas[0].querySelector('#e04HerdIn')
+  p0In.value = 'alpha0'
+  p0In.dispatch('input')
+  phoneAreas[0].querySelector('[data-action="e04-send-herd"]').dispatch('click')
+  assert.ok(phoneAreas[0].innerHTML.includes('Locked In! Eyes on TV.'))
+  assert.equal(phoneAreas[0].querySelector('#e04HerdIn'), null)
+  // Simulate out-of-order/concurrent same-round broadcast that only lists p_2 (not p_1 yet)
+  clientBuses[0].stage_sync.forEach(fn => fn({
+    gameId: 'majority-mind',
+    slug: 'majority-mind',
+    state: { variant: 'majority_match', round: 1, prompt: r1Prompt, revealed: false, lockedCount: 1, lockedIds: ['p_2'], results: null },
+  }))
+  assert.ok(phoneAreas[0].innerHTML.includes('Locked In! Eyes on TV.'), 'same-round broadcast must never unlock submitted phone')
+  assert.equal(phoneAreas[0].querySelector('#e04HerdIn'), null)
+
+  // Host types 'host_r1' BEFORE phones 2..8 finish submitting (tests draft preservation across re-renders!)
+  const hostIn = hostArea.querySelector('#clMajIn')
+  hostIn.focus()
+  hostIn.value = 'host_r1'
+  hostIn.dispatch('input')
+
+  // Phones 2..8 submit; each triggers host re-render & same-round broadcasts
+  for (let i = 1; i < 8; i++) {
+    const inp = phoneAreas[i].querySelector('#e04HerdIn')
+    inp.value = `alpha${i}`
+    inp.dispatch('input')
+    phoneAreas[i].querySelector('[data-action="e04-send-herd"]').dispatch('click')
+    assert.ok(phoneAreas[i].innerHTML.includes('Locked In! Eyes on TV.'))
+    // Phone 1 remains locked after every same-round broadcast
+    assert.ok(phoneAreas[0].innerHTML.includes('Locked In! Eyes on TV.'))
+  }
+
+  // Host draft MUST still be intact after 7 remote submissions re-rendered hostArea!
+  assert.equal(hostArea.querySelector('#clMajIn').value, 'host_r1')
+  hostArea.querySelector('[data-action="maj-add"]').dispatch('click')
+
+  // Duplicate submit_herd from p_1 in Round 1 must be ignored (anti-duplicate)
+  hostBus.controller_input.forEach(fn => fn({
+    gameId: 'majority-mind', action: 'submit_herd', payload: { text: 'CHEAT_DUP', round: 1 }, fromId: 'p_1', fromName: 'Phone1', fromRole: 'player',
+  }))
+
+  // Reveal Round 1: host + all 8 phones appear, no duplicates
+  hostArea.querySelector('[data-action="maj-reveal"]').dispatch('click')
+  assert.ok(hostArea.innerHTML.includes('host_r1'), 'host R1 answer shown on reveal')
+  for (let i = 0; i < 8; i++) {
+    assert.ok(hostArea.innerHTML.includes(`alpha${i}`), `phone ${i + 1} R1 answer shown on reveal`)
+  }
+  assert.ok(!hostArea.innerHTML.includes('CHEAT_DUP'), 'duplicate submit_herd rejected')
+  assert.equal((hostArea.innerHTML.match(/alpha0/g) || []).length, 1, 'no duplicate row for p_1')
+  // Late submit_herd after reveal must be ignored
+  hostBus.controller_input.forEach(fn => fn({
+    gameId: 'majority-mind', action: 'submit_herd', payload: { text: 'LATE_AFTER_REVEAL', round: 1 }, fromId: 'p_late', fromName: 'Late', fromRole: 'player',
+  }))
+  assert.ok(!hostArea.innerHTML.includes('LATE_AFTER_REVEAL'))
+  // All 8 phones stay locked during reveal
+  for (let i = 0; i < 8; i++) {
+    assert.ok(phoneAreas[i].innerHTML.includes('Locked In! Eyes on TV.'))
+  }
+
+  // Click Next Category -> round increments to 2, new category, ALL 8 phones unlock!
+  hostArea.querySelector('[data-action="next-round"]').dispatch('click')
+  const r2State = broadcasts[broadcasts.length - 1]
+  assert.equal(r2State.round, 2, 'Next Category must increment round to 2')
+  assert.notEqual(r2State.prompt, r1Prompt, 'Next Category picks a fresh prompt')
+  for (let i = 0; i < 8; i++) {
+    assert.ok(phoneAreas[i].innerHTML.includes(`<h3>${r2State.prompt}</h3>`), `phone ${i + 1} sees R2 prompt`)
+    assert.ok(phoneAreas[i].querySelector('#e04HerdIn'), `phone ${i + 1} unlocked with input in R2`)
+    assert.ok(phoneAreas[i].querySelector('[data-action="e04-send-herd"]'), `phone ${i + 1} unlocked with submit btn in R2`)
+    assert.ok(!phoneAreas[i].innerHTML.includes('Locked In!'), `phone ${i + 1} no longer locked in R2`)
+  }
+
+  // Stale Round-1 submission arriving during Round 2 must be ignored
+  hostBus.controller_input.forEach(fn => fn({
+    gameId: 'majority-mind', action: 'submit_herd', payload: { text: 'STALE_R1', round: 1 }, fromId: 'p_1', fromName: 'Phone1', fromRole: 'player',
+  }))
+
+  // Round 2: all 8 phones + Host submit (herd cluster 'rose' + unique answers)
+  for (let i = 0; i < 8; i++) {
+    const inp = phoneAreas[i].querySelector('#e04HerdIn')
+    inp.value = i < 3 ? 'rose' : `beta${i}`
+    inp.dispatch('input')
+    phoneAreas[i].querySelector('[data-action="e04-send-herd"]').dispatch('click')
+    assert.ok(phoneAreas[i].innerHTML.includes('Locked In! Eyes on TV.'))
+    // Earlier R2 submitters remain locked across subsequent R2 broadcasts
+    assert.ok(phoneAreas[0].innerHTML.includes('Locked In! Eyes on TV.'))
+  }
+
+  // Remounting p_1 mid-Round-2 from getLastStageSync stays locked (cannot double-submit)
+  const remountArea = createMockArea()
+  cleanups.push(mountE04(remountArea, game, makeCtx(false, 'p_1', 0)))
+  assert.ok(remountArea.innerHTML.includes('Locked In! Eyes on TV.'), 'remounted phone stays locked when in lockedIds')
+
+  // Host locks R2 answer & reveals
+  const hostIn2 = hostArea.querySelector('#clMajIn')
+  hostIn2.value = 'rose'
+  hostIn2.dispatch('input')
+  hostArea.querySelector('[data-action="maj-add"]').dispatch('click')
+  hostArea.querySelector('[data-action="maj-reveal"]').dispatch('click')
+
+  assert.equal((hostArea.innerHTML.match(/>rose</g) || []).length + (hostArea.innerHTML.match(/rose <span/g) || []).length, 4, 'host + 3 phones matched herd answer rose')
+  for (let i = 3; i < 8; i++) {
+    assert.ok(hostArea.innerHTML.includes(`beta${i}`), `phone ${i + 1} R2 answer shown`)
+  }
+  assert.ok(!hostArea.innerHTML.includes('STALE_R1'), 'stale R1 payload rejected in R2')
+  assert.ok(!hostArea.innerHTML.includes('alpha0'), 'no R1 leakage in R2 reveal')
+  assert.equal(hostCtx.scores[0], 1, 'host awarded +1 for R2 herd match')
+  assert.equal(hostCtx.scores[1], 1, 'phone 1 awarded +1 for R2 herd match')
+  assert.equal(hostCtx.scores[4], 0, 'black sheep phone 4 gets 0 in R2')
+
+  cleanups.forEach(fn => fn && fn())
 })
