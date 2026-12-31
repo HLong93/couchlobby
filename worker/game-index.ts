@@ -1,6 +1,7 @@
 import { GAMES_REGISTRY, getGameBySlug } from '../src/data/games-registry.ts';
 import type { GameDefinition } from '../src/types.ts';
 import { escapeHtml } from './markup.ts';
+import { partyGuides } from './party-guides.ts';
 
 // The five lobby headliners (public/js/lobby.js), plus the Category Sprint practice game.
 // These are editorial picks, not a ranking based on player activity.
@@ -51,7 +52,13 @@ export const featuredGames = picks.map(pick => {
 const link = (g: GameDefinition) => `<a href="/${encodeURIComponent(g.slug)}">${escapeHtml(g.name)}</a>`;
 
 // Preserve direct paths to the titles previously linked from the no-script lobby.
-const moreGames = GAMES_REGISTRY.slice(0, 20).filter(g => !featuredGames.some(pick => pick.slug === g.slug));
+const moreSlugs = new Set([
+  ...GAMES_REGISTRY.slice(0, 20).map(g => g.slug),
+  'lucky-seven', 'bluff-deck', 'climb-rank', 'quick-ten', 'bracket-board',
+]);
+const moreGames = [...moreSlugs].map(slug => getGameBySlug(slug)).filter(
+  (g): g is GameDefinition => !!g && !featuredGames.some(pick => pick.slug === g.slug),
+);
 
 export function lobbyIndex(): string {
   return `<article class="cl-game-index">
@@ -64,7 +71,10 @@ export function lobbyIndex(): string {
     ${featuredGames.map(({ game, summary }) => `<section><h3>${link(game)}</h3><p>${escapeHtml(summary)} <a href="/${game.slug}/rules">${escapeHtml(game.name)} rules</a></p></section>`).join('\n')}
     <h2>More ways to play</h2>
     <p>Browse <a href="/collections">collections</a> by group size, read the <a href="/guides">party guides</a> or choose from <a href="/collections/free-daily-puzzles">eight daily puzzles</a>. For a work call, see the <a href="/for-remote-teams/">remote team guide</a>.</p>
+    <div class="cl-lobby-links">
+    <nav aria-label="Party guides by group">${partyGuides.map(guide => `<a href="${guide.path}">${escapeHtml(guide.title)}</a>`).join(' · ')}</nav>
     <nav aria-label="More party games">${moreGames.map(link).join(' · ')}</nav>
+    </div>
     <nav aria-label="Hosting and support"><a href="/help/">Help center</a> · <a href="/vs-jackbox/">CouchLobby vs Jackbox</a> · <a href="/pricing">Host Pass</a> · <a href="/about">About</a></nav>
   </article>`;
 }

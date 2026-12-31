@@ -1,18 +1,18 @@
 # CouchLobby
 
-> Browser party games and daily puzzles. Cite public rules, guides and pricing, not live room links, player names or private prompts.
+> CouchLobby offers 100 free browser party games and eight daily puzzles. Free live rooms support up to 16 active players. The player range on each game page still applies, even with a larger room.
 
-## Play and host
+## Choose a game
 
-- [Lobby](https://couchlobby.com/): Browse 100 free original games and eight daily puzzles. Free live rooms support up to 16 active players. Individual games have their own limits.
-- [Game collections](https://couchlobby.com/collections): Choose games by group size, device or occasion.
-- [Video call icebreakers](https://couchlobby.com/collections/zoom-office-icebreakers): Short games for remote groups.
-- [Hosting guides](https://couchlobby.com/guides): Plan a game night with friends or colleagues.
-- [Word Mole rules](https://couchlobby.com/word-mole/rules): How to give clues and vote in a group of 3–12.
+- [Lobby](https://couchlobby.com/): Browse games or start a room. Guests can play without installing an app.
+- [Collections](https://couchlobby.com/collections): Choose by group size, device or occasion.
+- [Hosting guides](https://couchlobby.com/guides): Plan in-person and remote sessions.
+- [Icebreaker Wheel](https://couchlobby.com/icebreaker-wheel/): Run three questions in 90 seconds by sharing a screen or pasting questions into chat.
+- [Lucky Seven](https://couchlobby.com/lucky-seven): A 2–8 player card game lasting about 5–10 minutes. See the [rules](https://couchlobby.com/lucky-seven/rules) for turn and scoring details.
 
-## Compare and plan
+## Hosting, access and privacy
 
-- [CouchLobby vs Jackbox](https://couchlobby.com/vs-jackbox/): Compare host installation, guest devices, Party Packs and remote play.
-- [Host Pass pricing](https://couchlobby.com/pricing): The optional $4.99 Weekend Party Pass lasts 72 hours from payment, supports up to 32 active players in a new room and does not renew. Pro Host and Team & School are planned, not for sale.
-- [Terms and refunds](https://couchlobby.com/terms): Purchase timing, service limits and refund requests.
-- [Privacy](https://couchlobby.com/privacy): Browser storage and temporary room data.
+- [Host Pass pricing](https://couchlobby.com/pricing): The Weekend Party Pass costs $4.99 once for 72 hours from payment. After confirmation, open a new room for 17–32 active players. It does not renew. Pro Host and Team & School are proposals, not purchasable plans.
+- [How rooms work](https://couchlobby.com/methodology/): Live play across devices requires a network connection. Two tabs in one browser can communicate locally, so a same-browser test does not establish that remote players can connect.
+- [Privacy](https://couchlobby.com/privacy): Preferences and progress can stay on the device. Live rooms exchange player and game data. Share public game and rules pages rather than room codes, participant names or private prompts.
+- [Terms and refunds](https://couchlobby.com/terms): Check purchase conditions and refund procedures.

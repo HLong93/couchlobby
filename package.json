@@ -7,6 +7,7 @@
     "build": "node -e \"console.log('CouchLobby V11 assets ready')\"",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test",
+    "test:lobby": "node --experimental-strip-types scripts/check-lobby.mjs",
     "seo:gate": "node --experimental-strip-types scripts/seo-gate.mjs"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
   },
   "devDependencies": {
     "parse5": "8.1.1",
+    "playwright": "^1.66.1",
     "saxes": "6.0.0",
     "typescript": "5.9.3"
   }

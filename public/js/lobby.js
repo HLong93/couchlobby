@@ -1756,7 +1756,10 @@
     const lobby = document.getElementById('lobbyView'); if (!lobby) return;
     let lobbyBody = document.getElementById('lobbyBody');
     if (!lobbyBody) {
+      // Keep the Worker’s real links outside the catalog that filters redraw.
+      const links = lobby.querySelector('.cl-game-index .cl-lobby-links');
       lobby.innerHTML = '<section id="clCinemaHeroMount" class="cl-cinema-hero-mount"></section><div id="lobbyBody"></div>';
+      if (links) lobby.append(links);
       lobbyBody = document.getElementById('lobbyBody');
     }
     const f = ui.filters;
