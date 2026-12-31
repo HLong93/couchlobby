@@ -47,7 +47,26 @@ interface CollectionDef {
   filter: (g: GameDefinition) => boolean;
 }
 
+interface AnalyticsEngineDatasetLike {
+  writeDataPoint(event?: {
+    blobs?: Array<string | ArrayBuffer | null>;
+    doubles?: number[];
+    indexes?: Array<string | ArrayBuffer | null>;
+  }): void;
+}
+
+interface D1PreparedStatementLike {
+  bind(...values: Array<string | number | null>): { run(): Promise<{ success?: boolean }> };
+  run?: () => Promise<{ success?: boolean }>;
+}
+
+interface D1DatabaseLike {
+  prepare(sql: string): D1PreparedStatementLike;
+  exec?: (sql: string) => Promise<unknown>;
+}
+
 interface WorkerEnv extends SiteEventEnv {
+  DB?: D1DatabaseLike;
   PARTY_ROOM: {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(request: Request): Promise<Response> };
@@ -55,7 +74,314 @@ interface WorkerEnv extends SiteEventEnv {
   ASSETS?: {
     fetch(request: Request): Promise<Response>;
   };
+  SITE_FUNNEL?: AnalyticsEngineDatasetLike;
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
   ENVIRONMENT?: string;
+}
+
+const INDEXNOW_KEY = "9b3d7f1a5e8c2046d9a1b7e3c5f8024e";
+const EMAIL_LEADS_DDL =
+  "CREATE TABLE IF NOT EXISTS email_leads (id TEXT PRIMARY KEY, email TEXT NOT NULL, source_path TEXT, summary_json TEXT, marketing_opt_in INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)";
+const EMAIL_REPORT_MAX_BYTES = 8192;
+const EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/;
+const emailBuckets = new Map<string, { until: number; count: number }>();
+
+function trackFunnel(
+  env: WorkerEnv,
+  event: string,
+  path: string,
+  status: string,
+  count = 1,
+  detail = ""
+): void {
+  try {
+    env.SITE_FUNNEL?.writeDataPoint({
+      blobs: [event, path, status, detail],
+      doubles: [count],
+      indexes: [event.slice(0, 96)],
+    });
+  } catch {
+    // Telemetry must never disrupt user-facing endpoints.
+  }
+}
+
+function isValidEmail(raw: string): boolean {
+  if (!raw || raw.length > 254 || /[\r\n\0\s]/.test(raw)) return false;
+  const parts = raw.split("@");
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (!local || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  if (!domain || domain.startsWith(".") || domain.endsWith(".") || domain.includes("..")) return false;
+  return EMAIL_RE.test(raw);
+}
+
+function withinEmailLimit(headers: Headers): boolean {
+  const now = Date.now();
+  const key = "ip:" + (headers.get("cf-connecting-ip") || "unknown").slice(0, 64);
+  const current = emailBuckets.get(key);
+  if (current && current.until > now) {
+    if (current.count >= 20) return false;
+    current.count++;
+    return true;
+  }
+  if (emailBuckets.size >= 4096) {
+    for (const [id, bucket] of emailBuckets) {
+      if (bucket.until <= now) emailBuckets.delete(id);
+    }
+    if (emailBuckets.size >= 4096 && !emailBuckets.has(key)) return false;
+  }
+  emailBuckets.set(key, { until: now + 60000, count: 1 });
+  return true;
+}
+
+async function readBoundedText(request: Request, limit = EMAIL_REPORT_MAX_BYTES): Promise<string> {
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLength) && contentLength > limit) {
+    throw new RangeError("Body too large");
+  }
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const bytes = new Uint8Array(limit);
+  let length = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (chunk.value.byteLength > limit - length) {
+        await reader.cancel();
+        throw new RangeError("Body too large");
+      }
+      bytes.set(chunk.value, length);
+      length += chunk.value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length));
+}
+
+function sanitizeSourcePath(raw: unknown): string {
+  if (typeof raw !== "string") return "/";
+  const trimmed = raw.trim().split(/[?#]/)[0] || "/";
+  if (!trimmed.startsWith("/")) return "/";
+  return trimmed.slice(0, 160);
+}
+
+function renderPartyGuideEmailHtml(opts: {
+  roomCode: string;
+  hostUrl: string;
+  joinUrl: string;
+  guideUrl: string;
+  marketingOptIn: boolean;
+}): string {
+  const { roomCode, hostUrl, joinUrl, guideUrl, marketingOptIn } = opts;
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#F4EFE6;color:#18131F;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55;">
+  <div style="max-width:560px;margin:0 auto;background:#FFFDF9;border:1px solid #DFD4C2;border-radius:18px;padding:28px;">
+    <div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#B87914;font-weight:800;">&#10022; CouchLobby Weekend Host Pack</div>
+    <h1 style="margin:8px 0 12px;font-family:Georgia,serif;font-size:24px;color:#18131F;">Your Weekend Party Game Guide &amp; Room Link</h1>
+    <p style="margin:0 0 16px;color:#544B5E;">Zero downloads, no guest sign-ups. Open your host room below and share the 4-character code with your couch or video call.</p>
+    <div style="background:#1B132A;color:#F9F3EA;border-radius:14px;padding:18px 20px;margin:0 0 20px;">
+      <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#F4C35C;font-weight:700;">Ready-to-Host Room Code</div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:.16em;margin:6px 0 12px;font-family:monospace;">${escapeHtml(roomCode)}</div>
+      <p style="margin:0 0 10px;"><a href="${escapeHtml(hostUrl)}" style="display:inline-block;background:#B0251C;color:#FFFDF8;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:10px;">Open Host Room &rarr;</a></p>
+      <div style="font-size:13px;color:#D6CBE0;">Guest join link: <a href="${escapeHtml(joinUrl)}" style="color:#F4C35C;">${escapeHtml(joinUrl)}</a></div>
+    </div>
+    <h2 style="font-family:Georgia,serif;font-size:18px;margin:0 0 10px;">4-Game Weekend Lineup</h2>
+    <ul style="margin:0 0 18px;padding-left:20px;color:#18131F;">
+      <li><a href="${siteOrigin}/word-mole" style="color:#9E2119;font-weight:700;">Word Mole</a> — Social deduction for 3–12 players (5–10 min)</li>
+      <li><a href="${siteOrigin}/wit-duel" style="color:#9E2119;font-weight:700;">Wit Duel</a> — Anonymous comedy prompts &amp; crowd vote</li>
+      <li><a href="${siteOrigin}/mind-dial" style="color:#9E2119;font-weight:700;">Mind Dial</a> — Cozy wavelength clue reads for 2–12 players</li>
+      <li><a href="${siteOrigin}/agent-grid" style="color:#9E2119;font-weight:700;">Agent Grid</a> — Team spymaster word clues</li>
+    </ul>
+    <p style="margin:0 0 16px;"><a href="${escapeHtml(guideUrl)}" style="color:#9E2119;font-weight:700;">Browse all 15 Party Hosting Guides &rarr;</a></p>
+    <p style="margin:0;font-size:12px;color:#6F657A;">${marketingOptIn
+      ? "You opted in to occasional new party game pack updates. Unsubscribe anytime by replying to hello@couchlobby.com."
+      : "This is the one-time party guide you requested. You were not added to a marketing list."}</p>
+  </div>
+</body>
+</html>`;
+}
+
+function renderPartyGuideEmailText(opts: {
+  roomCode: string;
+  hostUrl: string;
+  joinUrl: string;
+  guideUrl: string;
+  marketingOptIn: boolean;
+}): string {
+  const { roomCode, hostUrl, joinUrl, guideUrl, marketingOptIn } = opts;
+  return [
+    "CouchLobby — Your Weekend Party Game Guide & Room Link",
+    "",
+    `Ready-to-Host Room Code: ${roomCode}`,
+    `Host link: ${hostUrl}`,
+    `Guest join link: ${joinUrl}`,
+    "",
+    "4-Game Weekend Lineup:",
+    `- Word Mole (3-12 players): ${siteOrigin}/word-mole`,
+    `- Wit Duel (comedy & crowd vote): ${siteOrigin}/wit-duel`,
+    `- Mind Dial (2-12 wavelength reads): ${siteOrigin}/mind-dial`,
+    `- Agent Grid (team word clues): ${siteOrigin}/agent-grid`,
+    "",
+    `All Hosting Guides: ${guideUrl}`,
+    "",
+    marketingOptIn
+      ? "You opted in to new party game packs & updates. Unsubscribe anytime by emailing hello@couchlobby.com."
+      : "This is the one-time party guide you requested. You were not added to a marketing list.",
+  ].join("\n");
+}
+
+async function handleEmailReport(request: Request, env: WorkerEnv): Promise<Response> {
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ ok: false, error: "Method not allowed." }), {
+      status: 405,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "allow": "POST",
+        "cache-control": "no-store",
+        "x-couchlobby-version": "15.0.0",
+      },
+    });
+  }
+
+  if (!withinEmailLimit(request.headers)) {
+    trackFunnel(env, "email_report", "/", "rate_limited", 1);
+    return jsonResponse({ ok: false, error: "Too many requests. Please wait a minute and try again." }, 429);
+  }
+
+  let rawText: string;
+  try {
+    rawText = await readBoundedText(request, EMAIL_REPORT_MAX_BYTES);
+  } catch (err) {
+    const status = err instanceof RangeError ? 413 : 400;
+    return jsonResponse({ ok: false, error: status === 413 ? "Request payload too large." : "Invalid request body." }, status);
+  }
+
+  const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  let payload: Record<string, unknown> = {};
+  try {
+    if (contentType === "application/x-www-form-urlencoded") {
+      const params = new URLSearchParams(rawText);
+      payload = Object.fromEntries(params.entries());
+    } else {
+      const parsed: unknown = rawText ? JSON.parse(rawText) : null;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return jsonResponse({ ok: false, error: "Expected a JSON object." }, 400);
+      }
+      payload = parsed as Record<string, unknown>;
+    }
+  } catch {
+    return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400);
+  }
+
+  const sourcePath = sanitizeSourcePath(payload.source_path ?? payload.sourcePath);
+  const honeypot = typeof payload.website === "string" ? payload.website.trim() : "";
+  if (honeypot.length > 0) {
+    trackFunnel(env, "email_report", sourcePath, "honeypot", 1);
+    return jsonResponse({ ok: true }, 200);
+  }
+
+  const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+  if (!isValidEmail(email)) {
+    trackFunnel(env, "email_report", sourcePath, "invalid_email", 1);
+    return jsonResponse({ ok: false, error: "Please enter a valid email address." }, 400);
+  }
+
+  const rawOptIn = payload.marketing_opt_in ?? payload.marketingOptIn;
+  const marketingOptIn =
+    rawOptIn === true || rawOptIn === 1 || rawOptIn === "1" || rawOptIn === "true" || rawOptIn === "on"
+      ? 1
+      : 0;
+
+  const roomCode = pickNewRoomCode();
+  const hostUrl = `${siteOrigin}/?host=${roomCode}`;
+  const joinUrl = `${siteOrigin}/join/${roomCode}`;
+  const guideUrl = `${siteOrigin}/guides`;
+
+  let summaryJson: string | null = null;
+  if (typeof payload.summary_json === "string" && payload.summary_json.trim()) {
+    summaryJson = payload.summary_json.trim().slice(0, 2000);
+  } else if (payload.summary !== undefined && payload.summary !== null) {
+    try {
+      summaryJson = JSON.stringify(payload.summary).slice(0, 2000);
+    } catch {
+      summaryJson = null;
+    }
+  } else {
+    summaryJson = JSON.stringify({ guide: "weekend-party-game-guide", roomCode });
+  }
+
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  let persisted = false;
+
+  if (env.DB && typeof env.DB.prepare === "function") {
+    try {
+      const createStmt = env.DB.prepare(EMAIL_LEADS_DDL);
+      if (typeof createStmt.run === "function") {
+        await createStmt.run();
+      } else {
+        await createStmt.bind().run();
+      }
+      const insertRes = await env.DB.prepare(
+        "INSERT INTO email_leads (id, email, source_path, summary_json, marketing_opt_in, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+      )
+        .bind(id, email, sourcePath, summaryJson, marketingOptIn, createdAt)
+        .run();
+      if (insertRes?.success === false) {
+        throw new Error("D1 insert failed");
+      }
+      persisted = true;
+    } catch (err) {
+      console.error(JSON.stringify({
+        event: "email_report_db_error",
+        error: err instanceof Error ? err.message : String(err),
+      }));
+      trackFunnel(env, "email_report", sourcePath, "db_error", 1);
+      return jsonResponse({ ok: false, error: "Could not save your request right now. Please try again." }, 503);
+    }
+  }
+
+  let emailed = false;
+  const resendKey = typeof env.RESEND_API_KEY === "string" ? env.RESEND_API_KEY.trim() : "";
+  if (resendKey) {
+    try {
+      const from =
+        typeof env.RESEND_FROM === "string" && env.RESEND_FROM.trim()
+          ? env.RESEND_FROM.trim()
+          : "CouchLobby <hello@couchlobby.com>";
+      const resendRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "authorization": `Bearer ${resendKey}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: [email],
+          subject: "Your CouchLobby Weekend Party Game Guide & Room Link",
+          html: renderPartyGuideEmailHtml({ roomCode, hostUrl, joinUrl, guideUrl, marketingOptIn: marketingOptIn === 1 }),
+          text: renderPartyGuideEmailText({ roomCode, hostUrl, joinUrl, guideUrl, marketingOptIn: marketingOptIn === 1 }),
+        }),
+      });
+      if (resendRes.ok) {
+        emailed = true;
+      } else {
+        console.error(JSON.stringify({ event: "email_report_resend_http_error", status: resendRes.status }));
+      }
+    } catch (err) {
+      console.error(JSON.stringify({
+        event: "email_report_resend_error",
+        error: err instanceof Error ? err.message : String(err),
+      }));
+    }
+  }
+
+  trackFunnel(env, "email_report", sourcePath, emailed ? "sent" : "stored", 1, marketingOptIn ? "opt_in" : "transactional");
+  return jsonResponse({ ok: true, persisted, emailed, roomCode, hostUrl, joinUrl, guideUrl }, 200);
 }
 
 const GUIDES: GuideEntry[] = Array.isArray((guidesData as { guides?: GuideEntry[] }).guides)
@@ -358,6 +684,15 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
         { "@context": "https://schema.org", "@type": "Organization", name: "CouchLobby", url: `${origin}/`, logo: `${origin}/og/home.svg` },
         ...(isLobby ? [{
           "@context": "https://schema.org",
+          "@type": ["VideoGame", "WebApplication"],
+          name: "CouchLobby",
+          description,
+          applicationCategory: "GameApplication",
+          operatingSystem: "Any",
+          url: `${origin}/`,
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        }, {
+          "@context": "https://schema.org",
           "@type": "ItemList",
           name: "Six games to try first",
           numberOfItems: featuredGames.length,
@@ -429,10 +764,11 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
     : `<noscript class="cl-seo-noscript"><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</noscript>`;
 
   let out = html;
-  // Remove existing canonical / OG / Twitter tags we are replacing to avoid dupes
+  // Remove existing canonical / OG / Twitter / static home JSON-LD tags we are replacing to avoid dupes
   out = out.replace(/<link[^>]+rel=["']canonical["'][^>]*>\s*/gi, "");
   out = out.replace(/<meta[^>]+property=["']og:[^"']+["'][^>]*>\s*/gi, "");
   out = out.replace(/<meta[^>]+name=["']twitter:[^"']+["'][^>]*>\s*/gi, "");
+  out = out.replace(/<script[^>]+id=["']cl-home-jsonld["'][^>]*>[\s\S]*?<\/script>\s*/gi, "");
   out = out.replace(/<noscript[^>]+class=["']cl-seo-noscript["'][^>]*>[\s\S]*?<\/noscript>\s*/gi, "");
 
   if (/<title>[\s\S]*?<\/title>/i.test(out)) {
@@ -921,7 +1257,11 @@ function renderRobots(origin: string): string {
     // Keep search agents in the same group so private-path rules still apply.
     "User-agent: *",
     "User-agent: OAI-SearchBot",
+    "User-agent: ChatGPT-User",
     "User-agent: PerplexityBot",
+    "User-agent: Perplexity-User",
+    "User-agent: Claude-SearchBot",
+    "User-agent: Claude-User",
     "Allow: /",
     "Disallow: /api/",
     "Disallow: /room/",
@@ -1089,9 +1429,15 @@ export default {
       return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD", env);
     }
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
-    if (url.pathname === "/_funnel") return handleFunnel(request, env);
+    if (url.pathname === "/_funnel") {
+      const funnelResp = await handleFunnel(request, env);
+      if (funnelResp.status === 204) trackFunnel(env, "weekend_funnel", "/_funnel", "accepted", 1);
+      return funnelResp;
+    }
     if (pathname === "/api/_site/events") {
-      return handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
+      const eventResp = await handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
+      if (eventResp.status === 204) trackFunnel(env, "site_event", "/api/_site/events", "accepted", 1);
+      return eventResp;
     }
     const served = await serveSite(request, env, url, pathname);
     const response = await withSiteVersion(served, env, request.method === "HEAD");
@@ -1144,9 +1490,14 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       });
     }
 
+    if (pathname === "/api/email-report") {
+      return handleEmailReport(request, env);
+    }
+
     if (pathname === "/api/room/create" && (request.method === "POST" || request.method === "GET")) {
       const roomCode = pickNewRoomCode();
       const wsProto = url.protocol === "https:" ? "wss:" : "ws:";
+      trackFunnel(env, "room_create", "/api/room/create", "ok", 1, request.method);
       return jsonResponse({
         ok: true,
         roomCode,
@@ -1190,6 +1541,16 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return new Response(renderRobots(origin), { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
 
+    if (pathname === `/${INDEXNOW_KEY}.txt`) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      return new Response(request.method === "HEAD" ? null : INDEXNOW_KEY, {
+        status: 200,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" },
+      });
+    }
+
     if (pathname === "/ads.txt") {
       return new Response(
         "# CouchLobby ads.txt — ready for publisher authorization line.\n# Format: <ad-network-domain>, <publisher-id>, DIRECT|RESELLER, <cert-authority-id>\n",
@@ -1224,6 +1585,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (request.method === "POST") {
         // Generate only on a deliberate form submission, never in cached HTML.
         // The lobby's existing ?host= boot path opens the host WebSocket.
+        trackFunnel(env, "room_host_redirect", "/vs-jackbox/", "ok", 1, "POST");
         return new Response(null, { status: 303, headers: {
           location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
         } });
@@ -1236,6 +1598,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
 
     if (pathname === "/for-remote-teams" && request.method === "POST") {
       // Allocate only on an explicit click. The existing lobby opens the host socket.
+      trackFunnel(env, "room_host_redirect", "/for-remote-teams/", "ok", 1, "POST");
       return new Response(null, { status: 303, headers: {
         location: `${origin}/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
       } });

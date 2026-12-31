@@ -97,9 +97,11 @@ function inspect(path, html) {
   if (path !== '/embed/icebreaker/') assert.ok(blocks.length, 'Missing JSON-LD')
   for (const block of blocks) {
     assert.equal(block?.['@context'], 'https://schema.org', 'Invalid JSON-LD context')
-    assert.ok(typeof block['@type'] === 'string' && block['@type'].trim(), 'Missing JSON-LD type')
+    const types = Array.isArray(block['@type']) ? block['@type'] : [block['@type']]
+    assert.ok(types.length > 0 && types.every(t => typeof t === 'string' && t.trim()), 'Missing JSON-LD type')
   }
-  const schema = type => blocks.find(b => b['@type'] === type)
+  const hasType = (block, type) => Array.isArray(block?.['@type']) ? block['@type'].includes(type) : block?.['@type'] === type
+  const schema = type => blocks.find(b => hasType(b, type))
   if (path === '/' || featured.includes(path)) {
     const body = readable(tags('body')[0]).replace(/\s+/g, ' ')
     const words = body.match(/[a-z]+(?:['’-][a-z]+)*/gi)?.length ?? 0
@@ -129,7 +131,15 @@ function inspect(path, html) {
     }
   }
   if (path === '/') {
-    assert.ok(schema('WebSite') && schema('ItemList'), 'Missing lobby schemas')
+    assert.ok(schema('WebSite') && schema('Organization') && schema('ItemList'), 'Missing lobby schemas')
+    const appSchema = blocks.find(b => Array.isArray(b['@type']) && b['@type'].includes('VideoGame') && b['@type'].includes('WebApplication'))
+    assert.ok(appSchema, 'Missing co-typed ["VideoGame", "WebApplication"] homepage schema')
+    assert.equal(appSchema.name, 'CouchLobby')
+    assert.equal(appSchema.applicationCategory, 'GameApplication')
+    assert.equal(appSchema.operatingSystem, 'Any')
+    assert.equal(appSchema.url, origin + '/')
+    assert.deepEqual(appSchema.offers, { '@type': 'Offer', price: '0', priceCurrency: 'USD' })
+    assert.equal('aggregateRating' in appSchema, false, 'Must not emit fake aggregateRating')
   } else if (path === '/methodology/') {
     assert.equal(schema('AboutPage')?.url, origin + path)
   } else if (path === '/help/' || path === '/for-remote-teams/' || ['/es/', '/de/', '/fr/', '/ja/', '/pt/'].includes(path)) {
@@ -199,8 +209,9 @@ for (const [, url] of llms.matchAll(/\]\(([^)]+)\)/g)) {
 }
 const robots = await read('/robots.txt', 'text/plain')
 assert.ok(robots.includes(`Sitemap: ${origin}/sitemap.xml`))
-for (const bot of ['OAI-SearchBot', 'PerplexityBot']) {
+for (const bot of ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User']) {
   const group = robots.split(/\r?\n\s*\r?\n/).find(g => g.includes(`User-agent: ${bot}`))
+  assert.ok(group, `Missing robots group for ${bot}`)
   assert.match(group, /^Allow: \s*\/\s*$/m, bot)
   assert.doesNotMatch(group, /^Disallow: \s*\/(?:\*)?\s*$/m, bot)
   const rules = group.split(/\r?\n/)
@@ -213,4 +224,6 @@ for (const bot of ['OAI-SearchBot', 'PerplexityBot']) {
       `${bot}: public page blocked: ${path}`)
   }
 }
-console.log(`SEO gate passed: ${paths.size} sitemap pages, ${games.size} games and rules, ${links.size} internal targets, 404s, llms.txt and robots.txt.`)
+const indexNow = await read('/9b3d7f1a5e8c2046d9a1b7e3c5f8024e.txt', 'text/plain')
+assert.equal(indexNow, '9b3d7f1a5e8c2046d9a1b7e3c5f8024e')
+console.log(`SEO gate passed: ${paths.size} sitemap pages, ${games.size} games and rules, ${links.size} internal targets, 404s, llms.txt, robots.txt and IndexNow.`)
