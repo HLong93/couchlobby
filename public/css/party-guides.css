@@ -1,0 +1,39 @@
+:root, :root[data-theme=paper] {
+  color-scheme: light;
+  --bg: #f4efe6; --ink: #18131f; --muted: #564d5e; --card: #fffdf9;
+  --line: #18131f26; --accent: #9e2119; --gold: #986914; --link: #14563f;
+}
+:root[data-theme=plum] {
+  color-scheme: dark;
+  --bg: #0d0914; --ink: #f9f3ea; --muted: #c0b4cb; --card: #1b132a;
+  --line: #f9f3ea33; --accent: #a62320; --gold: #f4c35c; --link: #f4977e;
+}
+body {font-family: 'Plus Jakarta Sans', system-ui, sans-serif}
+.wrap {max-width: 1080px}
+.brand, h1, h2, h3, #picks label {font-family: Fraunces, Georgia, serif}
+h1 {font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.04; letter-spacing: -.035em; text-wrap: balance}
+h2 {font-size: 1.65rem}
+main a {color: var(--link); text-underline-offset: .22em; font-weight: 700}
+main nav a {display: inline-block; padding: 12px 18px 12px 0}
+button, select {font: inherit; cursor: pointer; min-height: 44px; border: none}
+button:hover {filter: brightness(1.15)}
+:focus-visible {outline: 3px solid var(--link); outline-offset: 4px}
+.party-intro {display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 4%; padding: 32px 0}
+.party-intro img {width: 100%; aspect-ratio: 1.22; object-fit: cover; border-radius: 48% 48% 16px 16px; border: 2px solid var(--gold)}
+#party-theme {background: none; color: var(--link); font-size: .88rem; padding: 0; font-weight: 700}
+small {display: block; color: var(--muted); margin-top: 6px}
+#picks {scroll-margin-top: 12px}
+#picks form {display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 16px 0; border-block: 1px solid var(--line)}
+#picks label {font-size: 1.35rem; margin-right: auto; font-weight: 700}
+select {padding: 0 16px; background: var(--card); color: var(--ink); border: 1px solid var(--muted); border-radius: 10px}
+.party-list {display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr))}
+.party-list article {padding: 18px 22px; border-radius: 6px 22px; background: var(--card); border-top: 3px solid var(--gold)}
+h3 {margin: 8px 0; font-size: 1.3rem}
+.party-plan {max-width: 68ch; margin: 36px 0; padding-left: 22px; border-left: 2px solid var(--gold)}
+@media(max-width: 680px) {
+  .party-intro {grid-template-columns: 1fr; gap: 18px; padding: 14px 0 24px}
+  .party-intro img {aspect-ratio: 2.5; border-radius: 12px}
+  #picks label {width: 100%}
+  .nav-links {gap: 10px}
+  .nav-links a {font-size: .82rem}
+}
