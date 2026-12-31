@@ -13,6 +13,7 @@ import { methodology, METHODOLOGY_PATH } from "../src/content/methodology.ts";
 import { icebreakerResponse, ICEBREAKER_PATH } from "./icebreaker.ts";
 import type { GameDefinition } from "../src/types.ts";
 import { handleFunnel, handleSiteEvent, resolveSiteVersionId, type SiteEventEnv } from "./site-events.ts";
+import { partyGuides, partyPage } from './party-guides.ts';
 import { helpCenter, remoteTeams } from "./host-pages.ts";
 import { analyticsConsent, escapeHtml, safeJsonLd } from "./markup.ts";
 import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from "./localized-home.ts";
@@ -439,6 +440,7 @@ const EVENT_PATHS = new Set<string>([
   "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
   "/vs-jackbox/", "/icebreaker-wheel/", "/help/", "/for-remote-teams/", "/methodology/",
   "/es/", "/de/", "/fr/", "/ja/", "/pt/",
+  ...partyGuides.map(guide => guide.path),
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
   ...GAMES_REGISTRY.flatMap(game => [`/${game.slug}`, `/${game.slug}/rules`]),
   ...COLLECTIONS.map(collection => `/collections/${collection.slug}`),
@@ -566,6 +568,7 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="/about">About</a>
       <a href="/help/">Help center</a>
       <a href="/for-remote-teams/">Remote teams</a>
+      ${partyGuides.map(guide => `<a href="${guide.path}">${guide.title}</a>`).join(' ')}
       <a href="${METHODOLOGY_PATH}">How rooms work</a>
       <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
       <a href="/pricing">Host Pass</a>
@@ -1282,6 +1285,7 @@ function renderSitemap(origin: string): string {
     ...homes.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly" })),
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
+    ...partyGuides.map(({ path }) => ({ loc: origin + path, priority: '0.8', freq: 'monthly' })),
     { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
     { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
@@ -1596,12 +1600,22 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(renderJackboxComparison(origin));
     }
 
-    if (pathname === "/for-remote-teams" && request.method === "POST") {
+    const party = partyGuides.find(guide => guide.path === `${pathname}/`);
+    if (party && url.pathname !== party.path) return Response.redirect(origin + party.path + url.search, 308);
+    if ((party || pathname === "/for-remote-teams") && request.method === "POST") {
       // Allocate only on an explicit click. The existing lobby opens the host socket.
-      trackFunnel(env, "room_host_redirect", "/for-remote-teams/", "ok", 1, "POST");
+      trackFunnel(env, "room_host_redirect", party?.path ?? "/for-remote-teams/", "ok", 1, "POST");
       return new Response(null, { status: 303, headers: {
         location: `${origin}/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
       } });
+    }
+    if (party) {
+      if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, POST' } });
+      const page = partyPage(party, origin, url.searchParams.get('players'));
+      return htmlResponse(pageLayout(`${party.title} | CouchLobby`, party.description, page.canonical,
+        `${origin}/og/home.svg`, [page.schema], page.body, {
+          localTool: { css: '/css/party-guides.css?v=1', script: '/js/party-guides.js?v=1' },
+        }));
     }
     if (pathname === "/help" || pathname === "/for-remote-teams") {
       const help = pathname === "/help";

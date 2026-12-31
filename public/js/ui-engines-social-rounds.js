@@ -2586,6 +2586,7 @@
     let duelQueue = [];
     let pollCounts = {};
     let binaryChoice = { a: 0, b: 0 };
+    let dilemmaRoundId = '';
     let authorGuesses = {};
     let oracleIdx = 0;
     let oraclePick = '';
@@ -2717,6 +2718,11 @@
       }
 
       if (phase === 'submit' && variant !== 'story_chain') startSubmitTimer();
+      if (liveE02Bin && e02Li.isHost) {
+        // Round numbers and prompt text can repeat when a host restarts the game.
+        dilemmaRoundId = crypto.getRandomValues(new Uint32Array(4)).join('-');
+        e02BroadcastHost();
+      }
       render();
     }
 
@@ -3145,6 +3151,7 @@
       if (liveE02Bin) {
         pub.optionA = (promptObj && promptObj.a) || 'A';
         pub.optionB = (promptObj && promptObj.b) || 'B';
+        pub.roundId = dilemmaRoundId;
         pub.binaryChoice = binaryChoice;
       } else if (liveE02Poll) {
         pub.pollCounts = pollCounts;
@@ -3244,7 +3251,7 @@
           liveSendInput(ctx, game, 'court_verdict', { side: e02SidePicked, defense: def });
           sfx(ctx, 'owlGavel');
         } else {
-          liveSendInput(ctx, game, 'pick_side', { side: e02SidePicked });
+          liveSendInput(ctx, game, 'pick_side', { side: e02SidePicked, roundId: st.roundId });
           sfx(ctx, 'stamp');
         }
         if (!e02Li.isAudience) renderE02Remote();
@@ -3254,7 +3261,9 @@
     if (liveE02) {
       tr.onLive('stage_sync', (ev) => {
         if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e02Li.isHost) return;
-        e02Remote = ev.state || ev.publicPatch || e02Remote;
+        const next = ev.state || ev.publicPatch || e02Remote;
+        if (liveE02Bin && next?.roundId !== e02Remote?.roundId) e02SidePicked = '';
+        e02Remote = next;
         if (ev.privateState !== undefined) e02Priv = ev.privateState;
         renderE02Remote();
       }, ctx);
@@ -3280,8 +3289,11 @@
             const ps = liveSeatPlayers(e02Li, names);
             const tIdx = ps.findIndex(p => p.id === ev.payload.targetId);
             if (tIdx >= 0) { pollCounts[tIdx] = (pollCounts[tIdx] || 0) + 1; e02BroadcastHost(); render(); }
-          } else if (ev.action === 'pick_side' && ev.payload && ev.payload.side) {
-            const k = ev.payload.side === 'B' ? 'b' : 'a';
+          } else if (ev.action === 'pick_side') {
+            const { roundId, side } = ev.payload || {};
+            if (!liveE02Bin || phase !== 'vote' || !dilemmaRoundId || roundId !== dilemmaRoundId) return;
+            if (side !== 'A' && side !== 'B') return;
+            const k = side === 'B' ? 'b' : 'a';
             binaryChoice[k] = (binaryChoice[k] || 0) + 1;
             e02BroadcastHost(); render();
           } else if (ev.action === 'court_verdict' && ev.payload && ev.payload.side) {
@@ -3301,7 +3313,7 @@
     }
 
     loadRound();
-    if (liveE02 && e02Li.isHost) e02BroadcastHost();
+    if (liveE02 && e02Li.isHost && !liveE02Bin) e02BroadcastHost();
     return () => { setDanger(ctx, 0); tr.cleanup(); };
   };
 
