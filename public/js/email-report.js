@@ -2,6 +2,7 @@
   'use strict';
 
   var EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/;
+  var DOMAIN_LABEL_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
   function isValidEmail(raw) {
     if (!raw || raw.length > 254 || /[\r\n\0\s]/.test(raw)) return false;
@@ -10,8 +11,27 @@
     var local = parts[0];
     var domain = parts[1];
     if (!local || local.length > 64 || local.charAt(0) === '.' || local.charAt(local.length - 1) === '.' || local.indexOf('..') !== -1) return false;
-    if (!domain || domain.charAt(0) === '.' || domain.charAt(domain.length - 1) === '.' || domain.indexOf('..') !== -1) return false;
+    if (!domain || domain.length > 253 || domain.charAt(0) === '.' || domain.charAt(domain.length - 1) === '.' || domain.indexOf('..') !== -1) return false;
+    var labels = domain.split('.');
+    if (labels.length < 2) return false;
+    for (var i = 0; i < labels.length; i++) {
+      if (!DOMAIN_LABEL_RE.test(labels[i])) return false;
+    }
+    if (labels[labels.length - 1].length < 2) return false;
     return EMAIL_RE.test(raw);
+  }
+
+  function isNativeEmailValid(input) {
+    if (!input) return true;
+    if (input.validity) {
+      if (input.validity.valid === false || input.validity.typeMismatch || input.validity.valueMissing || input.validity.badInput) {
+        return false;
+      }
+    }
+    if (typeof input.checkValidity === 'function' && !input.checkValidity()) {
+      return false;
+    }
+    return true;
   }
 
   function setStatus(el, text, kind, linkHref, linkLabel) {
@@ -48,11 +68,14 @@
       var email = emailInput ? String(emailInput.value || '').trim() : '';
       var website = hpInput ? String(hpInput.value || '') : '';
 
-      if (!website && !isValidEmail(email)) {
+      if (!website && (!isNativeEmailValid(emailInput) || !isValidEmail(email))) {
+        if (emailInput && typeof emailInput.setAttribute === 'function') emailInput.setAttribute('aria-invalid', 'true');
         setStatus(statusEl, 'Please enter a valid email address.', 'error');
         if (emailInput && typeof emailInput.focus === 'function') emailInput.focus();
         return;
       }
+
+      if (emailInput && typeof emailInput.removeAttribute === 'function') emailInput.removeAttribute('aria-invalid');
 
       inFlight = true;
       if (submitBtn) {

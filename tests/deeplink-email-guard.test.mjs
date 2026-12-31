@@ -79,7 +79,7 @@ test('email form starts safely disabled against click and implicit Enter submit 
   assert.ok(btnTag, 'Missing #clEmailGuideSubmit')
   assert.match(btnTag, /\bdisabled\b/, 'Submit button must start disabled until JS binds')
   assert.match(indexHtml, /getElementById\('clEmailGuideForm'\)[\s\S]*addEventListener\('submit'[\s\S]*data-email-ready/, 'Inline capture guard must block early implicit submit')
-  assert.match(indexHtml, /\/js\/email-report\.js\?v=2/, 'email-report.js cache version bumped')
+  assert.match(indexHtml, /\/js\/email-report\.js\?v=3/, 'email-report.js cache version bumped')
   assert.match(indexHtml, /\/js\/lobby\.js\?v=21/, 'lobby.js cache version bumped')
   assert.match(indexHtml, /\/css\/design-system\.css\?v=21/, 'design-system.css cache version bumped')
 })
@@ -188,4 +188,130 @@ test('email-report.js enables form only after binding, blocks invalid/duplicate 
   assert.match(statusEl.className, /is-ok/)
   assert.equal(emailInput.value, '')
   assert.equal(submitBtn.disabled, false)
+})
+
+test('email-report.js blocks native typeMismatch and illegal domain labels before fetch, recovers on valid email, and preserves honeypot', async () => {
+  const listeners = {}
+  const attrs = { 'data-email-ready': '0', onsubmit: 'return false' }
+  const btnAttrs = { 'aria-disabled': 'true' }
+  const inputAttrs = {}
+  let focusCalls = 0
+  const emailInput = {
+    value: '',
+    validity: { valid: true, typeMismatch: false, valueMissing: false, badInput: false },
+    checkValidity() { return this.validity.valid },
+    focus() { focusCalls++ },
+    setAttribute(k, v) { inputAttrs[k] = String(v) },
+    removeAttribute(k) { delete inputAttrs[k] },
+  }
+  const hpInput = { value: '' }
+  const optIn = { checked: false }
+  const submitBtn = {
+    disabled: true,
+    textContent: 'Send Guide & Link',
+    setAttribute(k, v) { btnAttrs[k] = String(v) },
+    removeAttribute(k) { delete btnAttrs[k] },
+  }
+  const statusChildren = []
+  const statusEl = {
+    className: '',
+    set textContent(v) { statusChildren.length = 0; if (v) statusChildren.push(v) },
+    appendChild(node) { statusChildren.push(node) },
+  }
+  const form = {
+    onsubmit: () => false,
+    addEventListener(ev, fn) { listeners[ev] = fn },
+    setAttribute(k, v) { attrs[k] = String(v) },
+    getAttribute(k) { return attrs[k] ?? null },
+    removeAttribute(k) { delete attrs[k] },
+  }
+  const elements = {
+    clEmailGuideForm: form,
+    clEmailGuideInput: emailInput,
+    clEmailGuideWebsite: hpInput,
+    clEmailGuideOptIn: optIn,
+    clEmailGuideSubmit: submitBtn,
+    clEmailGuideStatus: statusEl,
+  }
+
+  const fetchCalls = []
+  const sandbox = {
+    document: {
+      readyState: 'complete',
+      getElementById: id => elements[id] || null,
+      createTextNode: text => ({ text }),
+      createElement: tag => ({ tag }),
+    },
+    location: { pathname: '/' },
+    fetch: async (url, init) => {
+      fetchCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) })
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, persisted: true, emailed: false, hostUrl: 'https://couchlobby.com/?host=K7NP' }),
+      }
+    },
+  }
+
+  runInNewContext(emailReportSrc, sandbox)
+
+  let prevented = 0
+  const submit = () => listeners.submit({ preventDefault() { prevented++ } })
+
+  // Native typeMismatch with illegal domain labels must be blocked before fetch
+  for (const bad of ['qa@-bad.invalid', 'qa@bad_.invalid', 'qa@bad..invalid']) {
+    emailInput.value = bad
+    emailInput.validity = { valid: false, typeMismatch: true, valueMissing: false, badInput: false }
+    submit()
+    assert.equal(fetchCalls.length, 0, `${bad} with native typeMismatch must not trigger fetch`)
+    assert.match(statusEl.className, /is-error/, `${bad} must show error status`)
+    assert.equal(inputAttrs['aria-invalid'], 'true', `${bad} must mark email input aria-invalid`)
+    assert.equal(submitBtn.disabled, false, `${bad} must keep submit button usable for correction`)
+  }
+  assert.equal(prevented, 3, 'preventDefault must run on every blocked submit')
+  assert.equal(focusCalls, 3, 'invalid submit must return focus to email input')
+
+  // Even if custom regex alone would accept the string, native typeMismatch must still block fetch
+  emailInput.value = 'qa@bad.invalid'
+  emailInput.validity = { valid: false, typeMismatch: true, valueMissing: false, badInput: false }
+  submit()
+  assert.equal(fetchCalls.length, 0, 'native typeMismatch alone must block fetch before submission')
+  assert.match(statusEl.className, /is-error/)
+
+  // Illegal domain labels must also be rejected when validity is absent (e.g., stripped DOM/unit mock)
+  const savedValidity = emailInput.validity
+  const savedCheckValidity = emailInput.checkValidity
+  delete emailInput.validity
+  delete emailInput.checkValidity
+  for (const bad of ['qa@-bad.invalid', 'qa@bad-.invalid', 'qa@bad_.invalid', 'qa@bad..invalid']) {
+    emailInput.value = bad
+    submit()
+    assert.equal(fetchCalls.length, 0, `${bad} must be rejected by domain-label validation even without native validity`)
+    assert.match(statusEl.className, /is-error/)
+  }
+
+  // Recovering to valid email sends exactly one JSON POST
+  emailInput.validity = { ...savedValidity, valid: true, typeMismatch: false, valueMissing: false, badInput: false }
+  emailInput.checkValidity = savedCheckValidity
+  emailInput.value = 'qa@bad.invalid'
+  submit()
+  await new Promise(r => setTimeout(r, 10))
+  assert.equal(fetchCalls.length, 1, 'valid email after error recovery must send exactly one fetch')
+  assert.equal(fetchCalls[0].url, '/api/email-report')
+  assert.equal(fetchCalls[0].headers['Content-Type'], 'application/json')
+  assert.equal(fetchCalls[0].body.email, 'qa@bad.invalid')
+  assert.equal(fetchCalls[0].body.marketing_opt_in, false)
+  assert.match(statusEl.className, /is-ok/)
+  assert.equal(inputAttrs['aria-invalid'], undefined)
+  assert.equal(emailInput.value, '')
+  assert.equal(submitBtn.disabled, false)
+
+  // Honeypot bypasses client email error so bot submits silently to server
+  emailInput.value = 'qa@-bad.invalid'
+  emailInput.validity = { valid: false, typeMismatch: true, valueMissing: false, badInput: false }
+  hpInput.value = 'https://spam.invalid'
+  submit()
+  await new Promise(r => setTimeout(r, 10))
+  assert.equal(fetchCalls.length, 2, 'honeypot submit must still reach /api/email-report')
+  assert.equal(fetchCalls[1].body.website, 'https://spam.invalid')
 })
