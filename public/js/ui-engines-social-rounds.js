@@ -4068,6 +4068,7 @@
     let e04EstDraft = '';
     let e04WagerDraft = 25;
     let e04DraftSubmitted = false;
+    let e04SubmittedRound = null;
 
     let slotCount = variant === 'tier_sync' ? 5 : 10;
     let rankTopic = '';
@@ -4078,7 +4079,7 @@
     let tierPhase = 'p1';
 
     let factItem = null, priceItem = null, guesses = [], guessInput = '', wagerAmt = 2;
-    let majPrompt = '', majEntries = [];
+    let majPrompt = '', majEntries = [], majInput = '';
 
     function calibratedClueForTarget(sc, val) {
       const cb = sc && sc.clueBands;
@@ -4098,8 +4099,8 @@
       revealed = false; targetHidden = true;
       targetVal = Math.floor(8 + Math.random() * 84);
       needleVal = 50; p2NeedleVal = 50; activeNeedle = 1;
-      hcTries = []; guesses = []; guessInput = ''; wagerAmt = 2; majEntries = [];
-      e04GuessMap = {}; e04MajById = {}; e04EstById = {}; e04RankById = {}; e04DraftSubmitted = false;
+      hcTries = []; guesses = []; guessInput = ''; wagerAmt = 2; majEntries = []; majInput = '';
+      e04GuessMap = {}; e04MajById = {}; e04EstById = {}; e04RankById = {}; e04DraftSubmitted = false; e04SubmittedRound = null;
       const zh = isZh(ctx);
       if (asyncIncoming && asyncIncoming.boardState && asyncIncoming.boardState.scale && ['dial_spectrum', 'hot_cold_100', 'scale_1_10', 'pair_dial'].includes(variant)) {
         const bs = asyncIncoming.boardState;
@@ -4131,7 +4132,11 @@
         const nums = (ctx.decks.facts || []).filter(f => f.unit !== 'year');
         factItem = ctx.pick(nums.length ? nums : [{ item: 'Mount Everest elevation (m)', metric: 8849, unit: 'm' }]);
       } else if (variant === 'price_range') priceItem = ctx.pick(PRICE_ITEMS);
-      else if (variant === 'majority_match') majPrompt = ctx.pick((zh && Array.isArray(ctx.decks.categoriesZh) && ctx.decks.categoriesZh.length) ? ctx.decks.categoriesZh : (ctx.decks.categories || ['Fruits']));
+      else if (variant === 'majority_match') {
+        const catPool = (zh && Array.isArray(ctx.decks.categoriesZh) && ctx.decks.categoriesZh.length) ? ctx.decks.categoriesZh : (ctx.decks.categories || ['Fruits']);
+        const nextCats = catPool.length > 1 && majPrompt ? catPool.filter(c => c !== majPrompt) : catPool;
+        majPrompt = ctx.pick(nextCats.length ? nextCats : catPool);
+      }
       render();
     }
 
@@ -4499,27 +4504,44 @@
     }
 
     function renderMajorityMode() {
+      const prevIn = areaEl.querySelector('#clMajIn');
+      const keepMajFocus = !!prevIn && typeof document !== 'undefined' && document.activeElement === prevIn;
+      const selStart = keepMajFocus ? prevIn.selectionStart : null;
+      const selEnd = keepMajFocus ? prevIn.selectionEnd : null;
+      const hId = e04Li.myId || 'host_local';
+      const hSeat = seatIndex(ctx, names, { fromId: hId, fromName: names[0] || t('Host', '主持') });
+      const hP = hSeat >= 0 ? hSeat : 0;
+      const hName = names[hP] || names[0] || t('Host', '主持');
+      const majBadgeName = (liveMaj && e04Li.isHost) ? hName : names[majEntries.length % names.length];
       const counts = {}; majEntries.forEach(e => { const k = normText(e.val); counts[k] = (counts[k] || 0) + 1; });
       const maxC = Math.max(0, ...Object.values(counts));
       const majMain = `<div style="text-align:center;">
         <div class="cl-prompt-card" style="margin-bottom:12px;"><span class="cl-pill">${esc(t('Think Like the Herd','和多数人想的一样'))}</span><h2 style="margin:8px 0 0;">${esc(majPrompt)}</h2></div>
-        ${!revealed ? `<div class="cl-soc-row" style="margin-bottom:10px;"><span class="cl-badge">${esc(names[majEntries.length % names.length])}</span><input id="clMajIn" class="cl-input" type="text" placeholder="${esc(t('Most common answer…','最常见的答案…'))}"/><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="maj-add">${esc(t('Lock','锁定'))}</button></div><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="maj-reveal" ${majEntries.length ? '' : 'disabled'}>${esc(t('Reveal Herd','揭晓结果'))}</button>`
+        ${!revealed ? `<div class="cl-soc-row" style="margin-bottom:10px;"><span class="cl-badge">${esc(majBadgeName)}</span><input id="clMajIn" class="cl-input" type="text" value="${esc(majInput)}" placeholder="${esc(t('Most common answer…','最常见的答案…'))}"/><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="maj-add">${esc(t('Lock','锁定'))}</button></div><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="maj-reveal" ${majEntries.length ? '' : 'disabled'}>${esc(t('Reveal Herd','揭晓结果'))}</button>`
           : `<div style="display:grid;gap:6px;margin-bottom:12px;">${majEntries.map(e => { const cnt = counts[normText(e.val)] || 0; const hit = cnt === maxC && maxC >= 2; const sheep = cnt === 1 && majEntries.length >= 2; return `<div class="cl-soc-between ${hit ? 'cl-herd-cluster' : ''}" style="padding:10px 14px;border-radius:12px;background:${hit ? '#10B981' : 'var(--cl-card,#FFFDF8)'};color:${hit ? '#FFFFFF' : 'var(--cl-ink,#1D1712)'};"><strong>${hit ? `<span class="cl-cb-sym" aria-hidden="true">▲</span> ` : ''}${esc(names[e.p] || e.name || '?')}</strong><span>${esc(e.val)}${sheep ? ` <span class="cl-black-sheep-tag"><span class="cl-cb-sym" aria-hidden="true">✕</span> ${esc(t('Black Sheep','孤狼'))}</span>` : (hit ? ` <span class="cl-badge" style="background:#F4C35C;color:#181123;">+1</span>` : '')}</span></div>`; }).join('')}</div><button type="button" class="cl-btn cl-btn-primary cl-btn-3d" data-action="next-round">${esc(t('Next Category','下一类别'))}</button>`}
       </div>`;
       areaEl.innerHTML = arenaWrap(majMain, railStandingsHtml(ctx, -1, true, t('Studio Podium','演播室积分')), ctx, game);
       bindQuickScoreButtons(areaEl, ctx, () => updateRailStandings(areaEl, ctx, -1, true));
+      const majInEl = areaEl.querySelector('#clMajIn');
+      if (majInEl) {
+        majInEl.addEventListener('input', () => { majInput = majInEl.value; });
+        if (keepMajFocus) {
+          majInEl.focus();
+          if (selStart != null && selEnd != null) { try { majInEl.setSelectionRange(selStart, selEnd); } catch (_) {} }
+        }
+      }
       areaEl.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => {
         const a = b.getAttribute('data-action');
         if (a === 'maj-add') {
-          const v = (areaEl.querySelector('#clMajIn')?.value || '').trim();
+          if (revealed) return;
+          const v = (areaEl.querySelector('#clMajIn')?.value || majInput || '').trim();
           if (!v) return;
+          majInput = '';
           if (liveMaj && e04Li.isHost) {
-            const hId = e04Li.myId || 'host_local';
-            const hName = names[0] || t('Host', '主持');
             e04MajById[hId] = { name: hName, val: v };
             const existIdx = majEntries.findIndex(e => e.fromId === hId);
-            if (existIdx >= 0) majEntries[existIdx] = { p: 0, fromId: hId, name: hName, val: v };
-            else majEntries.push({ p: 0, fromId: hId, name: hName, val: v });
+            if (existIdx >= 0) majEntries[existIdx] = { p: hP, fromId: hId, name: hName, val: v };
+            else majEntries.push({ p: hP, fromId: hId, name: hName, val: v });
             e04BroadcastHost();
           } else {
             majEntries.push({ p: majEntries.length % names.length, val: v });
@@ -4527,6 +4549,7 @@
           sfx(ctx, 'stamp'); renderMajorityMode();
         }
         else if (a === 'maj-reveal') {
+          if (revealed) return;
           revealed = true;
           const c = {}; majEntries.forEach(e => { c[normText(e.val)] = (c[normText(e.val)] || 0) + 1; });
           const mc = Math.max(0, ...Object.values(c));
@@ -4536,7 +4559,7 @@
           if (liveE04 && e04Li.isHost) e04BroadcastHost();
           renderMajorityMode();
         }
-        else if (a === 'next-round') { resetRound(); if (liveE04 && e04Li.isHost) e04BroadcastHost(); }
+        else if (a === 'next-round') { round += 1; sfx(ctx, 'spin'); resetRound(); if (liveE04 && e04Li.isHost) e04BroadcastHost(); }
       }));
     }
 
@@ -4663,9 +4686,13 @@
       }
 
       // Phone Controller view
+      const prevHerdIn = areaEl.querySelector('#e04HerdIn');
+      const keepHerdFocus = !!prevHerdIn && typeof document !== 'undefined' && document.activeElement === prevHerdIn;
+      const herdSelStart = keepHerdFocus ? prevHerdIn.selectionStart : null;
+      const herdSelEnd = keepHerdFocus ? prevHerdIn.selectionEnd : null;
       let b = '';
       if (vMode === 'majority_match') {
-        b = `<div class="cl-prompt-card"><h3>${esc(st.prompt || '')}</h3></div>` + (e04DraftSubmitted ? `<div class="cl-badge" style="background:#10B981;color:#FFFFFF;padding:10px;">${esc(t('Locked In! Eyes on TV.','已锁定！请看大屏。'))}</div>` : `<input id="e04HerdIn" class="cl-input" type="text" value="${esc(e04HerdDraft)}" placeholder="${esc(t('Think like the herd…','写下最常见的答案…'))}" style="min-height:52px;"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e04-send-herd" style="min-height:52px;">${esc(t('Lock Herd Answer','锁定答案'))}</button>`);
+        b = `<div class="cl-prompt-card"><h3>${esc(st.prompt || '')}</h3></div>` + (e04DraftSubmitted ? `<div class="cl-badge" style="background:#10B981;color:#FFFFFF;padding:10px;">${esc(t('Locked In! Eyes on TV.','已锁定！请看大屏。'))}</div>` : (st.revealed ? `<div class="cl-badge" style="background:#475569;color:#FFFFFF;padding:10px;">${esc(t('Round Revealed! Eyes on TV.','本轮已揭晓！请看大屏。'))}</div>` : `<input id="e04HerdIn" class="cl-input" type="text" value="${esc(e04HerdDraft)}" placeholder="${esc(t('Think like the herd…','写下最常见的答案…'))}" style="min-height:52px;"/><button type="button" class="cl-btn cl-btn-gold cl-btn-3d" data-action="e04-send-herd" style="min-height:52px;">${esc(t('Lock Herd Answer','锁定答案'))}</button>`));
       } else if (vMode === 'year_estimate' || vMode === 'price_range') {
         b = `<div class="cl-prompt-card"><h3>${esc(st.title || '')}</h3></div>` + numpadHtml(e04Li, ctx, { value: e04EstDraft, unit: st.unit || '', min: 0, max: 1000000, wager: e04WagerDraft, showWager: true, submitted: e04DraftSubmitted, submitLabel: t('Lock Estimate','锁定竞猜') });
       } else if (vMode === 'blind_rank') {
@@ -4687,11 +4714,22 @@
         if (!val) return;
         e04ClueDraft = ''; liveSendInput(ctx, game, 'submit_clue', { clue: val }); sfx(ctx, 'stamp');
       });
-      const hi = areaEl.querySelector('#e04HerdIn'); if (hi) hi.addEventListener('input', () => { e04HerdDraft = hi.value; });
+      const hi = areaEl.querySelector('#e04HerdIn');
+      if (hi) {
+        hi.addEventListener('input', () => { e04HerdDraft = hi.value; });
+        if (keepHerdFocus) {
+          hi.focus();
+          if (herdSelStart != null && herdSelEnd != null) { try { hi.setSelectionRange(herdSelStart, herdSelEnd); } catch (_) {} }
+        }
+      }
       areaEl.querySelector('[data-action="e04-send-herd"]')?.addEventListener('click', () => {
+        if (e04DraftSubmitted || (e04Remote && e04Remote.revealed)) return;
         const val = (areaEl.querySelector('#e04HerdIn')?.value || e04HerdDraft || '').trim();
         if (!val) return;
-        e04HerdDraft = ''; e04DraftSubmitted = true; liveSendInput(ctx, game, 'submit_herd', { text: val }); sfx(ctx, 'stamp'); renderE04Remote();
+        const submitRound = (e04Remote && e04Remote.round != null) ? e04Remote.round : 1;
+        e04HerdDraft = ''; e04DraftSubmitted = true; e04SubmittedRound = submitRound;
+        liveSendInput(ctx, game, 'submit_herd', { text: val, round: submitRound });
+        sfx(ctx, 'stamp'); renderE04Remote();
       });
       const npv = areaEl.querySelector('[data-numpad-val]'); if (npv) npv.addEventListener('input', () => { e04EstDraft = npv.value; });
       const npw = areaEl.querySelector('[data-numpad-wager]'); if (npw) npw.addEventListener('input', () => { e04WagerDraft = Number(npw.value || 0); });
@@ -4715,7 +4753,18 @@
         if (!ev || (ev.gameId !== game.slug && ev.slug !== game.slug) || e04Li.isHost) return;
         const prevRound = e04Remote && e04Remote.round;
         e04Remote = ev.state || ev.publicPatch || e04Remote;
-        if (e04Remote && prevRound && e04Remote.round !== prevRound) e04DraftSubmitted = false;
+        const nextRound = e04Remote && e04Remote.round;
+        const roundChanged = nextRound != null && ((prevRound != null && nextRound !== prevRound) || (e04SubmittedRound != null && nextRound !== e04SubmittedRound));
+        if (roundChanged) {
+          e04DraftSubmitted = false;
+          e04SubmittedRound = null;
+          e04HerdDraft = '';
+          e04EstDraft = '';
+        }
+        if (e04Remote && e04Li.myId && Array.isArray(e04Remote.lockedIds) && e04Remote.lockedIds.includes(e04Li.myId)) {
+          e04DraftSubmitted = true;
+          if (nextRound != null) e04SubmittedRound = nextRound;
+        }
         if (ev.privateState !== undefined) e04Priv = ev.privateState;
         renderE04Remote();
       }, ctx);
@@ -4729,10 +4778,14 @@
             if (ev.fromId) e04GuessMap[ev.fromId] = { name: ev.fromName || 'P', value: v };
             needleVal = v; e04BroadcastHost(); render();
           } else if (ev.action === 'submit_herd' && ev.fromId && ev.payload && ev.payload.text) {
-            const tx = String(ev.payload.text).slice(0, 50);
+            if (revealed) return;
+            if (ev.payload.round != null && Number(ev.payload.round) !== round) return;
+            if (Object.prototype.hasOwnProperty.call(e04MajById, ev.fromId)) return;
+            const tx = String(ev.payload.text).trim().slice(0, 50);
+            if (!tx) return;
             e04MajById[ev.fromId] = { name: ev.fromName || 'P', val: tx };
             const pIdx = seatIndex(ctx, names, ev);
-            majEntries.push({ p: pIdx >= 0 ? pIdx : -1, name: ev.fromName || 'P', val: tx });
+            majEntries.push({ p: pIdx >= 0 ? pIdx : -1, fromId: ev.fromId, name: ev.fromName || 'P', val: tx });
             e04BroadcastHost(); render();
           } else if (ev.action === 'submit_estimate' && ev.fromId && ev.payload && Number.isFinite(Number(ev.payload.value))) {
             const val = Number(ev.payload.value);
@@ -4750,7 +4803,14 @@
       }
       if (!e04Li.isHost && e04Li.lv && typeof e04Li.lv.getLastStageSync === 'function') {
         const cached = e04Li.lv.getLastStageSync(game.slug);
-        if (cached) { e04Remote = cached.state || cached.publicPatch || null; e04Priv = cached.privateState || null; }
+        if (cached) {
+          e04Remote = cached.state || cached.publicPatch || null;
+          e04Priv = cached.privateState || null;
+          if (e04Remote && e04Li.myId && Array.isArray(e04Remote.lockedIds) && e04Remote.lockedIds.includes(e04Li.myId)) {
+            e04DraftSubmitted = true;
+            if (e04Remote.round != null) e04SubmittedRound = e04Remote.round;
+          }
+        }
         renderE04Remote();
         return () => { setDanger(ctx, 0); tr.cleanup(); };
       }

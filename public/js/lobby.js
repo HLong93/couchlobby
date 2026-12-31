@@ -559,6 +559,7 @@
   const formatPlayers = g => ART.formatPlayers ? ART.formatPlayers(g) : (state.lang === 'zh' ? g.playersLabel : String(g.playersLabel || '').replace(/人/g, ' players').trim());
   const formatDuration = g => ART.formatDuration ? ART.formatDuration(g) : (state.lang === 'zh' ? g.durationLabel : String(g.durationLabel || '').replace(/分钟|分/g, ' min').trim());
   const iconKeyOf = g => (ART.iconKeyForGame ? ART.iconKeyForGame(g) : g.slug);
+  const gameIconSrc = g => (g && window.CL_ICON_MAP && window.CL_ICON_MAP[iconKeyOf(g)]) || '';
   const conciergeUri = () => (ART.conciergeIconUri ? ART.conciergeIconUri() : ((window.CL_ICON_MAP && window.CL_ICON_MAP.ic_42_concierge) || ''));
   const heroUri = key => (ART.heroBannerUri ? ART.heroBannerUri(key) : ((window.CL_MEDIA_MAP && window.CL_MEDIA_MAP.heroes && window.CL_MEDIA_MAP.heroes[key]) || ''));
   const moodUri = key => (ART.moodBannerUri ? ART.moodBannerUri(key) : ((window.CL_MEDIA_MAP && window.CL_MEDIA_MAP.moods && window.CL_MEDIA_MAP.moods[key]) || ''));
@@ -726,6 +727,12 @@
     miniGroupSolved: [],
     miniGroupWrong: false,
     conciergeBar: { crew: '3-5', vibe: 'laughs', time: '15m' },
+    quickstart: { size: '2-4', vibe: 'laughs', pulse: false },
+    hostedGameSlug: null,
+    pendingHostBroadcastSlug: null,
+    inviteCopiedKind: null,
+    inviteCopyTimer: null,
+    inviteCopyFallback: null,
     activeChallenge: null,
     activeAsync: null,
     passportTab: 'identity',
@@ -850,10 +857,197 @@
     el.textContent = msg; el.classList.add('is-visible');
     clearTimeout(ui.toastTimer); ui.toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2000);
   }
-  function copyText(text, toastMsg) {
+  function selectManualCopyEl(id) {
+    const el = document.getElementById(id || 'clManualCopyText');
+    if (!el) return;
+    try {
+      el.focus({ preventScroll: true });
+      el.select();
+      if (typeof el.setSelectionRange === 'function') el.setSelectionRange(0, el.value.length);
+    } catch (_) { /* ignore */ }
+  }
+  function showInviteCopyFallback(text, kind) {
+    ui.inviteCopiedKind = null;
+    clearTimeout(ui.inviteCopyTimer);
+    ui.inviteCopyFallback = { text: String(text || ''), kind: kind || 'invite' };
+    showToast(t('Clipboard blocked — copy the selected text below.', '剪贴板权限受限，请直接复制下方已选中内容。'));
+    if (ui.overlay && ui.overlay.type === 'inviteCard') {
+      renderOverlay();
+      selectManualCopyEl('clManualCopyText');
+      return;
+    }
+    if (ui.activeTab === 'room' && !ui.currentGame) {
+      renderRoomView();
+      selectManualCopyEl('clManualCopyText');
+      return;
+    }
+    openOverlay({ type: 'manualCopy', text: String(text || '') });
+  }
+  function copyText(text, toastMsg, onDone, onFail) {
+    const raw = String(text || '');
+    const handleSuccess = () => {
+      if (toastMsg) showToast(toastMsg);
+      if (typeof onDone === 'function') onDone();
+    };
+    const handleFailure = () => {
+      if (typeof onFail === 'function') onFail(raw);
+      else openOverlay({ type: 'manualCopy', text: raw });
+    };
+    const fallbackCopy = () => {
+      let ok = false;
+      let ta = null;
+      try {
+        ta = document.createElement('textarea');
+        ta.value = raw;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, raw.length);
+        ok = Boolean(document.execCommand && document.execCommand('copy'));
+      } catch (_) {
+        ok = false;
+      } finally {
+        if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+      }
+      if (ok) handleSuccess();
+      else handleFailure();
+    };
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => showToast(toastMsg));
-    } else showToast(toastMsg);
+      navigator.clipboard.writeText(raw).then(handleSuccess).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+  const QS = () => window.CL_QUICKSTART || null;
+  function getInviteBundle(codeOverride, gameOverride) {
+    const code = codeOverride || getActiveRoomCode();
+    const g = gameOverride !== undefined ? gameOverride : (ui.hostedGameSlug ? GAMES.find(x => x.slug === ui.hostedGameSlug) : ui.currentGame);
+    const qs = QS();
+    const origin = (location.protocol === 'http:' || location.protocol === 'https:') ? location.origin : 'https://couchlobby.com';
+    if (qs && typeof qs.buildPartyInviteCopy === 'function') {
+      return qs.buildPartyInviteCopy({
+        roomCode: code,
+        gameName: g ? g.name : '',
+        gameNameZh: g ? (g.nameZh || g.name) : '',
+        lang: state.lang,
+        origin
+      });
+    }
+    const clean = String(code || 'PLAY').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4) || 'PLAY';
+    const shortUrl = `https://couchlobby.com/join/${clean}`;
+    return {
+      code: clean,
+      shortUrl,
+      localJoinUrl: `${origin}/join/${clean}`,
+      displayUrl: `couchlobby.com/join/${clean}`,
+      title: `CouchLobby Room ${clean}`,
+      text: state.lang === 'zh'
+        ? `今晚聚会开局啦！快来加入我的 CouchLobby 房间：\n房间码：${clean}\n免下载免费直入：${shortUrl}`
+        : `Game night is on! Join my CouchLobby party room:\nRoom Code: ${clean}\nJoin free (no app): ${shortUrl}`
+    };
+  }
+  function markInviteCopied(kind) {
+    ui.inviteCopyFallback = null;
+    ui.inviteCopiedKind = kind;
+    clearTimeout(ui.inviteCopyTimer);
+    ui.inviteCopyTimer = setTimeout(() => {
+      ui.inviteCopiedKind = null;
+      if (ui.activeTab === 'room' && !ui.currentGame) renderRoomView();
+      if (ui.overlay && ui.overlay.type === 'inviteCard') renderOverlay();
+    }, 2200);
+    if (ui.activeTab === 'room' && !ui.currentGame) renderRoomView();
+    if (ui.overlay && ui.overlay.type === 'inviteCard') renderOverlay();
+  }
+  function sharePartyInvite(invite) {
+    const onFail = raw => showInviteCopyFallback(raw, 'invite');
+    if (navigator.share && typeof navigator.share === 'function') {
+      navigator.share({ title: invite.title, text: invite.text, url: invite.shortUrl })
+        .then(() => {
+          showToast(t('Invite shared!', '邀请已分享！'));
+          markInviteCopied('share');
+        })
+        .catch(err => {
+          if (err && err.name === 'AbortError') return;
+          copyText(invite.text, t('Invite message copied!', '邀请文案已复制！'), () => markInviteCopied('invite'), onFail);
+        });
+      return;
+    }
+    copyText(invite.text, t('Invite message copied!', '邀请文案已复制！'), () => markInviteCopied('invite'), onFail);
+  }
+  function pickDistinctRoomCode(excludeCode) {
+    const avoid = String(excludeCode || '').toUpperCase();
+    let next = generateRoomCode();
+    let tries = 0;
+    while ((next === avoid || BLOCKED_CODES.has(next)) && tries < 24) {
+      next = generateRoomCode();
+      tries += 1;
+    }
+    return next;
+  }
+  function leaveAndHostNewRoom(game) {
+    const live = LIVE();
+    const st = getLiveStatus();
+    const oldCode = st.roomCode || state.roomCode;
+    if (live && typeof live.disconnect === 'function') live.disconnect();
+    const nextCode = pickDistinctRoomCode(oldCode);
+    state.roomCode = nextCode;
+    saveState();
+    ui.hostedGameSlug = game ? game.slug : null;
+    ui.inviteCopyFallback = null;
+    ui.inviteCopiedKind = null;
+    if (live && typeof live.connect === 'function') {
+      bindLiveEvents();
+      live.connect({ roomCode: nextCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' });
+    }
+    closeOverlay();
+    safeSFX.fanfare();
+    switchTab('room');
+    showToast(game
+      ? t(`New host room ${nextCode} ready for ${game.name}!`, `已新建房主房间 ${nextCode}：${gameTitle(game)}`)
+      : t(`New host room ${nextCode} opened!`, `已新建房主房间 ${nextCode}！`));
+  }
+  function hostGameInRoom(game) {
+    if (!game) return;
+    const live = LIVE();
+    const st = getLiveStatus();
+    if (st.connected && st.role !== 'host') {
+      safeSFX.tap();
+      openOverlay({
+        type: 'hostLeaveConfirm',
+        game,
+        currentCode: st.roomCode || state.roomCode,
+        currentRole: st.role || 'player'
+      });
+      return;
+    }
+    ui.hostedGameSlug = game.slug;
+    ui.inviteCopyFallback = null;
+    if (!st.connected) {
+      if (!/^[A-Z2-9]{4}$/.test(state.roomCode) || BLOCKED_CODES.has(state.roomCode)) {
+        state.roomCode = generateRoomCode();
+        saveState();
+      }
+      if (live && typeof live.connect === 'function') {
+        bindLiveEvents();
+        live.connect({ roomCode: state.roomCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' });
+      }
+    }
+    safeSFX.fanfare();
+    switchTab('room');
+    showToast(t(`Room ${getActiveRoomCode()} ready for ${game.name}!`, `房间 ${getActiveRoomCode()} 已就绪：${gameTitle(game)}`));
+  }
+  function openHostPassSafe() {
+    safeSFX.tap();
+    const api = V10();
+    if (api && typeof api.openHostPassModal === 'function') api.openHostPassModal();
+    else if (location.protocol === 'http:' || location.protocol === 'https:') location.href = '/pricing';
+    else showToast(t('Host Pass ready online at /pricing', '主持通行证详情请访问 /pricing'));
   }
   function addScore(playerIdx, pts) {
     const idx = Number(playerIdx), delta = Number(pts);
@@ -1008,23 +1202,29 @@
     getMood() { return ui.hostMood || 'idle'; }
   };
 
-  function toggleTvMode(forceOn) {
+  function syncTvCornerBadge() {
+    const badge = document.getElementById('clTvCornerBadge');
+    if (!badge) return;
+    badge.className = 'cl-tv-corner-badge';
+    if (ui.tvMode && ui.currentGame) {
+      const live = LIVE();
+      const activeCode = getActiveRoomCode();
+      const invite = getInviteBundle(activeCode);
+      const joinUrl = (live && live.buildJoinUrl) ? live.buildJoinUrl(activeCode, 'player') : invite.localJoinUrl;
+      const qrSvg = (live && live.renderQrSvg) ? live.renderQrSvg(joinUrl, 64) : '';
+      badge.innerHTML = `${qrSvg ? `<span class="cl-tv-qr-wrap" aria-hidden="true">${qrSvg}</span>` : ''}<span class="cl-tv-badge-meta"><small>${esc(invite.displayUrl)}</small><strong>${esc(t('ROOM','房间'))} ${esc(activeCode)}</strong></span>`;
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  function toggleTvMode(forceOn, opts) {
     ui.tvMode = typeof forceOn === 'boolean' ? forceOn : !ui.tvMode;
     document.body.classList.toggle('is-tv-mode', ui.tvMode);
-    const badge = document.getElementById('clTvCornerBadge');
-    if (badge) {
-      badge.className = 'cl-tv-corner-badge';
-      if (ui.tvMode) {
-        const live = LIVE();
-        const activeCode = getActiveRoomCode();
-        const joinUrl = (live && live.buildJoinUrl) ? live.buildJoinUrl(activeCode, 'player') : `${location.href.split('#')[0].split('?')[0]}?join=${activeCode}`;
-        const qrSvg = (live && live.renderQrSvg) ? live.renderQrSvg(joinUrl, 64) : '';
-        badge.innerHTML = `${qrSvg ? `<span class="cl-tv-qr-wrap" aria-hidden="true">${qrSvg}</span>` : ''}<span class="cl-tv-badge-meta"><small>${esc(t('JOIN ON PHONE','手机扫码加入'))}</small><strong>${esc(t('ROOM','房间'))} ${esc(activeCode)}</strong></span>`;
-        badge.style.display = 'inline-flex';
-      } else {
-        badge.style.display = 'none';
-      }
-    }
+    syncTvCornerBadge();
+    if (!ui.currentGame && ui.activeTab === 'room') renderRoomView();
+    if (opts && opts.skipFullscreen) return;
     try {
       if (ui.tvMode && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
       else if (!ui.tvMode && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -1380,7 +1580,17 @@
       </section>
     `;
     const concBtn = mount.querySelector('[data-open-concierge]');
-    if (concBtn) concBtn.onclick = () => { safeSFX.spin(); openOverlay({ type: 'concierge' }); };
+    if (concBtn) concBtn.onclick = () => {
+      safeSFX.tap();
+      const wiz = document.getElementById('quickGameWizard');
+      if (wiz) {
+        wiz.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+        const firstStepBtn = wiz.querySelector('[data-qs-size]');
+        if (firstStepBtn) firstStepBtn.focus({ preventScroll: true });
+      } else {
+        openOverlay({ type: 'concierge' });
+      }
+    };
     document.getElementById('salonJoinBtn').onclick = () => { safeSFX.tap(); switchTab('room'); };
     mount.querySelectorAll('[data-mini-tab]').forEach(btn => {
       btn.onclick = () => {
@@ -1609,8 +1819,40 @@
     };
 
     const hasHostPassPreview = Boolean(V10() && typeof V10().isHostPassPreview === 'function' && V10().isHostPassPreview());
+    const weekendOwned = Boolean(V10() && typeof V10().weekendActive === 'function' && V10().weekendActive());
     const lastPlayedGame = recentGames[0] || null;
     const showWelcomeBack = !filtered && (recentGames.length > 0 || solvedCount > 0);
+    const qsApi = QS();
+    const qsSizes = (qsApi && qsApi.SIZE_OPTIONS) || [
+      { id: '2-4', labelEn: '2–4', labelZh: '2–4 人', subEn: 'Small table', subZh: '小桌聚会' },
+      { id: '5-8', labelEn: '5–8', labelZh: '5–8 人', subEn: 'Living room', subZh: '客厅标准局' },
+      { id: '9+', labelEn: '9+', labelZh: '9 人+', subEn: 'Big crowd', subZh: '大聚会全场' }
+    ];
+    const qsVibes = (qsApi && qsApi.VIBE_OPTIONS) || [
+      { id: 'laughs', labelEn: 'Quick Laughs', labelZh: '爆笑暖场', hintEn: 'Fast prompts & votes', hintZh: '快节奏造梗与投票' },
+      { id: 'words', labelEn: 'Word Challenge', labelZh: '词汇挑战', hintEn: 'Clever word clues', hintZh: '精妙词网与抢词' },
+      { id: 'bluffing', labelEn: 'Bluffing', labelZh: '卧底欺诈', hintEn: 'Secret cards & reads', hintZh: '暗牌卧底与公投' }
+    ];
+    const qsPicks = (qsApi && typeof qsApi.pickRecommendedGames === 'function')
+      ? qsApi.pickRecommendedGames(GAMES, ui.quickstart.size, ui.quickstart.vibe)
+      : GAMES.slice(0, 3).map((g, idx) => ({ game: g, whyEn: g.tagline || '', whyZh: g.zhSummary || g.tagline || '', isTopPick: idx === 0 }));
+    const passInfo = (qsApi && qsApi.WEEKEND_PASS_SUMMARY) || {
+      priceLabel: '$4.99',
+      freeHeadlineEn: '100% free core party play & daily puzzles',
+      freeHeadlineZh: '全部 100 款核心聚会游戏与每日谜题 100% 免费',
+      freeDetailEn: 'All 100 games, 8 daily puzzles, and live rooms up to 16 players stay free — no paywall to host.',
+      freeDetailZh: '100 款游戏、8 道每日谜题与 16 人以内实时房间永久免费，绝不设付费墙阻断开局。',
+      passHeadlineEn: 'Optional Weekend Party Pass · $4.99 / 72h',
+      passHeadlineZh: '可选周末派对通行证 · $4.99 / 72 小时',
+      passPerksEn: ['Ad-free lobby & living-room TV party stage', 'Seasonal prompt packs & custom Gazette host crest', 'Up to 32 active players in a new live room'],
+      passPerksZh: ['大厅与客厅 TV 投屏无广告派对模式', '解锁四季扩展题库与号外专属主理人印章', '新建实时房间扩容至最多 32 位活跃玩家']
+    };
+    const qsBoundaryNote = (qsApi && typeof qsApi.getBoundaryNote === 'function')
+      ? qsApi.getBoundaryNote(ui.quickstart.size, ui.quickstart.vibe)
+      : null;
+    const qsActiveSizeObj = qsSizes.find(s => s.id === ui.quickstart.size) || qsSizes[0];
+    const qsActiveVibeObj = qsVibes.find(vb => vb.id === ui.quickstart.vibe) || qsVibes[0];
+
     lobby.innerHTML = `
       ${showWelcomeBack ? `
         <div class="cl-welcome-back-bar" data-band="welcome" role="status">
@@ -1622,6 +1864,95 @@
           ${lastPlayedGame ? `<button type="button" class="cl-btn cl-btn-gold cl-btn-sm" id="btnWbResume">${esc(t(`Resume ${lastPlayedGame.name} ›`, `继续 ${gameTitle(lastPlayedGame)} ›`))}</button>` : ''}
         </div>
       ` : ''}
+
+      ${!filtered ? `
+        <section class="cl-concierge-bar cl-maitre-console cl-quickstart-console" id="quickGameWizard" data-band="concierge" aria-labelledby="qsHeading">
+          <div class="cl-qs-header">
+            <div class="cl-qs-heading-wrap">
+              <span class="cl-band-kicker">${esc(t('2-Step Party Picker · Ready in Seconds','2 步快速选局 · 几秒开房'))}</span>
+              <h2 class="cl-qs-title" id="qsHeading">${esc(t('Match your crowd and open a room in one tap','选好人数与氛围，瞬间锁定最佳派对游戏并一键开房'))}</h2>
+            </div>
+            <div class="cl-qs-header-actions">
+              <span class="cl-qs-free-pill">${esc(t('100% Free Core Play · No Sign-In','核心游戏 100% 免费 · 免登录开玩'))}</span>
+              <button type="button" class="cl-qs-mix-btn" id="concBarStartBtn">${esc(t('Deal 3-Game Mixtape','三连局排片'))}</button>
+            </div>
+          </div>
+
+          <div class="cl-qs-steps">
+            <div class="cl-qs-step">
+              <div class="cl-qs-step-label"><span class="cl-qs-step-num" aria-hidden="true">1</span><span>${esc(t('Group size','选择人数'))}</span></div>
+              <div class="cl-qs-seg" role="radiogroup" data-qs-group="size" aria-label="${esc(t('Step 1: Group size','第 1 步：选择人数'))}">
+                ${qsSizes.map(sz => {
+                  const active = ui.quickstart.size === sz.id;
+                  return `<button type="button" class="cl-qs-choice ${active ? 'is-active' : ''}" role="radio" aria-checked="${active ? 'true' : 'false'}" tabindex="${active ? '0' : '-1'}" data-qs-size="${esc(sz.id)}"><strong>${esc(t(sz.labelEn, sz.labelZh))}</strong><small>${esc(t(sz.subEn, sz.subZh))}</small></button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="cl-qs-step">
+              <div class="cl-qs-step-label"><span class="cl-qs-step-num" aria-hidden="true">2</span><span>${esc(t('Room vibe','选择氛围'))}</span></div>
+              <div class="cl-qs-seg" role="radiogroup" data-qs-group="vibe" aria-label="${esc(t('Step 2: Room vibe','第 2 步：选择氛围'))}">
+                ${qsVibes.map(vb => {
+                  const active = ui.quickstart.vibe === vb.id;
+                  return `<button type="button" class="cl-qs-choice ${active ? 'is-active' : ''}" role="radio" aria-checked="${active ? 'true' : 'false'}" tabindex="${active ? '0' : '-1'}" data-qs-vibe="${esc(vb.id)}"><strong>${esc(t(vb.labelEn, vb.labelZh))}</strong><small>${esc(t(vb.hintEn, vb.hintZh))}</small></button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="cl-qs-results-head" aria-live="polite">
+            <span class="cl-qs-results-summary">${esc(t(`Top ${qsPicks.length} picks for ${qsActiveSizeObj.labelEn} players · ${qsActiveVibeObj.labelEn}`, `最适配 ${qsActiveSizeObj.labelZh} · ${qsActiveVibeObj.labelZh} 的 ${qsPicks.length} 款推荐`))}</span>
+            <span class="cl-qs-results-hint">${esc(t('All picks include live multi-device sync — tap Host Room to open a room code & QR','以下推荐全部支持多端实时同步，点击“一键开房”即刻生成房号与二维码'))}</span>
+          </div>
+          ${qsBoundaryNote ? `<div class="cl-qs-boundary-note" role="note">${esc(t(qsBoundaryNote.en, qsBoundaryNote.zh))}</div>` : ''}
+
+          <div class="cl-qs-picks ${ui.quickstart.pulse ? 'is-refreshed' : ''}" id="qsPicksGrid">
+            ${qsPicks.map((item, idx) => {
+              const g = item.game;
+              const liveSynced = isLiveSyncedSlug(g.slug);
+              const fitLabel = t(item.fitNoteEn || '', item.fitNoteZh || '');
+              return `
+                <article class="cl-qs-card ${item.isTopPick ? 'is-top-match' : ''}" data-qs-card="${esc(g.slug)}">
+                  <div class="cl-qs-card-top">
+                    <button type="button" class="cl-qs-card-ico" data-slug="${esc(g.slug)}" aria-label="${esc(t(`Preview ${g.name}`,`预览 ${gameTitle(g)}`))}">
+                      <img src="${iconForPostcard(g)}" alt="" loading="lazy">
+                    </button>
+                    <div class="cl-qs-card-head">
+                      <div class="cl-qs-badges">
+                        ${item.isTopPick ? `<span class="cl-qs-match-badge">✦ ${esc(t('Top Match','首选推荐'))}</span>` : `<span class="cl-qs-rank-badge">#${idx + 1}</span>`}
+                        ${liveSynced ? `<span class="cl-live-sync-badge">${esc(t('LIVE SYNC','实时联机'))}</span>` : ''}
+                      </div>
+                      <h3 class="cl-qs-card-title">${esc(gameTitle(g))}</h3>
+                      <div class="cl-qs-card-meta">${esc(formatPlayers(g))} · ${esc(formatDuration(g))}${fitLabel ? ` <span class="cl-qs-fit-pill">${esc(fitLabel)}</span>` : ''}</div>
+                    </div>
+                  </div>
+                  <p class="cl-qs-card-why">${esc(t(item.whyEn, item.whyZh))}</p>
+                  <div class="cl-qs-card-actions">
+                    <button type="button" class="cl-qs-host-btn" data-qs-host="${esc(g.slug)}">${esc(t('Host Room','一键开房'))}</button>
+                    <button type="button" class="cl-qs-play-btn" data-qs-play="${esc(g.slug)}">${esc(t('Play Now','直接开玩'))}</button>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="cl-qs-pass-note">
+            <div class="cl-qs-pass-copy">
+              <strong>${esc(t(passInfo.freeHeadlineEn, passInfo.freeHeadlineZh))}</strong>
+              <span>${ui.quickstart.size === '9+'
+                ? esc(t('Free rooms hold up to 16 active players. Hosting 17–32 guests or want seasonal packs & ad-free TV mode? Try the optional $4.99 72h Weekend Pass — one-time, no renewal.', '免费房间支持最多 16 位活跃玩家。若需 17–32 人大房、四季扩展题包与无广告 TV 投屏，可选 $4.99 72 小时周末票（单次付费不续费）。'))
+                : esc(t('Optional $4.99 72h Weekend Pass unlocks seasonal prompt packs, ad-free TV party mode & 32-player rooms — one-time, never required to play.', '可选 $4.99 72 小时周末票解锁四季扩展题包、无广告派对投屏与 32 人大房——单次付费，不设门槛。'))
+              }</span>
+            </div>
+            <button type="button" class="cl-qs-pass-cta" id="btnQsWeekendPass">
+              ${weekendOwned
+                ? esc(t('Weekend Pass Active (72h)','周末通行证已生效'))
+                : esc(t('Weekend Pass · $4.99 / 72h','周末通行证 · $4.99 / 72h'))}
+            </button>
+          </div>
+        </section>
+      ` : ''}
+
       <div class="cl-discovery-bar">
         <div class="cl-discovery-top">
           <div class="cl-seg-track" role="group" aria-label="${esc(t('Who is playing','参与人数'))}">
@@ -1649,40 +1980,6 @@
       </div>
 
       ${!filtered ? `
-        <section class="cl-concierge-bar cl-maitre-console" data-band="concierge" aria-label="${esc(t('3-Second Party Concierge','3 秒派对推荐'))}">
-          ${(() => {
-            const cb = ui.conciergeBar;
-            const trio = buildConcierge3Act(cb);
-            const actNames = [t('Warmup','暖场'), t('Peak','高潮'), t('Finale','压轴')];
-            const iconOf = g => (window.CL_ICON_MAP && window.CL_ICON_MAP[iconKeyOf(g)]) || '';
-            return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
-                <div>
-                  <span class="cl-band-kicker">${esc(v('v11.maitre.kicker',"Table Maître d'",'今晚主理台'))}</span>
-                  <strong style="display:block;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:19px;">${esc(v('concierge.title','Pick your room, start in one tap','选好人数与氛围，一键开启三连局'))}</strong>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" class="cl-seg-btn ${f.who==='2'?'is-active':''}" id="duoQuickPill">${esc(t('2-Player Duo','双人对决'))}</button>
-                  <button type="button" class="cl-btn cl-btn-gold cl-btn-3d cl-btn-sm" id="concBarStartBtn">${esc(v('v11.maitre.deal',"Deal Tonight's 3-Game Night",'发牌开启三连局'))}</button>
-                </div>
-              </div>
-              <div class="cl-concierge-pills">
-                <div class="cl-seg-track" role="group" aria-label="${esc(t('Crew size','人数'))}">
-                  ${[['1',t('1','1人')],['2',t('2','2人')],['3-5',t('3–5','3–5人')],['6+',t('6+','6人+')]].map(([val,l])=>`<button type="button" class="cl-seg-btn ${cb.crew===val?'is-active':''}" data-cb-crew="${val}">${esc(l)}</button>`).join('')}
-                </div>
-                <div class="cl-seg-track" role="group" aria-label="${esc(t('Vibe','氛围'))}">
-                  ${[['icebreaker',t('Icebreaker','破冰')],['laughs',t('Laughs','爆笑')],['brainy',t('Brainy','烧脑')],['chill',t('Chill','轻松')]].map(([val,l])=>`<button type="button" class="cl-seg-btn ${cb.vibe===val?'is-active':''}" data-cb-vibe="${val}">${esc(l)}</button>`).join('')}
-                </div>
-                <div class="cl-seg-track" role="group" aria-label="${esc(t('Time','时长'))}">
-                  ${[['5m','5m'],['15m','15m'],['30m','30m']].map(([val,l])=>`<button type="button" class="cl-seg-btn ${cb.time===val?'is-active':''}" data-cb-time="${val}">${esc(l)}</button>`).join('')}
-                </div>
-              </div>
-              <div class="cl-concierge-arc">
-                ${trio.map((g, i) => `<button type="button" class="cl-concierge-act cl-playbill-stub" data-slug="${esc(g.slug)}"><span class="cl-concierge-act-ico"><img src="${iconOf(g)}" alt="" loading="lazy"></span><span class="cl-concierge-act-meta"><span class="cl-concierge-act-step">${esc(actNames[i])}</span><span class="cl-concierge-act-name">${esc(gameTitle(g))}</span></span></button>`).join('')}
-              </div>
-            `;
-          })()}
-        </section>
 
         <section class="cl-pillars-band" data-band="pillars" aria-label="${esc(v('v13.pillars.title','Five Pillars of Game Night','聚会五大支柱'))}">
           <div class="cl-band-head">
@@ -1719,7 +2016,32 @@
             <div class="cl-hiw-step"><span class="cl-hiw-num">2</span><div><strong>${esc(v('v14.hiw.step2Title','Scan 4-Letter Code','扫码四位房号'))}</strong><small>${esc(v('v14.hiw.step2Sub','Friends join in 2 seconds from any smartphone.','好友用任意手机两秒扫码入座。'))}</small></div></div>
             <div class="cl-hiw-step"><span class="cl-hiw-num">3</span><div><strong>${esc(v('v14.hiw.step3Title','Phones Become Secret Controllers','手机变身私密手柄'))}</strong><small>${esc(v('v14.hiw.step3Sub','Private roles, buzzers & live TV reveal drama.','私密身份、抢答键与大屏揭晓联动。'))}</small></div></div>
           </div>
-          <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc((V10()?.weekendActive?.() ? t('Weekend Pass active','周末通行证已生效') : v('v14.hostPass.cta','Host Pass','主持通行证')))}</button>
+          <div class="cl-pass-spotlight" aria-label="${esc(t('Free Core Play and Optional Weekend Party Pass','免费核心玩法与可选周末通行证'))}">
+            <div class="cl-pass-col is-free">
+              <span class="cl-pass-tag">${esc(t('ALWAYS FREE','永久免费'))}</span>
+              <strong>${esc(t(passInfo.freeHeadlineEn, passInfo.freeHeadlineZh))}</strong>
+              <p>${esc(t(passInfo.freeDetailEn, passInfo.freeDetailZh))}</p>
+              <ul class="cl-pass-perks is-free-list">
+                <li>${esc(t('All 100 original browser party games','全部 100 款原创浏览器聚会游戏'))}</li>
+                <li>${esc(t('All 8 daily puzzles & live multi-device sync','全部 8 道每日谜题与多端实时联机'))}</li>
+                <li>${esc(t('Free rooms up to 16 active players — no paywall to host','免费房间最多 16 位活跃玩家，绝无强制付费墙'))}</li>
+              </ul>
+            </div>
+            <div class="cl-pass-col is-weekend">
+              <div class="cl-pass-wk-head">
+                <span class="cl-pass-tag is-gold">${esc(t('OPTIONAL · NO AUTO-RENEWAL','可选升级 · 不自动续费'))}</span>
+                <span class="cl-pass-price">${esc(passInfo.priceLabel)} <small>${esc(t('/ 72 hours','/ 72 小时'))}</small></span>
+              </div>
+              <strong>${esc(t('Weekend Party Pass','周末派对通行证'))}</strong>
+              <ul class="cl-pass-perks">
+                ${(state.lang === 'zh' ? passInfo.passPerksZh : passInfo.passPerksEn).map(pk => `<li>${esc(pk)}</li>`).join('')}
+              </ul>
+              <div class="cl-pass-actions">
+                <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-hiw-pass-btn" id="btnHowHostPass">👑 ${esc(weekendOwned ? t('Weekend Pass active','周末通行证已生效') : t('Host Pass · $4.99 / 72h','主持通行证 · $4.99 / 72h'))}</button>
+                <a class="cl-pass-learn-link" href="/pricing">${esc(t('Compare details','查看完整说明'))}</a>
+              </div>
+            </div>
+          </div>
         </section>
 
         ${hasHostPassPreview ? '' : '<div class="cl-ad-slot" data-ad-slot="between-bands" aria-hidden="true"></div>'}
@@ -1980,33 +2302,67 @@
     };
     const wbResume = document.getElementById('btnWbResume');
     if (wbResume && lastPlayedGame) wbResume.onclick = () => { safeSFX.press(); launchGame(lastPlayedGame, state.playMode === 'bots'); };
-    const openHpModal = () => {
-      safeSFX.tap();
-      const api = V10();
-      if (api && typeof api.openHostPassModal === 'function') api.openHostPassModal();
-      else if (location.protocol === 'http:' || location.protocol === 'https:') location.href = '/pricing';
-      else showToast(t('Host Pass ready online at /pricing', '主持通行证详情请访问 /pricing'));
-    };
+    const openHpModal = openHostPassSafe;
     const hiwHp = document.getElementById('btnHowHostPass');
     if (hiwHp) hiwHp.onclick = openHpModal;
+    const qsHp = document.getElementById('btnQsWeekendPass');
+    if (qsHp) qsHp.onclick = openHpModal;
     const ftHp = document.getElementById('ftHostPassBtn');
     if (ftHp) ftHp.onclick = openHpModal;
-    lobby.querySelectorAll('[data-cb-crew]').forEach(b => { b.onclick = () => { ui.conciergeBar.crew = b.dataset.cbCrew; safeSFX.tap(); renderLobby(); }; });
-    lobby.querySelectorAll('[data-cb-vibe]').forEach(b => { b.onclick = () => { ui.conciergeBar.vibe = b.dataset.cbVibe; safeSFX.tap(); renderLobby(); }; });
-    lobby.querySelectorAll('[data-cb-time]').forEach(b => { b.onclick = () => { ui.conciergeBar.time = b.dataset.cbTime; safeSFX.tap(); renderLobby(); }; });
-    const duoPill = document.getElementById('duoQuickPill');
-    if (duoPill) duoPill.onclick = () => {
+    const selectQsOption = (kind, value, restoreFocus) => {
+      if (kind === 'size') ui.quickstart.size = value;
+      else ui.quickstart.vibe = value;
+      ui.quickstart.pulse = true;
       safeSFX.tap();
-      ui.filters.who = ui.filters.who === '2' ? 'ALL' : '2';
       renderLobby();
-      const catEl = document.getElementById('allCatalogSec');
-      if (catEl && ui.filters.who === '2') catEl.scrollIntoView({ behavior: 'smooth' });
+      ui.quickstart.pulse = false;
+      if (restoreFocus) {
+        const attr = kind === 'size' ? 'data-qs-size' : 'data-qs-vibe';
+        const nextBtn = lobby.querySelector(`[${attr}="${CSS.escape ? CSS.escape(value) : value}"]`);
+        if (nextBtn && typeof nextBtn.focus === 'function') nextBtn.focus({ preventScroll: true });
+      }
     };
+    const bindQsRadioGroup = (kind, selector, getVal) => {
+      const buttons = Array.from(lobby.querySelectorAll(selector));
+      buttons.forEach((b, idx) => {
+        b.onclick = () => selectQsOption(kind, getVal(b), true);
+        b.addEventListener('keydown', e => {
+          let nextIdx = -1;
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % buttons.length;
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + buttons.length) % buttons.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = buttons.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            selectQsOption(kind, getVal(buttons[nextIdx]), true);
+          }
+        });
+      });
+    };
+    bindQsRadioGroup('size', '[data-qs-size]', b => b.dataset.qsSize);
+    bindQsRadioGroup('vibe', '[data-qs-vibe]', b => b.dataset.qsVibe);
+    lobby.querySelectorAll('[data-qs-host]').forEach(b => {
+      b.onclick = () => {
+        const g = GAMES.find(x => x.slug === b.dataset.qsHost);
+        if (g) hostGameInRoom(g);
+      };
+    });
+    lobby.querySelectorAll('[data-qs-play]').forEach(b => {
+      b.onclick = () => {
+        const g = GAMES.find(x => x.slug === b.dataset.qsPlay);
+        if (g) {
+          ui.playlist = null;
+          ui.dailyGauntlet = false;
+          safeSFX.press();
+          launchGame(g, state.playMode === 'bots');
+        }
+      };
+    });
     const concStart = document.getElementById('concBarStartBtn');
     if (concStart) concStart.onclick = () => {
-      const trio = buildConcierge3Act(ui.conciergeBar);
-      if (!trio.length) return;
-      startNightPlaylist(trio, { id: 'concierge', titleEn: "Tonight's Playbill", titleZh: '今晚三幕剧目' }, ui.conciergeBar.crew === '1' || ui.conciergeBar.crew === '2');
+      const list = qsPicks.map(p => p.game).filter(Boolean);
+      if (!list.length) return;
+      startNightPlaylist(list, { id: 'quickstart', titleEn: `${qsActiveSizeObj.labelEn} · ${qsActiveVibeObj.labelEn}`, titleZh: `${qsActiveSizeObj.labelZh} · ${qsActiveVibeObj.labelZh}` }, false);
     };
 
     const ddTypeBtn = document.getElementById('ddTypeBtn'), ddSortBtn = document.getElementById('ddSortBtn');
@@ -2160,6 +2516,232 @@
     startMidnightClock();
   }
 
+  function buildPartyInviteCardHtml(opts) {
+    const o = opts || {};
+    const live = LIVE();
+    const st = getLiveStatus();
+    const isGuestConnected = Boolean(st.connected && st.role !== 'host');
+    const activeCode = o.code || ((st.connected && st.roomCode) ? st.roomCode : state.roomCode);
+    const hostedGame = (!isGuestConnected)
+      ? (o.game !== undefined ? o.game : (ui.hostedGameSlug ? GAMES.find(x => x.slug === ui.hostedGameSlug) : null))
+      : null;
+    const invite = getInviteBundle(activeCode, hostedGame);
+    const qrTarget = (location.protocol === 'http:' || location.protocol === 'https:') ? invite.localJoinUrl : invite.shortUrl;
+    const qrSize = o.isTv ? 204 : 148;
+    const qrSvg = live && live.renderQrSvg ? live.renderQrSvg(qrTarget, qrSize) : '';
+    const roleTagEn = st.role === 'audience' ? 'Audience' : st.role === 'tv' ? 'TV Screen' : 'Player';
+    const roleTagZh = st.role === 'audience' ? '观众席' : st.role === 'tv' ? '大屏端' : '玩家席';
+    const statusLabel = o.isTv
+      ? t('TV Big-Screen Display', '客厅电视投屏模式')
+      : !st.connected
+        ? t('Room Code Ready', '房间码已就绪')
+        : st.transport === 'ws'
+          ? (isGuestConnected ? t(`Live Multi-Device Sync · ${roleTagEn}`, `多端实时同步 · ${roleTagZh}`) : t('Live Multi-Device Sync', '多端实时同步'))
+          : t('Same-Browser Tab Sync', '同浏览器标签页同步');
+    const weekendOwned = Boolean(V10() && typeof V10().weekendActive === 'function' && V10().weekendActive());
+    const maxSeats = weekendOwned ? 32 : 16;
+    const codeLetters = invite.code.split('');
+    const copiedKind = ui.inviteCopiedKind;
+    const fallbackCopy = ui.inviteCopyFallback;
+    const liveCount = Array.isArray(st.players) ? st.players.length : 0;
+
+    return `
+      <section class="cl-invite-card ${o.isTv ? 'is-tv-card' : ''} ${o.inModal ? 'is-modal-card' : ''}" id="${o.inModal ? 'modalInviteCard' : 'partyInviteCard'}" aria-label="${esc(t('Party Room Invite Card','聚会房间邀请卡'))}">
+        <div class="cl-invite-card-top">
+          <div class="cl-invite-status-row">
+            <span class="cl-live-status-pill ${st.connected ? 'is-live' : ''}">${st.connected ? '●' : '○'} ${esc(statusLabel)}</span>
+            <span class="cl-invite-cap-pill">${esc(t(liveCount > 0 ? `${liveCount}/${maxSeats} joined` : `Free up to ${maxSeats} players`, liveCount > 0 ? `已入座 ${liveCount}/${maxSeats}` : `免费支持最多 ${maxSeats} 人`))}</span>
+          </div>
+          ${o.isTv ? `<button type="button" class="cl-invite-exit-tv" data-inv-tv="1">${esc(t('Exit TV Mode','退出电视模式'))}</button>` : ''}
+        </div>
+
+        ${isGuestConnected && !o.inModal && !o.isTv ? `
+          <div class="cl-invite-guest-bar" role="status">
+            <div class="cl-invite-guest-copy">
+              <strong>${esc(t(`Joined room ${activeCode} as ${roleTagEn}`, `已以${roleTagZh}身份加入房间 ${activeCode}`))}</strong>
+              <span>${esc(t('Waiting for the room host to start the next game. Want to host your own table instead?', '等待当前房主发车开局。如果想自己当房主开新局，可离开后新建独立房间。'))}</span>
+            </div>
+            <button type="button" class="cl-invite-leave-host-btn" data-inv-leave-host="1">${esc(t('Leave & Host Own Room', '离开并自己开房'))}</button>
+          </div>
+        ` : ''}
+
+        ${hostedGame && !o.inModal ? `
+          <div class="cl-invite-game-bar">
+            <div class="cl-invite-game-info">
+              <span class="cl-invite-game-ico"><img src="${gameIconSrc(hostedGame)}" alt="" loading="lazy"></span>
+              <div class="cl-invite-game-text">
+                <small>${esc(t('Ready for your room','已选好本局游戏'))}</small>
+                <strong>${esc(gameTitle(hostedGame))}</strong>
+                <span>${esc(formatPlayers(hostedGame))} · ${esc(formatDuration(hostedGame))}</span>
+              </div>
+            </div>
+            <div class="cl-invite-game-btns">
+              <button type="button" class="cl-invite-start-btn" data-inv-start="${esc(hostedGame.slug)}">${esc(t(`Start ${hostedGame.name}`,`开始 ${gameTitle(hostedGame)}`))}</button>
+              <button type="button" class="cl-invite-switch-btn" data-inv-pick="1">${esc(t('Change game','换一款'))}</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="cl-invite-body">
+          <div class="cl-invite-primary">
+            <div class="cl-invite-code-kicker">${esc(t('ROOM CODE · ENTER AT COUCHLOBBY.COM/ROOM','房间码 · 打开 COUCHLOBBY.COM/ROOM 输入'))}</div>
+            <div class="cl-invite-code-tiles" aria-label="${esc(t(`Room code ${invite.code}`,`房间码 ${invite.code}`))}">
+              ${codeLetters.map(ch => `<span class="cl-invite-tile" aria-hidden="true">${esc(ch)}</span>`).join('')}
+            </div>
+
+            <div class="cl-invite-shortlink-row">
+              <span class="cl-invite-shortlink-url" title="${esc(invite.shortUrl)}">${esc(invite.displayUrl)}</span>
+              <button type="button" class="cl-invite-mini-copy ${copiedKind === 'link' ? 'is-copied' : ''}" data-inv-copy-link="1">${esc(copiedKind === 'link' ? t('✓ Copied','✓ 已复制') : t('Copy link','复制短链'))}</button>
+            </div>
+
+            <div class="cl-invite-copy-preview" aria-label="${esc(t('Shareable invite message','一键分享邀请文案'))}">
+              <div class="cl-invite-preview-lbl">${esc(t('Ready-to-paste invite','可直接发送给群聊的邀请文案'))}</div>
+              <p class="cl-invite-preview-text">${esc(invite.text).replace(/\n/g, '<br>')}</p>
+            </div>
+
+            ${fallbackCopy ? `
+              <div class="cl-manual-copy-fallback" role="alert">
+                <div class="cl-manual-copy-head">
+                  <strong>${esc(t('Clipboard unavailable — select & copy manually','剪贴板暂不可用，请手动复制下方内容'))}</strong>
+                  <button type="button" class="cl-manual-copy-dismiss" data-inv-dismiss-fallback="1" aria-label="${esc(t('Dismiss','关闭'))}">×</button>
+                </div>
+                <textarea readonly class="cl-manual-copy-input" id="clManualCopyText" rows="3" aria-label="${esc(t('Selectable invite text','可手动全选复制的邀请文本'))}">${esc(fallbackCopy.text)}</textarea>
+                <span class="cl-manual-copy-hint">${esc(t('Press Ctrl+C / ⌘C or long-press the highlighted text to copy.','按 Ctrl+C / ⌘C 或长按选中文本即可复制。'))}</span>
+              </div>
+            ` : ''}
+
+            <div class="cl-invite-actions">
+              <button type="button" class="cl-invite-btn-primary ${copiedKind === 'invite' ? 'is-copied' : ''}" data-inv-copy-msg="1">${esc(copiedKind === 'invite' ? t('✓ Invite Copied!','✓ 邀请文案已复制！') : t('Copy Invite Card','一键复制邀请文案'))}</button>
+              <button type="button" class="cl-invite-btn-share ${copiedKind === 'share' ? 'is-copied' : ''}" data-inv-share="1">${esc(copiedKind === 'share' ? t('✓ Shared','✓ 已分享') : t('Share','一键分享'))}</button>
+              <button type="button" class="cl-invite-btn-ghost ${copiedKind === 'code' ? 'is-copied' : ''}" data-inv-copy-code="1">${esc(copiedKind === 'code' ? t('✓ Code Copied','✓ 房号已复制') : t('Copy Code','复制房号'))}</button>
+              ${!o.isTv && !o.inModal ? `<button type="button" class="cl-invite-btn-ghost" data-inv-tv="1">${esc(t('Big-Screen /tv','大屏 /tv 投屏'))}</button>` : ''}
+              ${!o.inModal && !isGuestConnected ? `<button type="button" class="cl-invite-btn-ghost" data-inv-new-code="1">${esc(t('New Code','换新码'))}</button>` : ''}
+            </div>
+          </div>
+
+          <div class="cl-invite-qr-col">
+            ${qrSvg ? `<div class="cl-invite-qr-plate" aria-label="${esc(t('Scan QR to join room','扫码加入房间'))}">${qrSvg}</div>` : ''}
+            <div class="cl-invite-qr-caption">
+              <strong>${esc(t('Scan to join free','手机扫码免下载加入'))}</strong>
+              <span>${esc(t('No app or login needed — works on any phone','无需安装、免登录，任意手机即扫即进'))}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cl-invite-foot">
+          <span>${esc(t('100% free core party play for up to 16 players.','核心聚会游戏 100% 免费，免费房间最多支持 16 人。'))}</span>
+          ${weekendOwned
+            ? `<span class="cl-invite-pass-active">✦ ${esc(t('Weekend Pass active (up to 32 players & ad-free TV)','周末通行证已生效（支持 32 人与无广告 TV）'))}</span>`
+            : `<button type="button" class="cl-invite-pass-link" data-inv-pass="1">${esc(t('Hosting 17–32 or want ad-free TV? $4.99 72h Weekend Pass ›','需要 17–32 人大房或无广告 TV？查看 $4.99 72h 周末票 ›'))}</button>`
+          }
+        </div>
+      </section>
+    `;
+  }
+
+  function bindPartyInviteCard(container, opts) {
+    if (!container) return;
+    const o = opts || {};
+    const live = LIVE();
+    const st = getLiveStatus();
+    const isGuestConnected = Boolean(st.connected && st.role !== 'host');
+    const activeCode = o.code || ((st.connected && st.roomCode) ? st.roomCode : state.roomCode);
+    const hostedGame = (!isGuestConnected)
+      ? (o.game !== undefined ? o.game : (ui.hostedGameSlug ? GAMES.find(x => x.slug === ui.hostedGameSlug) : null))
+      : null;
+    const invite = getInviteBundle(activeCode, hostedGame);
+
+    const copyMsgBtn = container.querySelector('[data-inv-copy-msg]');
+    if (copyMsgBtn) copyMsgBtn.onclick = () => {
+      safeSFX.press();
+      copyText(invite.text, t('Invite copied with couchlobby.com link!', '已复制邀请文案与 couchlobby.com 短链！'), () => markInviteCopied('invite'), raw => showInviteCopyFallback(raw, 'invite'));
+    };
+    const shareBtn = container.querySelector('[data-inv-share]');
+    if (shareBtn) shareBtn.onclick = () => {
+      safeSFX.tap();
+      sharePartyInvite(invite);
+    };
+    const copyLinkBtn = container.querySelector('[data-inv-copy-link]');
+    if (copyLinkBtn) copyLinkBtn.onclick = () => {
+      safeSFX.tap();
+      copyText(invite.shortUrl, t(`Copied ${invite.displayUrl}`, `已复制 ${invite.displayUrl}`), () => markInviteCopied('link'), raw => showInviteCopyFallback(raw, 'link'));
+    };
+    const copyCodeBtn = container.querySelector('[data-inv-copy-code]');
+    if (copyCodeBtn) copyCodeBtn.onclick = () => {
+      safeSFX.tap();
+      copyText(invite.code, t(`Copied room code ${invite.code}`, `已复制房间码 ${invite.code}`), () => markInviteCopied('code'), raw => showInviteCopyFallback(raw, 'code'));
+    };
+    const dismissFbBtn = container.querySelector('[data-inv-dismiss-fallback]');
+    if (dismissFbBtn) dismissFbBtn.onclick = () => {
+      ui.inviteCopyFallback = null;
+      if (o.inModal) renderOverlay();
+      else renderRoomView();
+    };
+    const manualInput = container.querySelector('#clManualCopyText');
+    if (manualInput) manualInput.onclick = () => selectManualCopyEl('clManualCopyText');
+    const tvBtn = container.querySelector('[data-inv-tv]');
+    if (tvBtn) tvBtn.onclick = () => {
+      safeSFX.tap();
+      toggleTvMode(!ui.tvMode);
+      showToast(ui.tvMode ? t('TV big-screen view enabled', '已切换至大屏 /tv 投屏视图') : t('Returned to standard room view', '已退出大屏模式'));
+    };
+    const leaveHostBtn = container.querySelector('[data-inv-leave-host]');
+    if (leaveHostBtn) leaveHostBtn.onclick = () => {
+      safeSFX.tap();
+      openOverlay({
+        type: 'hostLeaveConfirm',
+        game: null,
+        currentCode: st.roomCode || activeCode,
+        currentRole: st.role || 'player'
+      });
+    };
+    const newCodeBtn = container.querySelector('[data-inv-new-code]');
+    if (newCodeBtn) newCodeBtn.onclick = () => {
+      const curSt = getLiveStatus();
+      if (curSt.connected && curSt.role !== 'host') {
+        openOverlay({ type: 'hostLeaveConfirm', game: null, currentCode: curSt.roomCode || activeCode, currentRole: curSt.role });
+        return;
+      }
+      state.roomCode = pickDistinctRoomCode(curSt.roomCode || state.roomCode);
+      ui.inviteCopyFallback = null;
+      saveState();
+      safeSFX.spin();
+      if (curSt.connected && live && typeof live.connect === 'function') {
+        live.disconnect();
+        bindLiveEvents();
+        live.connect({ roomCode: state.roomCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' });
+      }
+      renderRoomView();
+      showToast(t(`New room code: ${state.roomCode}`, `已生成新房间码：${state.roomCode}`));
+    };
+    const startBtn = container.querySelector('[data-inv-start]');
+    if (startBtn) startBtn.onclick = () => {
+      const g = GAMES.find(x => x.slug === startBtn.dataset.invStart);
+      if (!g) return;
+      const curSt = getLiveStatus();
+      if (curSt.connected && curSt.role !== 'host') {
+        openOverlay({ type: 'hostLeaveConfirm', game: g, currentCode: curSt.roomCode || activeCode, currentRole: curSt.role });
+        return;
+      }
+      safeSFX.press();
+      launchGame(g, false);
+    };
+    const pickBtn = container.querySelector('[data-inv-pick]');
+    if (pickBtn) pickBtn.onclick = () => {
+      safeSFX.tap();
+      switchTab('games');
+      setTimeout(() => {
+        const wiz = document.getElementById('quickGameWizard');
+        if (wiz) wiz.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+      }, 40);
+    };
+    const passBtn = container.querySelector('[data-inv-pass]');
+    if (passBtn) passBtn.onclick = () => {
+      if (o.inModal) closeOverlay();
+      openHostPassSafe();
+    };
+  }
+
   function renderRoomView() {
     const el = document.getElementById('roomView'); if (!el) return;
     const codeChars = ui.joinInput.padEnd(4,' ').slice(0,4).split('');
@@ -2167,7 +2749,9 @@
     const st = getLiveStatus();
     const activeCode = (st.connected && st.roomCode) ? st.roomCode : state.roomCode;
     const joinUrl = live && live.buildJoinUrl ? live.buildJoinUrl(activeCode, 'player') : `${location.href.split('#')[0].split('?')[0]}?join=${activeCode}`;
-    const tvUrl = live && live.buildJoinUrl ? live.buildJoinUrl(activeCode, 'tv') : `${location.href.split('#')[0].split('?')[0]}?tv=${activeCode}`;
+    const tvUrl = (location.protocol === 'http:' || location.protocol === 'https:')
+      ? `${location.origin}/tv?tv=${encodeURIComponent(activeCode)}`
+      : (live && live.buildJoinUrl ? live.buildJoinUrl(activeCode, 'tv') : `?tv=${activeCode}`);
     const audUrl = live && live.buildJoinUrl ? live.buildJoinUrl(activeCode, 'audience') : `${location.href.split('#')[0].split('?')[0]}?join=${activeCode}&role=audience`;
     const qrSvg = live && live.renderQrSvg ? live.renderQrSvg(joinUrl, 160) : '';
     const statusLabel = !st.connected ? t('Local Couch Mode','本地同屏模式')
@@ -2199,16 +2783,32 @@
     const radialSeats = Array.from({ length: 8 }, (_, idx) => seatSource[idx] || { empty: true });
 
     el.innerHTML = `
-      <div class="cl-roundtable-stage">
+      <div class="cl-roundtable-stage ${ui.tvMode ? 'is-tv-room' : ''}">
         ${tableArt ? `<img class="cl-roundtable-bg" src="${tableArt}" alt="" decoding="async" aria-hidden="true">` : ''}
-        <div class="cl-room-shell" style="max-width:960px;position:relative;z-index:2;">
-          <div style="text-align:center;margin-bottom:4px;">
-            <span class="cl-band-kicker">${esc(v('v11.table.title','The Grand Table','大厅圆桌'))}</span>
-            <h1 style="margin:4px 0 6px;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:clamp(30px,4vw,44px);">${state.lang === 'zh' ? '房间与玩家' : 'Room <span class="cl-room-amp">&amp;</span> Players'}</h1>
-            <p style="margin:0;color:var(--cl-muted);">${esc(t('Scan the brass table tent QR on any phone, pull up a chair, or cast straight to the living-room TV.','手机扫描中央铜牌二维码入座，或一键投屏客厅电视大屏。'))}</p>
+        <div class="cl-room-shell" style="max-width:980px;position:relative;z-index:2;">
+          <div class="cl-room-header" style="text-align:center;margin-bottom:4px;">
+            <span class="cl-band-kicker">${esc(ui.tvMode ? t('Living-Room TV · Join on Your Phone','客厅大屏投屏 · 手机扫码加入') : v('v11.table.title','The Grand Table','大厅圆桌'))}</span>
+            <h1 style="margin:4px 0 6px;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:clamp(30px,4vw,44px);">${ui.tvMode ? esc(t('Join the Living-Room Table','加入客厅大屏房间')) : (state.lang === 'zh' ? '房间与玩家' : 'Room <span class="cl-room-amp">&amp;</span> Players')}</h1>
+            <p style="margin:0;color:var(--cl-muted);">${esc(ui.tvMode ? t('Scan the QR code, or open couchlobby.com/room and enter the 4-character room code below.','用手机扫描下方二维码，或打开 couchlobby.com/room 输入下方 4 位房间码即可入座。') : t('Share the high-contrast room card below, scan the QR on any phone, or cast straight to /tv.','一键分享下方高对比房间邀请卡，手机扫码即进，或直接切入 /tv 客厅大屏。'))}</p>
+            ${!ui.tvMode && !st.connected ? `<button type="button" class="cl-room-jump-join" id="btnQuickJumpJoin">${esc(t('Have a 4-character code? Enter room code ↓', '已有 4 位房间码？点此手动输入入房 ↓'))}</button>` : ''}
           </div>
 
-          <div class="cl-roundtable-arena">
+          ${buildPartyInviteCardHtml({ code: activeCode, isTv: ui.tvMode, inModal: false })}
+
+          ${dedupedLive.length ? `
+            <section class="cl-live-roster" aria-label="${esc(t('Active players','活跃玩家'))}">
+              <strong>${esc(t('Active players','活跃玩家'))} · ${dedupedLive.length}</strong>
+              <ol>${dedupedLive.map((m,i) => `<li><span>${i+1}</span> ${esc(m.name)}${m.role==='host'?' 👑':''}</li>`).join('')}</ol>
+            </section>` : ''}
+          ${(liveAud.length || st.tvCount > 0) ? `
+            <div class="cl-balcony-row" aria-label="${esc(v('v11.table.balcony','Balcony Spectators','观战包厢'))}">
+              <span style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#F4C35C;">${esc(v('v11.table.balcony','Balcony Spectators','观战包厢'))}</span>
+              ${st.tvCount > 0 ? `<span class="cl-role-badge cl-role-badge--tv">TV ×${st.tvCount}</span>` : ''}
+              ${liveAud.map(m => `<span class="cl-role-badge cl-role-badge--audience">${esc(m.name || 'Guest')}</span>`).join('')}
+            </div>
+          ` : ''}
+
+          <div class="cl-roundtable-arena cl-tv-secondary">
             <div class="cl-roundtable-felt">
               <div class="cl-table-tent">
                 <span class="cl-live-status-pill ${st.connected?'is-live':''}">${st.connected?'●':'○'} ${esc(statusLabel)}</span>
@@ -2225,20 +2825,7 @@
             </div>
           </div>
 
-          ${dedupedLive.length ? `
-            <section class="cl-live-roster" aria-label="${esc(t('Active players','活跃玩家'))}">
-              <strong>${esc(t('Active players','活跃玩家'))} · ${dedupedLive.length}</strong>
-              <ol>${dedupedLive.map((m,i) => `<li><span>${i+1}</span> ${esc(m.name)}${m.role==='host'?' 👑':''}</li>`).join('')}</ol>
-            </section>` : ''}
-          ${(liveAud.length || st.tvCount > 0) ? `
-            <div class="cl-balcony-row" aria-label="${esc(v('v11.table.balcony','Balcony Spectators','观战包厢'))}">
-              <span style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#F4C35C;">${esc(v('v11.table.balcony','Balcony Spectators','观战包厢'))}</span>
-              ${st.tvCount > 0 ? `<span class="cl-role-badge cl-role-badge--tv">TV ×${st.tvCount}</span>` : ''}
-              ${liveAud.map(m => `<span class="cl-role-badge cl-role-badge--audience">${esc(m.name || 'Guest')}</span>`).join('')}
-            </div>
-          ` : ''}
-
-          <div class="cl-room-card" style="display:flex;flex-wrap:wrap;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:16px;">
+          <div class="cl-room-card cl-tv-secondary" style="display:flex;flex-wrap:wrap;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:16px;">
             <button type="button" class="cl-cta-gold" id="liveConnectBtn" style="width:auto;min-height:42px;padding:0 18px;font-size:14px;">${esc(st.connected ? t('Disconnect Live Table','断开圆桌联机') : t('Connect Live Table','开启圆桌联机'))}</button>
             <button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="hostOpenTvBtn">${esc(v('v11.table.castTv','Cast to Living-Room TV','投屏客厅电视'))}</button>
             <button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="hostCopyJoinBtn">${esc(t('Copy Join Link','复制加入链接'))}</button>
@@ -2248,7 +2835,7 @@
             ${st.connected ? `<button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="hostEyesUpBtn">👀 ${esc(t('Eyes Up!','抬头看大屏'))}</button>` : ''}
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+          <div class="cl-tv-secondary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
             <div class="cl-room-card" style="text-align:center;">
               <strong style="font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:19px;">${esc(v('v11.table.joinOther','Join Another Table','加入其他牌桌'))}</strong>
               <div class="cl-code-slots">${codeChars.map(ch => `<div class="cl-code-slot ${ch.trim()?'is-filled':''}">${ch.trim()?esc(ch):'—'}</div>`).join('')}<input type="text" maxlength="4" class="cl-code-real-input" id="joinCodeInput" value="${esc(ui.joinInput)}" autocomplete="off" autocapitalize="characters"></div>
@@ -2270,7 +2857,7 @@
             </div>
           </div>
 
-          <div class="cl-room-card">
+          <div class="cl-room-card cl-tv-secondary">
             <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:14px;">${esc(t(`Couch roster (${state.players.length}/12)`,`玩家名单 (${state.players.length}/12)`))}</strong><button type="button" class="cl-sec-link" id="roomResetScores">${esc(t('Reset scores','清零分数'))}</button></div>
             ${state.players.map((p,i)=>`<div class="cl-roster-row" data-pidx="${i}">${avatarHtml(p,i===0?state.profileAvatarIdx:i,28)}<input type="text" class="cl-input cl-rname" maxlength="20" value="${esc(p)}" style="min-height:36px;padding:4px 10px;font-size:13.5px;"><span style="font-variant-numeric:tabular-nums;font-weight:700;min-width:30px;text-align:right;">${state.scores[i]||0}</span><button type="button" class="cl-chrome-btn cl-radd" style="width:30px;height:30px;">+</button><button type="button" class="cl-chrome-btn cl-rdel" style="width:30px;height:30px;" ${state.players.length<=2?'disabled':''}>×</button></div>`).join('')}
             <form id="roomAddForm" style="display:flex;gap:8px;margin-top:4px;"><input type="text" class="cl-input" id="roomAddInput" maxlength="20" placeholder="${esc(t('Add a friend…','添加好友昵称…'))}" style="flex:1;min-height:40px;"><button type="submit" class="cl-chrome-btn cl-chrome-btn-pill" style="height:40px;" ${state.players.length>=12?'disabled':''}>${esc(t('Add','添加'))}</button></form>
@@ -2278,20 +2865,32 @@
         </div>
       </div>
     `;
+    bindPartyInviteCard(document.getElementById('partyInviteCard'), { code: activeCode, isTv: ui.tvMode, inModal: false });
     el.querySelectorAll('[data-open-seat]').forEach(btn => {
       btn.onclick = () => {
         const inp = document.getElementById('roomAddInput');
         if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus(); }
       };
     });
+    const jumpJoinBtn = document.getElementById('btnQuickJumpJoin');
+    if (jumpJoinBtn) jumpJoinBtn.onclick = () => {
+      safeSFX.tap();
+      const inp = document.getElementById('joinCodeInput');
+      if (inp) { inp.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' }); inp.focus(); }
+    };
     const jIn = document.getElementById('joinCodeInput');
-    jIn.addEventListener('input', () => { ui.joinInput = jIn.value.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,4); jIn.value = ui.joinInput; el.querySelectorAll('.cl-code-slot').forEach((s,i)=>{ const ch = ui.joinInput[i]; s.textContent = ch || '—'; s.classList.toggle('is-filled', Boolean(ch)); }); });
-    document.getElementById('joinCodeSubmit').onclick = () => {
+    const submitManualJoin = () => {
       if (ui.joinInput.length !== 4) return;
       state.roomCode = ui.joinInput; saveState(); safeSFX.win(); ui.joinInput = '';
+      ui.hostedGameSlug = null;
+      ui.inviteCopyFallback = null;
       if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: state.roomCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: 'player' }); }
       renderRoomView();
+      scrollTopInstant();
     };
+    jIn.addEventListener('input', () => { ui.joinInput = jIn.value.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,4); jIn.value = ui.joinInput; el.querySelectorAll('.cl-code-slot').forEach((s,i)=>{ const ch = ui.joinInput[i]; s.textContent = ch || '—'; s.classList.toggle('is-filled', Boolean(ch)); }); });
+    jIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitManualJoin(); } });
+    document.getElementById('joinCodeSubmit').onclick = submitManualJoin;
     document.getElementById('liveConnectBtn').onclick = () => {
       if (!live) { showToast(t('Live room module unavailable','联机模块暂未加载')); return; }
       bindLiveEvents();
@@ -2299,8 +2898,8 @@
       else { live.connect({ roomCode: state.roomCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' }); showToast(t('Connecting live room…','正在开启联机…')); }
       setTimeout(renderRoomView, 80);
     };
-    document.getElementById('hostCopyJoinBtn').onclick = () => copyText(joinUrl, t('Copied player join link','已复制玩家加入链接'));
-    document.getElementById('hostCopyAudBtn').onclick = () => copyText(audUrl, t('Copied audience link','已复制观众席链接'));
+    document.getElementById('hostCopyJoinBtn').onclick = () => copyText(getInviteBundle(activeCode).shortUrl, t('Copied short join link','已复制简短加入链接'), null, raw => showInviteCopyFallback(raw, 'link'));
+    document.getElementById('hostCopyAudBtn').onclick = () => copyText(audUrl, t('Copied audience link','已复制观众席链接'), null, raw => showInviteCopyFallback(raw, 'audience'));
     document.getElementById('hostOpenTvBtn').onclick = () => {
       if (location.protocol === 'http:' || location.protocol === 'https:') window.open(tvUrl, '_blank', 'noopener');
       else { toggleTvMode(true); showToast(t('TV Mode enabled','已开启电视大屏模式')); }
@@ -2310,8 +2909,24 @@
       if (live && live.sendEyesUp) live.sendEyesUp('Eyes on the big screen!', '抬头看客厅大屏！');
       showEyesUpOverlay('Eyes on the big screen!', '抬头看客厅大屏！');
     };
-    document.getElementById('hostCopyBtn').onclick = () => copyText(activeCode, t(`Copied room code ${activeCode}`,`已复制房间码 ${activeCode}`));
-    document.getElementById('hostNewBtn').onclick = () => { state.roomCode = generateRoomCode(); saveState(); safeSFX.spin(); renderRoomView(); };
+    document.getElementById('hostCopyBtn').onclick = () => copyText(activeCode, t(`Copied room code ${activeCode}`,`已复制房间码 ${activeCode}`), null, raw => showInviteCopyFallback(raw, 'code'));
+    document.getElementById('hostNewBtn').onclick = () => {
+      const curSt = getLiveStatus();
+      if (curSt.connected && curSt.role !== 'host') {
+        openOverlay({ type: 'hostLeaveConfirm', game: null, currentCode: curSt.roomCode || activeCode, currentRole: curSt.role });
+        return;
+      }
+      state.roomCode = pickDistinctRoomCode(curSt.roomCode || state.roomCode);
+      ui.inviteCopyFallback = null;
+      saveState();
+      safeSFX.spin();
+      if (curSt.connected && live && typeof live.connect === 'function') {
+        live.disconnect();
+        bindLiveEvents();
+        live.connect({ roomCode: state.roomCode, name: state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' });
+      }
+      renderRoomView();
+    };
     document.getElementById('roomResetScores').onclick = () => { state.scores = state.players.map(() => 0); saveState(); renderRoomView(); };
     document.getElementById('roomOpenStudioBtn').onclick = () => { safeSFX.tap(); openOverlay({ type: 'deckStudio' }); };
     document.getElementById('roomImportDeckForm').onsubmit = e => {
@@ -2384,6 +2999,7 @@
     showView(tab === 'games' ? 'lobbyView' : `${tab}View`);
     if (tab !== 'games' && tab !== 'daily') { clearInterval(ui.dailyClockTimer); ui.dailyClockTimer = null; }
     removeReactionBar();
+    syncTvCornerBadge();
     renderTopbar(); renderCinemaHero();
     if (tab === 'games') renderLobby();
     if (tab === 'daily') renderDailyView();
@@ -2663,12 +3279,24 @@
       }
     });
     const refreshLiveViews = () => {
-      if (ui.activeTab === 'room' && !ui.currentGame) renderRoomView();
+      const stNow = getLiveStatus();
+      if (ui.pendingHostBroadcastSlug && ui.currentGame && ui.currentGame.slug === ui.pendingHostBroadcastSlug && stNow.connected && stNow.role === 'host') {
+        const toSend = ui.pendingHostBroadcastSlug;
+        ui.pendingHostBroadcastSlug = null;
+        if (live && typeof live.switchGame === 'function') {
+          try { live.switchGame(toSend); } catch (_) { /* ignore */ }
+        }
+      }
+      const hadManualFocus = document.activeElement && document.activeElement.id === 'clManualCopyText';
+      if (ui.activeTab === 'room' && !ui.currentGame) {
+        renderRoomView();
+        if (hadManualFocus) selectManualCopyEl('clManualCopyText');
+      }
       if (ui.currentGame) {
         document.body.classList.toggle('is-controller-mode', (() => { const m = getLiveMode(); return m === 'controller' || m === 'audience'; })());
         renderStageChrome(ui.currentGame);
       }
-      if (ui.tvMode) toggleTvMode(true);
+      if (ui.tvMode) syncTvCornerBadge();
       maybeAutoFollowLiveGame();
     };
     live.on('sync', refreshLiveViews);
@@ -3279,6 +3907,41 @@
       document.getElementById('guidesCloseBtn').onclick = closeOverlay;
       return;
     }
+    if (ov.type === 'inviteCard') {
+      const code = getActiveRoomCode();
+      root.innerHTML = `<div class="cl-sheet-backdrop" id="ovBackdrop"><div class="cl-modal-card cl-invite-modal-shell" role="dialog" aria-modal="true" aria-label="${esc(t('Party Room Invite Card','聚会房间邀请卡'))}"><button type="button" class="cl-chrome-btn" id="ovClose" aria-label="${esc(t('Close','关闭'))}" style="position:absolute;top:14px;right:14px;width:32px;height:32px;z-index:5;">${icon('close','×')}</button>${buildPartyInviteCardHtml({ code, game: ov.game || ui.currentGame || null, isTv: false, inModal: true })}</div></div>`;
+      const closeInvite = () => { ui.inviteCopyFallback = null; closeOverlay(); };
+      document.getElementById('ovBackdrop').onclick = e => { if (e.target.id === 'ovBackdrop') closeInvite(); };
+      document.getElementById('ovClose').onclick = closeInvite;
+      bindPartyInviteCard(document.getElementById('modalInviteCard'), { code, game: ov.game || ui.currentGame || null, isTv: false, inModal: true });
+      return;
+    }
+    if (ov.type === 'hostLeaveConfirm') {
+      const g = ov.game || null;
+      const curCode = ov.currentCode || getActiveRoomCode();
+      const roleEn = ov.currentRole === 'audience' ? 'audience member' : ov.currentRole === 'tv' ? 'TV display' : 'player';
+      const roleZh = ov.currentRole === 'audience' ? '观众' : ov.currentRole === 'tv' ? '大屏端' : '玩家';
+      const titleText = g
+        ? t(`Leave room ${curCode} to host ${g.name}?`, `离开房间 ${curCode} 并新建房主房间？`)
+        : t(`Leave room ${curCode} and open your own room?`, `离开房间 ${curCode} 并自己开新房？`);
+      const bodyText = g
+        ? t(`You are currently connected to room ${curCode} as a ${roleEn}. Only the host of ${curCode} can launch games for that room. To host ${g.name}, leave ${curCode} and open a brand-new room as host — room ${curCode} will stay untouched.`, `你当前以${roleZh}身份连接在房间 ${curCode} 中，只有原房主可以在该房间发车开局。如需主持「${gameTitle(g)}」，可离开 ${curCode} 并以房主身份新建独立房间，原房间 ${curCode} 不会受任何影响。`)
+        : t(`You are currently connected to room ${curCode} as a ${roleEn}. Leave ${curCode} to open a fresh room as host with a brand-new room code — room ${curCode} will stay untouched.`, `你当前以${roleZh}身份连接在房间 ${curCode} 中。离开后将以房主身份生成全新房号开启独立房间，原房间 ${curCode} 不会受任何影响。`);
+      root.innerHTML = `<div class="cl-sheet-backdrop" id="ovBackdrop"><div class="cl-modal-card cl-leave-sheet" role="dialog" aria-modal="true" aria-labelledby="hostLeaveTitle" style="max-width:440px;text-align:center;"><button type="button" class="cl-chrome-btn" id="ovClose" aria-label="${esc(t('Close','关闭'))}" style="position:absolute;top:16px;right:16px;width:32px;height:32px;">${icon('close','×')}</button><h2 id="hostLeaveTitle" style="margin:0 0 8px;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:23px;">${esc(titleText)}</h2><p style="margin:0 0 18px;font-size:13.5px;line-height:1.55;color:var(--cl-muted);">${esc(bodyText)}</p><div class="cl-cta-stack"><button type="button" class="cl-cta-gold" id="btnConfirmHostNewRoom">${esc(t(`Leave ${curCode} & Host New Room`, `离开 ${curCode} 并新建房主房`))}</button><button type="button" class="cl-cta-secondary" id="btnCancelHostNewRoom">${esc(t(`Stay in room ${curCode}`, `留在房间 ${curCode}`))}</button></div></div></div>`;
+      document.getElementById('ovBackdrop').onclick = e => { if (e.target.id === 'ovBackdrop') closeOverlay(); };
+      document.getElementById('ovClose').onclick = closeOverlay;
+      document.getElementById('btnCancelHostNewRoom').onclick = () => { safeSFX.tap(); closeOverlay(); };
+      document.getElementById('btnConfirmHostNewRoom').onclick = () => leaveAndHostNewRoom(g);
+      return;
+    }
+    if (ov.type === 'manualCopy') {
+      root.innerHTML = `<div class="cl-sheet-backdrop" id="ovBackdrop"><div class="cl-modal-card" role="dialog" aria-modal="true" style="max-width:460px;text-align:center;"><button type="button" class="cl-chrome-btn" id="ovClose" aria-label="${esc(t('Close','关闭'))}" style="position:absolute;top:16px;right:16px;width:32px;height:32px;">${icon('close','×')}</button><h2 style="margin:0 0 8px;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:22px;">${esc(t('Copy Manually','请手动复制'))}</h2><p style="margin:0 0 12px;font-size:13px;color:var(--cl-muted);">${esc(t('Clipboard access was blocked by the browser. Press Ctrl+C / ⌘C or long-press the text below.','浏览器阻止了自动写入剪贴板，请直接复制下方已选中的文本。'))}</p><textarea readonly class="cl-manual-copy-input" id="clManualCopyModalText" rows="4" style="width:100%;margin-bottom:12px;">${esc(ov.text || '')}</textarea><button type="button" class="cl-cta-secondary" id="manualCopyCloseBtn">${esc(t('Done','完成'))}</button></div></div>`;
+      document.getElementById('ovBackdrop').onclick = e => { if (e.target.id === 'ovBackdrop') closeOverlay(); };
+      document.getElementById('ovClose').onclick = closeOverlay;
+      document.getElementById('manualCopyCloseBtn').onclick = closeOverlay;
+      selectManualCopyEl('clManualCopyModalText');
+      return;
+    }
     if (ov.type === 'leave') {
       root.innerHTML = `<div class="cl-sheet-backdrop" id="ovBackdrop"><div class="cl-modal-card cl-leave-sheet" role="dialog" aria-modal="true" style="max-width:380px;text-align:center;"><h2 style="margin:0 0 8px;font-family:var(--font-display,'Fraunces',Georgia,serif);font-size:24px;">${esc(t('Leave this game?','要退出本局吗？'))}</h2><p style="margin:0 0 18px;font-size:14px;color:var(--cl-muted);">${esc(t('Your current round progress will reset if you head back.','返回大厅将重置当前回合进度。'))}</p><div class="cl-cta-stack"><button type="button" class="cl-cta-gold" id="leaveKeepBtn">${esc(t('Keep playing','继续游戏'))}</button><button type="button" class="cl-cta-secondary" id="leaveExitBtn">${esc(t('Leave game','返回大厅'))}</button></div></div></div>`;
       document.getElementById('ovBackdrop').onclick = e => { if (e.target.id === 'ovBackdrop') closeOverlay(); };
@@ -3614,11 +4277,14 @@
     const actions = document.getElementById('stageActions');
     if (actions) {
       actions.innerHTML = `
+        ${g.engine !== 'E09' ? `<button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-stage-invite-btn" id="btnStageInvite" aria-label="${esc(t('Invite friends to room','邀请好友加入房间'))}"><span class="cl-icon-s">${icon('share','↗')}</span><span>${esc(getActiveRoomCode())}</span></button>` : ''}
         ${g.engine !== 'E09' ? `<button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="btnVoteNext" aria-label="${esc(t('Vote Next Game','投票切下款'))}"><span class="cl-icon-s">${icon('sparkles','✦')}</span><span>${esc(t('Vote Next','切下款'))}</span></button>` : ''}
         <button type="button" class="cl-chrome-btn" id="stMuteBtn" aria-label="${esc(t('Audio Mixer','音效混音台'))}"><span class="cl-icon-s">${state.muted?icon('soundOff'):icon('soundOn')}</span></button>
         <button type="button" class="cl-chrome-btn cl-chrome-btn-pill" id="btnNewRound"><span class="cl-icon-s">${icon('refresh')}</span><span>${esc(t('New','重开'))}</span></button>
         <button type="button" class="cl-chrome-btn cl-chrome-btn-pill cl-btn-table-menu" id="btnTableMenu" aria-haspopup="menu" aria-expanded="${ui.tableMenuOpen?'true':'false'}" aria-controls="clTableMenuPopover" aria-label="${esc(v('v12.tableMenu.label','Table Menu','桌台菜单'))}"><span class="cl-icon-s">${icon('sliders','⚙')}</span><span>${esc(v('v12.tableMenu.short','Table','桌台'))}</span></button>
       `;
+      const invBtn = document.getElementById('btnStageInvite');
+      if (invBtn) invBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openOverlay({ type: 'inviteCard', game: g }); };
       const vnBtn = document.getElementById('btnVoteNext');
       if (vnBtn) vnBtn.onclick = () => { closeTableMenu(); safeSFX.tap(); openVoteNextGame(); };
       document.getElementById('stMuteBtn').onclick = () => { closeTableMenu(); safeSFX.tap(); toggleAudioPopover(); };
@@ -3859,12 +4525,15 @@
         const live = LIVE();
         const st = getLiveStatus();
         if (live && st.connected && ((typeof live.isHost === 'function' && live.isHost()) || st.role === 'host') && typeof live.switchGame === 'function') {
+          ui.pendingHostBroadcastSlug = null;
           try { live.switchGame(g.slug); } catch (_) { /* ignore */ }
+        } else if (live && !st.connected && st.role === 'host' && ui.hostedGameSlug === g.slug) {
+          ui.pendingHostBroadcastSlug = g.slug;
         }
       }
       // The relay clears previous stage data on switch, so select first
       // and only then let the new engine send its initial state.
-      renderStageChrome(g); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g, fromLive || skipCurtain ? 'automatic' : 'launch'); scrollTopInstant();
+      renderStageChrome(g); syncTvCornerBadge(); renderDock(); ensureReactionBar(); ensureHostCorner(); mountEngine(g, fromLive || skipCurtain ? 'automatic' : 'launch'); scrollTopInstant();
     };
     const atmo = ATMO();
     const proceedLaunch = () => {
@@ -4056,7 +4725,10 @@
   function handleBootDeepLinks() {
     try {
       const params = new URLSearchParams(location.search || '');
-      // The Worker validates room paths. Explicit TV, host and join links keep their priority.
+      // The Worker validates room paths. Explicit TV, host, join, role and game params
+      // ALWAYS take priority over bare /tv or /room path defaults.
+      const isTvPath = /^\/tv\/?$/i.test(location.pathname || '');
+      const isRoomPath = /^\/room\/?$/i.test(location.pathname || '');
       const roomPath = /^\/(?:room|join)\/([a-z2-9]{4})\/*$/i.exec(location.pathname);
       const joinCode = (params.get('join') || roomPath?.[1] || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
       const hostCode = (params.get('host') || '').toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 4);
@@ -4071,8 +4743,9 @@
       const live = LIVE();
       if (tvCode.length === 4) {
         state.roomCode = tvCode; saveState();
+        ui.hostedGameSlug = null;
         switchTab('room');
-        toggleTvMode(true);
+        toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: tvCode, name: nameParam || 'TV', avatarIdx: 4, role: 'tv' }); }
         if (gameParam) {
           const g = GAMES.find(x => x.slug === gameParam);
@@ -4083,6 +4756,7 @@
       if (hostCode.length === 4) {
         state.roomCode = hostCode; saveState();
         switchTab('room');
+        if (isTvPath) toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: hostCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' }); }
         if (gameParam) {
           const g = GAMES.find(x => x.slug === gameParam);
@@ -4092,7 +4766,9 @@
       }
       if (joinCode.length === 4) {
         state.roomCode = joinCode; saveState();
+        ui.hostedGameSlug = null;
         switchTab('room');
+        if (isTvPath) toggleTvMode(true, { skipFullscreen: true });
         if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: joinCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: roleParam }); }
         if (gameParam) {
           const g = GAMES.find(x => x.slug === gameParam);
@@ -4100,9 +4776,24 @@
         }
         return;
       }
-    if (gameParam) {
+      if (gameParam) {
         const g = GAMES.find(x => x.slug === gameParam);
         if (g) { launchGame(g, false, { skipCurtain: true }); return; }
+      }
+      // Bare path defaults apply only when no explicit room/game query params were given.
+      if (isTvPath) {
+        if (!/^[A-Z2-9]{4}$/.test(state.roomCode) || BLOCKED_CODES.has(state.roomCode)) {
+          state.roomCode = generateRoomCode();
+          saveState();
+        }
+        switchTab('room');
+        toggleTvMode(true, { skipFullscreen: true });
+        if (live && live.connect) { bindLiveEvents(); live.connect({ roomCode: state.roomCode, name: nameParam || state.profileName, avatarIdx: state.profileAvatarIdx, role: 'host' }); }
+        return;
+      }
+      if (isRoomPath) {
+        switchTab('room');
+        return;
       }
       // Open room setup, not a live connection. Existing invite/game links win.
       if (location.pathname === '/' && params.get('tab') === 'room') {

@@ -1648,11 +1648,11 @@
         }
         areaEl.innerHTML = `<div class="cl-phone-ctrl">
           ${liveShell(live, { title: game.name, role: roleMode, t })}
-          <div class="cl-forehead-billboard" style="display:grid;grid-template-rows:1fr 1fr;gap:12px;min-height:66vh;">
+          <div style="text-align:center;font-weight:900;font-size:18px;letter-spacing:0.04em;color:#FDE68A;margin:6px 0 10px;" data-role="fh-rem-status">${fmtTime(p.timeLeft)} · ✓ ${p.hits} · — ${p.passes}</div>
+          <div class="cl-forehead-billboard" style="display:grid;grid-template-rows:1fr 1fr;gap:12px;min-height:50vh;">
             <button type="button" id="fhRemGot" style="border-radius:20px;border:0;background:#15803D;color:#FFF;font-size:32px;font-weight:900;cursor:pointer;">${t('GOT IT ✓', '猜中 ✓')}</button>
             <button type="button" id="fhRemPass" style="border-radius:20px;border:0;background:#B45309;color:#FFF;font-size:32px;font-weight:900;cursor:pointer;">${t('PASS →', '跳过 →')}</button>
           </div>
-          <div style="text-align:center;font-weight:900;margin-top:8px;">${fmtTime(p.timeLeft)} · ✓ ${p.hits}</div>
         </div>`;
         const gBtn = areaEl.querySelector('#fhRemGot');
         if (gBtn) gBtn.onclick = () => { live.sendControllerInput(game.slug || 'forehead-act', 'headband_act', { ok: true }); haptic(ctx, 16); };
@@ -1692,7 +1692,7 @@
         const railHtml = `
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Round Clock', '倒计时')}</div>
-            <div class="cl-stopwatch-big" id="bgTimerText" style="font-size:48px;color:${timeLeft <= 10 ? '#B8322A' : '#1B1525'};">${fmtTime(timeLeft)}</div>
+            <div class="cl-stopwatch-big" id="bgTimerText" style="font-size:48px;color:${timeLeft <= 10 ? '#F87171' : '#F4C35C'};">${fmtTime(timeLeft)}</div>
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button class="cl-btn cl-btn-sm cl-btn-primary" id="fhStart" style="flex:1;justify-content:center;">${running ? t('Pause', '暂停') : t('Start 60s', '开始')}</button>
               <button class="cl-btn cl-btn-sm" id="fhReset" style="background:#EFE7D8;color:#1B1525;border:1px solid rgba(27,21,37,.18);">${t('Reset', '重置')}</button>
@@ -1712,18 +1712,20 @@
         `;
         areaEl.innerHTML = arenaHtml(mainHtml, railHtml, ctx, game);
         areaEl.querySelector('#fhStart').onclick = () => {
-          if (running) { stop(); render(); return; }
+          if (running) { stop(); pushFhSync(); render(); return; }
           if (timeLeft <= 0) timeLeft = 60;
           running = true;
+          pushFhSync();
           timerId = clean.setInterval(() => {
             timeLeft--;
             if (timeLeft <= 5 && timeLeft > 0) sfx(ctx, 'tick');
             if (timeLeft <= 0) { stop(); sfx(ctx, 'buzz'); award(ctx, 0, hits); burst(ctx, areaEl); }
+            pushFhSync();
             render();
           }, 1000);
           render();
         };
-        areaEl.querySelector('#fhReset').onclick = () => { stop(); timeLeft = 60; hits = 0; passes = 0; history = []; flashCls = ''; idx++; render(); };
+        areaEl.querySelector('#fhReset').onclick = () => { stop(); timeLeft = 60; hits = 0; passes = 0; history = []; flashCls = ''; idx++; pushFhSync(); render(); };
         const doPass = () => actFh(false);
         const doGot = () => actFh(true);
         areaEl.querySelector('#fhPass').onclick = doPass;
@@ -1995,7 +1997,7 @@
         const railHtml = `
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Oak Desk Timer', '拼词倒计时')}</div>
-            <div class="cl-stopwatch-big" id="bgTimerText" style="font-size:48px;color:${timeLeft <= 10 ? '#B8322A' : '#1B1525'};">${fmtTime(timeLeft)}</div>
+            <div class="cl-stopwatch-big" id="bgTimerText" style="font-size:48px;color:${timeLeft <= 10 ? '#F87171' : '#F4C35C'};">${fmtTime(timeLeft)}</div>
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button class="cl-btn cl-btn-sm cl-btn-accent" id="bgNew" style="flex:1;justify-content:center;">${ico(ctx, 'refresh')} ${t('New Grid', '重摇字母盘')}</button>
             </div>
