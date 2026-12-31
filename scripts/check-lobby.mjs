@@ -5,7 +5,8 @@ import { load, origin } from './local-worker.mjs'
 
 const paths = ['/lucky-seven', '/bluff-deck', '/climb-rank', '/quick-ten', '/bracket-board',
   '/party-games-for-4-players/', '/party-games-for-6-to-10-players/', '/remote-team-icebreaker-games/',
-  '/zoom-party-games/', '/discord-voice-call-games/', '/icebreaker-games-for-work/', '/party-games-for-large-groups/']
+  '/zoom-party-games/', '/discord-voice-call-games/', '/icebreaker-games-for-work/', '/party-games-for-large-groups/',
+  '/online-games-for-couples/', '/family-game-night-online/', '/college-dorm-party-games/']
 
 async function check(page, label) {
   const result = await page.evaluate(paths => {

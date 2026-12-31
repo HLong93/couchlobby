@@ -214,8 +214,8 @@ const depths = new Map([['/', 0]])
 for (const [from, depth] of depths) {
   for (const to of graph.get(from)) if (!depths.has(to)) depths.set(to, depth + 1)
 }
-const tooDeep = [...paths].filter(path => !depths.has(path) || depths.get(path) > 3)
-assert.deepEqual(tooDeep, [], 'Sitemap pages missing or over three clicks from home')
+const tooDeep = [...paths].filter(path => !depths.has(path) || depths.get(path) > 2)
+assert.deepEqual(tooDeep, [], 'Sitemap pages missing or over two clicks from home')
 console.log(`Static reach: ${depths.size}/${paths.size}, maximum depth ${Math.max(...depths.values())}`)
 for (const [path, from] of links) {
   if (!paths.has(path)) assert.equal((await load(path)).status, 200, `Broken link from ${from} to ${path}`)
