@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { isValidRoomCode } from '../src/utils/safety.ts'
 
 const script = name => readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8')
 const window = {}
@@ -169,10 +170,110 @@ test('guide success distinguishes delivery from storage and leaves a selectable 
 })
 
 test('missing or untrusted links do not offer a broken open or copy action', async () => {
-  for (const hostUrl of [null, 'https://couchlobby.com.invalid/?host=K7NP']) {
-    const result = await submitGuide({ emailed: false, persisted: false, hostUrl })
-    assert.doesNotMatch(result.text, /Saved!|Sent!|link is ready/)
+  const badUrls = [
+    null,
+    '',
+    'http://couchlobby.com/?host=K7NP',
+    'https://couchlobby.com.invalid/?host=K7NP',
+    'https://evil.couchlobby.com/?host=K7NP',
+    'https://couchlobby.com:443/?host=K7NP',
+    'https://couchlobby.com?host=K7NP',
+    'https://couchlobby.com/join/K7NP',
+    'https://couchlobby.com/?join=K7NP',
+    'https://couchlobby.com/?host=K7NP&extra=1',
+    'https://couchlobby.com/?host=K7NP#frag',
+    'https://couchlobby.com/?host=K7NP\n',
+  ]
+  for (const badUrl of badUrls) {
+    const result = await submitGuide({ emailed: false, persisted: false, hostUrl: badUrl }, { connected: true })
+    assert.match(result.status, /is-error/)
+    assert.equal(result.text, 'Could not send or save your email. Please try again.')
+    assert.doesNotMatch(result.text, /Saved!|Sent!|link is ready|won't replace/i)
     assert.equal(result.find('a'), undefined)
     assert.equal(result.find('button'), undefined)
+    assert.equal(result.find('input'), undefined)
+    assert.equal(result.live.roomCode, 'HOME')
+  }
+})
+
+test('guide room links reject Worker-invalid codes across every email result branch while keeping K7NP usable', async () => {
+  const safetySrc = readFileSync(new URL('../src/utils/safety.ts', import.meta.url), 'utf8')
+  const bannedBlock = safetySrc.match(/const BANNED_ROOM_CODES = new Set<string>\(\[([\s\S]*?)\]\)/)?.[1] || ''
+  const bannedCodes = [...bannedBlock.matchAll(/"([A-Z0-9]{4})"/g)].map(m => m[1])
+  assert.ok(bannedCodes.length >= 30 && bannedCodes.includes('DEAD'), 'must verify every Worker banned room code')
+
+  const invalidCodes = [...new Set(['I7NP', 'K7OP', 'DEAD', 'K0NP', 'K1NP', 'k7np', 'K7N', 'K7NP2', ...bannedCodes])]
+  for (const code of invalidCodes) {
+    assert.equal(isValidRoomCode(code), false, `Worker isValidRoomCode must keep rejecting ${code}`)
+  }
+  assert.equal(isValidRoomCode('K7NP'), true)
+
+  const branches = [
+    {
+      name: 'double failure',
+      response: { emailed: false, persisted: false },
+      statusRe: /is-error/,
+      invalidText: 'Could not send or save your email. Please try again.',
+      validTextRe: /Email wasn't sent and couldn't be saved, but your new room link is ready below — copy it now\./,
+    },
+    {
+      name: 'saved only',
+      response: { emailed: false, persisted: true },
+      statusRe: /is-ok/,
+      invalidText: "Saved! Your email was saved, but the guide wasn't sent.",
+      validTextRe: /^Saved! Your email was saved, but the guide wasn't sent\./,
+    },
+    {
+      name: 'sent and saved',
+      response: { emailed: true, persisted: true },
+      statusRe: /is-ok/,
+      invalidText: 'Sent! Check your inbox for the Weekend Party Guide & room link.',
+      validTextRe: /^Sent! Check your inbox for the Weekend Party Guide & room link\./,
+    },
+    {
+      name: 'sent only',
+      response: { emailed: true, persisted: false },
+      statusRe: /is-ok/,
+      invalidText: 'Sent! Check your inbox for the Weekend Party Guide & room link.',
+      validTextRe: /^Sent! Check your inbox for the Weekend Party Guide & room link\./,
+    },
+  ]
+
+  for (const branch of branches) {
+    for (const code of invalidCodes) {
+      const badHostUrl = `https://couchlobby.com/?host=${code}`
+      for (const connected of [false, true]) {
+        const result = await submitGuide({ ...branch.response, hostUrl: badHostUrl }, {
+          connected,
+          writeText: async () => { throw new Error('clipboard must not be called') },
+        })
+        assert.match(result.status, branch.statusRe, `${branch.name} (${code})`)
+        assert.equal(result.text, branch.invalidText, `${branch.name} (${code}) must hide link-ready/live prompts`)
+        assert.doesNotMatch(result.text, /link is ready|copy it now|Open your new guide room|won't replace/i)
+        assert.equal(result.find('a'), undefined, `${branch.name} (${code}) must not render open link`)
+        assert.equal(result.find('button'), undefined, `${branch.name} (${code}) must not render copy button`)
+        assert.equal(result.find('input'), undefined, `${branch.name} (${code}) must not render manual input`)
+        assert.equal(result.live.roomCode, 'HOME')
+      }
+    }
+
+    const valid = await submitGuide({ ...branch.response, hostUrl }, {
+      connected: true,
+      writeText: async () => { throw new Error('denied') },
+    })
+    assert.match(valid.status, branch.statusRe, `${branch.name} (K7NP)`)
+    assert.match(valid.text, branch.validTextRe, `${branch.name} (K7NP)`)
+    assert.match(valid.text, /won't replace your current room/i, `${branch.name} (K7NP)`)
+    const link = valid.find('a')
+    assert.equal(link?.href, hostUrl, `${branch.name} (K7NP)`)
+    assert.equal(link?.target, '_blank', `${branch.name} (K7NP)`)
+    assert.match(link?.rel || '', /noopener/, `${branch.name} (K7NP)`)
+    const copy = valid.find('button')
+    assert.ok(copy, `${branch.name} (K7NP)`)
+    await copy.onclick()
+    const manual = valid.find('input')
+    assert.equal(manual?.value, hostUrl, `${branch.name} (K7NP)`)
+    assert.equal(manual?.selected, true, `${branch.name} (K7NP)`)
+    assert.equal(valid.live.roomCode, 'HOME')
   }
 })
