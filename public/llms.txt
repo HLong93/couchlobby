@@ -8,6 +8,7 @@
 - [Collections](https://couchlobby.com/collections): Choose by group size, device or occasion.
 - [Hosting guides](https://couchlobby.com/guides): Plan in-person and remote sessions.
 - [Icebreaker Wheel](https://couchlobby.com/icebreaker-wheel/): Run three questions in 90 seconds by sharing a screen or pasting questions into chat.
+- [Party Game Room Capacity Planner](https://couchlobby.com/game-night-room-planner/): Calculate free split rooms (up to 16 active players per room) vs optional $4.99 72-hour Weekend Party Pass single rooms (17–32 players) across all 100 CouchLobby games.
 - [Tournament Bracket Generator](https://couchlobby.com/bracket-generator/): Build 4, 8, 16, or 32-team single-elimination brackets in your browser with seed shuffling, URL sharing, and PNG/text export.
 - [CouchLobby vs Gartic Phone](https://couchlobby.com/vs-gartic-phone/): Compare Gartic Phone with CouchLobby’s free drawing rounds (Sketch Relay, Quick Sketch), non-drawer pivots (Word Mole, Mind Dial), and one-phone pass-and-play.
 - [Lucky Seven](https://couchlobby.com/lucky-seven): A 2–8 player card game lasting about 5–10 minutes. See the [rules](https://couchlobby.com/lucky-seven/rules) for turn and scoring details.

@@ -7,6 +7,7 @@ import { payment } from '../billing/payment.mjs';
 
 import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
 import { bracketPage, bracketPath } from './bracket-generator.ts';
+import { renderRoomPlannerPage, roomPlannerPath } from './game-night-room-planner.ts';
 import { renderGarticPhoneComparison, vsGarticPhonePath } from './vs-gartic-phone.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
@@ -578,6 +579,7 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="${METHODOLOGY_PATH}">How rooms work</a>
       <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
       <a href="${bracketPath}">Bracket generator</a>
+      <a href="${roomPlannerPath}">Room capacity planner</a>
       <a href="/vs-jackbox/">vs Jackbox</a>
       <a href="${vsGarticPhonePath}">vs Gartic Phone</a>
       <a href="/pricing">Host Pass</a>
@@ -601,11 +603,12 @@ function renderOgSvg(origin: string, slug: string): string {
 
   const isWheel = slug === 'icebreaker-wheel';
   const isBracket = slug === 'bracket-generator';
-  const titleRaw = isWheel ? 'Icebreaker Wheel' : isBracket ? 'Tournament Bracket Generator' : game ? game.name : "CouchLobby — 100 Free Party Games";
-  const subRaw = isWheel ? 'Three questions · 90 seconds · No sign-in' : isBracket ? '4–32 teams · Shuffle seeds · Export PNG · No sign-in' : game
+  const isPlanner = slug === 'game-night-room-planner';
+  const titleRaw = isWheel ? 'Icebreaker Wheel' : isBracket ? 'Tournament Bracket Generator' : isPlanner ? 'Party Game Room Planner' : game ? game.name : "CouchLobby — 100 Free Party Games";
+  const subRaw = isWheel ? 'Three questions · 90 seconds · No sign-in' : isBracket ? '4–32 teams · Shuffle seeds · Export PNG · No sign-in' : isPlanner ? '2–32 players · Free split rooms · 100-game live caps' : game
     ? `${formatPlayersEn(game)}  ·  ${formatDurationEn(game)}  ·  Zero Downloads`
     : "Zero Downloads · Play on Phones & TV · 8 Daily Puzzles";
-  const kickerRaw = isWheel ? 'REMOTE TEAM WARM-UP' : isBracket ? 'FREE TOURNAMENT TOOL' : game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
+  const kickerRaw = isWheel ? 'REMOTE TEAM WARM-UP' : isBracket ? 'FREE TOURNAMENT TOOL' : isPlanner ? 'CAPACITY PLANNER' : game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
 
   const titleSize = titleRaw.length > 26 ? 54 : titleRaw.length > 18 ? 64 : 74;
   const bg1 = isDaily ? "#FAF4E8" : "#140F1E";
@@ -1347,6 +1350,7 @@ function renderSitemap(origin: string): string {
     ...partyGuides.map(({ path }) => ({ loc: origin + path, priority: '0.8', freq: 'monthly' })),
     { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
     { loc: origin + bracketPath, priority: "0.8", freq: "monthly" },
+    { loc: origin + roomPlannerPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
     { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
@@ -1634,7 +1638,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
     if (ogMatch) {
       const slug = ogMatch[1].toLowerCase();
-      if (slug !== "home" && slug !== "icebreaker-wheel" && slug !== "bracket-generator" && !resolveGame(slug)) return notFound(request);
+      if (slug !== "home" && slug !== "icebreaker-wheel" && slug !== "bracket-generator" && slug !== "game-night-room-planner" && !resolveGame(slug)) return notFound(request);
       return new Response(renderOgSvg(origin, slug), {
         status: 200,
         headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
@@ -1663,6 +1667,23 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       const page = bracketPage(origin);
       return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/bracket-generator.svg`, page.schema, page.body, {
         localTool: { css: '/css/bracket-generator.css?v=1', script: '/js/bracket-generator.js?v=1' },
+      }));
+    }
+
+    if (pathname + '/' === roomPlannerPath) {
+      if (url.pathname !== roomPlannerPath) return Response.redirect(`${origin}${roomPlannerPath}${url.search}`, 308);
+      if (request.method === "POST") {
+        trackFunnel(env, "room_host_redirect", roomPlannerPath, "ok", 1, "POST");
+        return new Response(null, { status: 303, headers: {
+          location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+        } });
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST" } });
+      }
+      const page = renderRoomPlannerPage(origin, url.searchParams);
+      return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/game-night-room-planner.svg`, page.schema, page.body, {
+        localTool: { css: '/css/room-planner.css?v=1', script: '/js/game-night-room-planner.js?v=1' },
       }));
     }
 

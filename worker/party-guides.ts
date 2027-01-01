@@ -153,6 +153,7 @@ export function partyPage(guide: typeof partyGuides[number], origin: string, req
         <h3><a href="/${game.slug}">${game.name} ↗</a></h3><p>${game.tagline}</p>
         <a href="/${game.slug}/rules">Read the rules</a></article>`).join('')}</div></section>
     <section class="party-plan"><h2>${guide.heading}</h2>${guide.steps.map(([title, text]) => `<h3>${title}</h3><p>${text}</p>`).join('')}</section>
+    ${guide.path === '/party-games-for-large-groups/' ? '<p><a href="/game-night-room-planner/">Need exact room splits for 17–32 players? Use the Party Game Room Capacity Planner →</a></p>' : ''}
     <p><a href="/pricing">Weekend Party Pass</a> · $4.99 for 72 hours · No auto-renewal.</p>
     <nav aria-label="More party guides">${partyGuides.filter(other => other !== guide).map(other => `<a href="${other.path}">${other.label} →</a>`).join(' ')}</nav>
   </main>`;
