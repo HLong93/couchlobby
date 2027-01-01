@@ -335,6 +335,11 @@
     );
   }
 
+  // Snapshot the validated header with its cards, never with subsequent form edits.
+  function createDeal(brief, pack = buildLocalPartyPack(brief)) {
+    return { pack: pack, occasion: brief.occasion, groupVibe: brief.groupVibe, playerCount: brief.playerCount };
+  }
+
   var initialPreset = PRESETS[0];
   var state = {
     presetId: initialPreset.id,
@@ -345,7 +350,7 @@
     playerCount: initialPreset.playerCount,
     tone: initialPreset.tone,
     mode: 'deterministic',
-    pack: buildLocalPartyPack(initialPreset),
+    deal: createDeal(initialPreset),
     activeRound: 'trivia',
     cardIndex: { trivia: 0, splitDilemma: 0, hotTakeCourt: 0 },
     triviaPick: {},
@@ -381,11 +386,12 @@
   }
 
   function formatPrintablePack() {
-    var pk = state.pack;
+    var deal = state.deal;
+    var pk = deal.pack;
     if (!pk) return '';
     var lines = [
       '=== ' + pk.packTitle + ' ===',
-      'Occasion: ' + state.occasion + ' | Crew: ' + state.groupVibe + ' | Players: ' + state.playerCount,
+      'Occasion: ' + deal.occasion + ' | Crew: ' + deal.groupVibe + ' | Players: ' + deal.playerCount,
       'Barnaby Toast: ' + pk.barnabyToast,
       'Host Pacing: ' + pk.pacingNote,
       '',
@@ -492,7 +498,7 @@
     }
 
     if (typeof global.fetch !== 'function') {
-      applyPackResult(seq, buildLocalPartyPack(payload), 'deterministic', silentBackground, 'Ready with instant parlor deck.');
+      applyPackResult(seq, createDeal(payload), 'deterministic', silentBackground, 'Ready with instant parlor deck.');
       return;
     }
 
@@ -513,7 +519,7 @@
           var note = mode === 'ai'
             ? 'Fresh 15-card AI custom deck dealt for ' + payload.occasion + '.'
             : '15-card custom parlor deck dealt for ' + payload.occasion + '.';
-          applyPackResult(seq, result.data.pack, mode, silentBackground, note);
+          applyPackResult(seq, createDeal(payload, result.data.pack), mode, silentBackground, note);
           return;
         }
         if (result.status === 400 || result.status === 429) {
@@ -525,19 +531,19 @@
           }
           return;
         }
-        applyPackResult(seq, buildLocalPartyPack(payload), 'deterministic', silentBackground, 'Dealt locally — ready to play right now.');
+        applyPackResult(seq, createDeal(payload), 'deterministic', silentBackground, 'Dealt locally — ready to play right now.');
       })
       .catch(function () {
         if (seq !== state.requestSeq) return;
-        applyPackResult(seq, buildLocalPartyPack(payload), 'deterministic', silentBackground, 'Dealt locally — ready to play right now.');
+        applyPackResult(seq, createDeal(payload), 'deterministic', silentBackground, 'Dealt locally — ready to play right now.');
       });
   }
 
-  function applyPackResult(seq, pack, mode, silentBackground, note) {
+  function applyPackResult(seq, deal, mode, silentBackground, note) {
     if (seq !== state.requestSeq) return;
     state.loading = false;
     state.mode = mode;
-    state.pack = pack;
+    state.deal = deal;
     if (!silentBackground) {
       resetDeckInteraction();
       state.statusText = note;
@@ -601,13 +607,15 @@
     state.playerCount = found.playerCount;
     state.tone = found.tone;
     resetDeckInteraction();
-    state.pack = buildLocalPartyPack(found);
+    state.deal = createDeal(found);
     state.mode = 'deterministic';
     renderStudio();
     dealPartyPack(false);
   }
 
   function resetAll() {
+    state.requestSeq++;
+    state.loading = false;
     state.presetId = '';
     state.occasion = '';
     state.groupVibe = 'Close Friends';
@@ -617,7 +625,7 @@
     state.tone = 'playful';
     state.tvMode = false;
     resetDeckInteraction();
-    state.pack = buildLocalPartyPack({
+    state.deal = createDeal({
       occasion: 'Game Night Salon',
       groupVibe: 'Close Friends',
       insideJokes: [],
@@ -631,7 +639,7 @@
   }
 
   function renderDeckBody() {
-    var pk = state.pack;
+    var pk = state.deal.pack;
     var rId = state.activeRound;
     var idx = state.cardIndex[rId] || 0;
     var list = (pk && pk.rounds && pk.rounds[rId]) || [];
@@ -774,7 +782,7 @@
     }
 
     studioEl.classList.toggle('is-tv-mode', state.tvMode);
-    var pk = state.pack;
+    var pk = state.deal.pack;
     var curIdx = state.cardIndex[state.activeRound] || 0;
     var toneLabel = TONE_OPTIONS.filter(function (t) { return t.id === state.tone; })[0];
 

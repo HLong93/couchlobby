@@ -355,34 +355,146 @@ test('local fallback refuses phone-bearing briefs even when called directly', ()
   assertValidPackShape(api.buildLocalPartyPack(brief))
 })
 
-test('form blocks phone input including uncommitted joke drafts before fetch or offline dealing', () => {
-  for (const id of ['clAiOccasion', 'clAiVibe', 'clAiJokeInput']) {
-    const events = {}
-    const studio = {
-      addEventListener: (type, fn) => { events[type] = fn },
-      setAttribute() {}, classList: { toggle() {} }, querySelector: () => null,
-    }
-    let calls = 0
-    loadClient({
-      document: {
-        readyState: 'complete', querySelector: () => null, createElement: () => studio,
-        // Suppress the initial preset fetch so only form submissions are counted.
-        getElementById: key => ({ lobbyView: { style: { display: 'none' } }, lobbyBody: {} })[key],
-      },
-      fetch: async () => { calls++; return Response.json({}) },
-    })
-    events.input({ target: { id, value: 'Call 2025550142' } })
-    events.submit({ target: { id: 'clAiPackForm' }, preventDefault() {} })
-    assert.equal(calls, 0, id)
-    assert.match(studio.innerHTML, /Remove emails, phone numbers, or links/)
+const flush = () => new Promise(resolve => setImmediate(resolve))
+
+function mountStudio(copyMode = 'write', respond = async () => { throw new Error('offline') }) {
+  const events = {}
+  const requests = [], writes = [], selections = [], copies = []
+  const studio = {
+    addEventListener: (type, fn) => { events[type] = fn }, contains: () => true,
+    setAttribute() {}, classList: { toggle() {} }, querySelector: () => null,
   }
+  let attached, selected
+  const api = loadClient({
+    document: {
+      readyState: 'complete', querySelector: () => null,
+      // Suppress the initial preset fetch so only explicit deals are counted.
+      getElementById: key => ({ lobbyView: { style: { display: 'none' } }, lobbyBody: {} })[key],
+      createElement: tag => tag === 'section' ? studio : {
+        tag, style: {}, setAttribute() {},
+        select() { selected = this; selections.push(this.value) },
+      },
+      body: {
+        appendChild(el) { attached = el },
+        removeChild(el) { if (attached === el) attached = null },
+      },
+      execCommand(command) {
+        if (command !== 'copy' || !selected || selected !== attached || selected.tag !== 'textarea') return false
+        copies.push(selected.value)
+        return true
+      },
+    },
+    navigator: copyMode === 'missing' ? {} : { clipboard: { async writeText(text) {
+      writes.push(text)
+      if (copyMode === 'denied') throw new Error('clipboard denied')
+    } } },
+    fetch(url, init) { requests.push(JSON.parse(init.body)); return respond() },
+  })
+  const click = dataset => events.click({ target: { closest: () => ({ dataset }) } })
+  return {
+    studio, requests, click, print: api.formatPrintablePack,
+    input: (id, value) => events.input({ target: { id, value } }),
+    submit: () => events.submit({ target: { id: 'clAiPackForm' }, preventDefault() {} }),
+    async checkCopy(expected) {
+      click({ aiCopyPack: '1' })
+      await flush()
+      assert.deepEqual(writes, copyMode === 'missing' ? [] : [expected])
+      assert.deepEqual(selections, copyMode === 'write' ? [] : [expected])
+      assert.deepEqual(copies, copyMode === 'write' ? [] : [expected])
+      assert.equal(api.formatPrintablePack(), expected)
+      assert.match(studio.innerHTML, /Copied 15-card printable host pack/)
+    },
+  }
+}
+
+function checkPrintable(text, header) {
+  assert.equal(text.split('\n')[1], header)
+  const rounds = text.split(/^--- ROUND \d: .+ ---$/m).slice(1)
+  assert.deepEqual(rounds.map(r => r.match(/^\d+\. /gm)?.length), [5, 5, 5])
+  assert.doesNotMatch(text, /0142/)
+}
+
+for (const mode of ['write', 'missing', 'denied']) {
+  test(`form blocks phone drafts and copies only the preceding deck (clipboard: ${mode})`, async () => {
+    for (const id of ['clAiOccasion', 'clAiVibe', 'clAiJokeInput', 'addTag']) {
+      for (const phone of ['2025550142', '202-555-0142']) {
+        const ui = mountStudio(mode)
+        ui.click({ aiResetAll: '1' })
+        const before = ui.print()
+        ui.input('clAiOccasion', 'Lantern Game Night')
+        ui.input(id === 'addTag' ? 'clAiJokeInput' : id, `Call ${phone}`)
+        if (id === 'addTag') {
+          ui.click({ aiAddJoke: '1' })
+          assert.match(ui.studio.innerHTML, /Remove emails, phone numbers, or links/)
+        }
+        ui.submit()
+        assert.match(ui.studio.innerHTML, /Remove emails, phone numbers, or links/)
+        assert.equal(ui.requests.length, 0)
+        await ui.checkCopy(before)
+        checkPrintable(before, 'Occasion: Game Night Salon | Crew: Close Friends | Players: 6')
+      }
+    }
+  })
+}
+
+test('unsubmitted edits cannot change the initial, preset or offline printable deck', async () => {
+  const ui = mountStudio()
+  const initial = ui.print()
+  checkPrintable(initial, "Occasion: Maya's Rooftop 30th Birthday | Crew: Old College Friends | Players: 10")
+  ui.input('clAiPlayers', '20')
+  assert.equal(ui.print(), initial)
+  ui.click({ aiPreset: 'design-friday' })
+  const preset = ui.print()
+  checkPrintable(preset, 'Occasion: Remote Design Team Friday | Crew: Distributed Design Crew | Players: 8')
+  ui.input('clAiOccasion', '  Lantern   Game Night  ')
+  ui.input('clAiVibe', 'Lantern Crew')
+  await flush()
+  assert.equal(ui.print(), preset)
+  ui.submit()
+  ui.input('clAiVibe', 'Next draft')
+  await flush()
+  assert.match(ui.studio.innerHTML, /Dealt locally/)
+  const offline = ui.print()
+  checkPrintable(offline, 'Occasion: Lantern Game Night | Crew: Lantern Crew | Players: 8')
+  assert.match(offline, /In the official Lantern Game Night folklore/)
+  ui.input('clAiOccasion', 'Call 2025550142')
+  await ui.checkCopy(offline)
+})
+
+test('async results use the submitted brief, not edits made while waiting', async () => {
+  const pending = Promise.withResolvers()
+  const ui = mountStudio('write', () => pending.promise)
+  ui.click({ aiResetAll: '1' })
+  ui.input('clAiOccasion', brief.occasion)
+  ui.input('clAiVibe', brief.groupVibe)
+  ui.input('clAiJokeInput', brief.insideJokes[0])
+  ui.submit()
+  ui.input('clAiOccasion', 'Call 202-555-0142')
+  assert.deepEqual(ui.requests, [brief])
+  const pack = { ...generateDeterministicPartyPack(brief), packTitle: 'Mock salon' }
+  pending.resolve(Response.json({ ok: true, mode: 'ai', pack }))
+  await flush()
+  const result = ui.print()
+  assert.match(result, /^=== Mock salon ===/)
+  checkPrintable(result, 'Occasion: Class of 2027 | Crew: Friends | Players: 6')
+  await ui.checkCopy(result)
+})
+
+test('reset invalidates pending deals and enables the next submission', async () => {
+  const reset = mountStudio()
+  reset.submit()
+  reset.click({ aiResetAll: '1' })
+  const cleared = reset.print()
+  await flush()
+  assert.equal(reset.print(), cleared)
+  assert.doesNotMatch(reset.studio.innerHTML, /Dealing 15 Custom Cards/)
 })
 
 test('homepage links AI Custom Party Pack assets, Worker serves them immutably, and client fallback covers all 3 presets', async () => {
   assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=1/)
-  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=2/)
+  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=3/)
 
-  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=2']) {
+  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=3']) {
     const res = await load(assetPath)
     assert.equal(res.status, 200, assetPath)
     assert.match(res.headers.get('cache-control') || '', /immutable/, assetPath)
