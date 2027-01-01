@@ -20,6 +20,7 @@ import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } f
 import { languages } from "../src/content/lobby-landings.ts";
 import { renderLanding } from "./landing.ts";
 import { featuredGames, gameIndex, lobbyIndex } from "./game-index.ts";
+import { handleAiPartyPack, type AiPartyPackEnv } from "./aiPartyPack.ts";
 
 export { PartyRoomDO };
 
@@ -66,7 +67,7 @@ interface D1DatabaseLike {
   exec?: (sql: string) => Promise<unknown>;
 }
 
-interface WorkerEnv extends SiteEventEnv {
+interface WorkerEnv extends SiteEventEnv, AiPartyPackEnv {
   DB?: D1DatabaseLike;
   PARTY_ROOM: {
     idFromName(name: string): unknown;
@@ -1537,6 +1538,10 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         environment: env.ENVIRONMENT ?? "production",
         ts: Date.now(),
       });
+    }
+
+    if (pathname === "/api/ai-party-pack") {
+      return handleAiPartyPack(request, env);
     }
 
     if (pathname === "/api/email-report") {
