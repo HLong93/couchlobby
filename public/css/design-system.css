@@ -9932,13 +9932,13 @@ body.is-host-pass-preview .cl-ad-slot {
   color: #FFFBEB;
 }
 
-/* --- 4. Transparent 3-Tier Host Pass Modal --- */
+/* --- 4. Focused Weekend Host Pass Modal (with collapsed planned tiers) --- */
 .cl-host-pass-modal {
   position: relative;
-  width: min(860px, calc(100vw - 24px));
-  max-height: min(90dvh, 800px);
+  width: min(580px, calc(100vw - 24px));
+  max-height: min(92dvh, 800px);
   overflow-y: auto;
-  padding: 26px 24px 24px;
+  padding: 24px 22px 22px;
   border-radius: 26px;
   background: linear-gradient(180deg, #201533 0%, #140D22 100%);
   border: 1.5px solid rgba(244, 195, 92, 0.42);
@@ -9946,7 +9946,7 @@ body.is-host-pass-preview .cl-ad-slot {
   box-shadow: 0 32px 72px -16px rgba(0, 0, 0, 0.84);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
 }
 [data-theme="paper"] .cl-host-pass-modal {
   background: linear-gradient(180deg, #FFFDF8 0%, #F5ECDC 100%);
@@ -9960,6 +9960,73 @@ body.is-host-pass-preview .cl-ad-slot {
   gap: 14px;
   width: 100%;
 }
+.cl-hp-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cl-hp-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 0.82rem;
+}
+.cl-hp-links a {
+  color: rgba(250, 245, 236, 0.82);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+[data-theme="paper"] .cl-hp-links a {
+  color: #4A4052;
+}
+.cl-hp-planned-footnote {
+  border: 1px solid rgba(249, 243, 234, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(249, 243, 234, 0.72);
+  font-size: 0.8rem;
+  line-height: 1.46;
+}
+[data-theme="paper"] .cl-hp-planned-footnote {
+  border-color: rgba(26, 21, 18, 0.14);
+  background: rgba(255, 253, 249, 0.65);
+  color: #5B524A;
+}
+.cl-hp-planned-footnote summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 14px;
+}
+.cl-hp-planned-footnote summary::-webkit-details-marker { display: none; }
+.cl-hp-planned-footnote summary::after {
+  content: "+";
+  color: #F4C35C;
+  font-size: 1rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+[data-theme="paper"] .cl-hp-planned-footnote summary::after { color: #8A540C; }
+.cl-hp-planned-footnote[open] summary::after { content: "−"; }
+.cl-hp-planned-footnote summary:focus-visible {
+  outline: 2px solid #F4C35C;
+  outline-offset: 2px;
+}
+.cl-hp-planned-body {
+  padding: 2px 14px 12px;
+  border-top: 1px solid rgba(249, 243, 234, 0.1);
+  display: grid;
+  gap: 6px;
+}
+[data-theme="paper"] .cl-hp-planned-body {
+  border-top-color: rgba(26, 21, 18, 0.1);
+}
+.cl-hp-planned-body p { margin: 6px 0 0; }
+.cl-hp-planned-body strong { color: #FAF5EC; }
+[data-theme="paper"] .cl-hp-planned-body strong { color: #1A1512; }
 .cl-hp-card {
   position: relative;
   display: flex;
@@ -10221,10 +10288,13 @@ body.is-host-pass-preview .cl-ad-slot {
 .cl-live-roster li { font-size:14px; padding:8px; border-radius:12px; background:#d9aa5114; overflow-wrap:anywhere; }
 .cl-live-roster li span { display:inline-block; font-weight:750; margin-right:4px; font-variant-numeric:tabular-nums; }
 @media(max-width:680px) {
-  .cl-host-pass-modal { padding:20px 16px; gap:14px; }
+  .cl-host-pass-modal { padding:16px 14px; gap:10px; border-radius:20px; }
   .cl-hp-grid { grid-template-columns:minmax(0,1fr); }
-  .cl-hp-title { padding-right:24px; line-height:1.1; }
-  .cl-hp-card { min-width:0; }
+  .cl-hp-title { padding-right:28px; font-size:1.38rem; line-height:1.12; }
+  .cl-hp-promise { font-size:0.8rem; line-height:1.38; }
+  .cl-hp-card { min-width:0; padding:14px 14px; gap:8px; }
+  .cl-hp-price { font-size:1.65rem; }
+  .cl-hp-perks { gap:4px; font-size:0.79rem; }
 }
 
 /* ==========================================================================

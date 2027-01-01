@@ -176,6 +176,53 @@ def check_free_room(browser):
     print('Local free room: host + 15 players, seat 17 audience; WebSocket and room info agree')
 
 
+def check_app05_disclosure_and_refund(browser):
+    for width, height in [(1440, 900), (390, 844), (375, 812)]:
+        page, errors, hits, _, accounts = session(browser, width, height, SALE, 'unknown')
+        assert page.goto(ORIGIN + '/pricing', wait_until='networkidle').status == 200
+        card = page.locator('#weekend-pass')
+        expect(card).to_contain_text('Sign in with Google, pay via Waffo, and use the same browser after checkout.')
+        expect(card).to_contain_text('new rooms opened after confirmation')
+        expect(card).to_contain_text('including the host')
+        footnote = page.locator('details.planned-footnote')
+        expect(footnote).to_have_count(1)
+        assert not footnote.evaluate('el => el.open'), 'Planned footnote must start collapsed'
+        footnote.locator('summary').click()
+        assert footnote.evaluate('el => el.open'), 'Planned footnote must expand on click'
+        expect(footnote).to_contain_text('$29/yr')
+        expect(footnote).to_contain_text('$49/yr')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.goto(ORIGIN + '/?pass=weekend', wait_until='networkidle')
+        modal = page.locator('.cl-host-pass-modal')
+        expect(modal).to_be_visible()
+        expect(modal.locator('.cl-hp-card')).to_have_count(1)
+        expect(modal.locator('.cl-hp-card.is-popular')).to_have_count(1)
+        expect(modal).to_contain_text('Sign in with Google, pay via Waffo, and use the same browser after checkout.')
+        expect(modal).to_contain_text('new rooms')
+        expect(modal).to_contain_text('including the host')
+        m_footnote = modal.locator('details.cl-hp-planned-footnote')
+        expect(m_footnote).to_have_count(1)
+        assert not m_footnote.evaluate('el => el.open'), 'Modal planned footnote must start collapsed'
+        fits(page, modal.get_by_role('button', name='Pay $4.99 via Waffo'))
+        m_footnote.locator('summary').click()
+        assert m_footnote.evaluate('el => el.open'), 'Modal planned footnote must expand on click'
+        expect(m_footnote).to_contain_text('$29/yr')
+        expect(m_footnote).to_contain_text('$49/yr')
+        assert not hits and not accounts and not errors, (width, errors)
+        page.close()
+    for path in ['/refund', '/refund/']:
+        page, errors, _, _, _ = session(browser, 1440, 900, SALE, 'unknown')
+        statuses = []
+        page.on('response', lambda r: statuses.append((r.status, r.url, r.headers.get('location'))) if urlsplit(r.url).path == path else None)
+        page.goto(ORIGIN + path, wait_until='networkidle')
+        assert statuses and statuses[0][0] == 308 and statuses[0][2].endswith('/terms#refunds'), statuses
+        expect(page).to_have_url(ORIGIN + '/terms#refunds')
+        expect(page.locator('#refunds')).to_be_in_viewport()
+        assert not errors, errors
+        page.close()
+    print('APP-05: unified disclosure, collapsed planned tiers, /refund & /refund/ 308 -> /terms#refunds OK')
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -186,5 +233,6 @@ if __name__ == '__main__':
             check_exclusions(browser)
             check_back(browser)
             check_free_room(browser)
+            check_app05_disclosure_and_refund(browser)
         finally:
             browser.close()
