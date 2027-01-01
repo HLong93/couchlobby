@@ -190,7 +190,7 @@ function inspect(path, html) {
 const paths = sitemap(await read('/sitemap.xml', 'application/xml'))
 const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
-  '/collections', '/guides', '/icebreaker-wheel/', '/pricing', '/vs-jackbox/',
+  '/collections', '/guides', '/icebreaker-wheel/', '/bracket-generator/', '/pricing', '/vs-jackbox/',
   '/help/', '/for-remote-teams/', '/methodology/', '/embed/icebreaker/',
   '/privacy', '/terms', '/about',
   ...guides.guides.map(g => '/guides/' + g.slug), ...[...games.keys()].flatMap(p => [p, p + '/rules']),

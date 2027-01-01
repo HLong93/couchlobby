@@ -1177,6 +1177,11 @@
         state.initialFetchDone = true;
         dealPartyPack(true);
       }
+      if (!state.hashScrolled && studioEl && !studioEl.hidden && global.location && global.location.hash === '#' + STUDIO_ID) {
+        state.hashScrolled = true;
+        var reducedHash = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        studioEl.scrollIntoView({ behavior: reducedHash ? 'auto' : 'smooth', block: 'start' });
+      }
     } finally {
       isMounting = false;
     }

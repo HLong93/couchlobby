@@ -2244,6 +2244,7 @@
           <button type="button" class="cl-colophon-link" id="ftSupporterBtn">${esc(t('Supporter Atelier','支持者工坊'))}</button>
           <button type="button" class="cl-colophon-link" id="ftGuidesBtn">${esc(t('Party Guides','派对指南'))}</button>
           <a class="cl-colophon-link" href="/collections">${esc(t('Collections','专题合集'))}</a>
+          <a class="cl-colophon-link" href="/bracket-generator/">${esc(t('Bracket Maker','赛程生成器'))}</a>
           <a class="cl-colophon-link" href="/help/">${esc(t('Help center','帮助中心'))}</a>
           <a class="cl-colophon-link" href="/for-remote-teams/">${esc(t('Remote teams','远程团队'))}</a>
           <a class="cl-colophon-link" href="/pricing">${esc(t('Host Pass','主持通行证'))}</a>
