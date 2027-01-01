@@ -728,7 +728,7 @@
     miniGroupSolved: [],
     miniGroupWrong: false,
     conciergeBar: { crew: '3-5', vibe: 'laughs', time: '15m' },
-    quickstart: { size: '2-4', vibe: 'laughs', pulse: false },
+    quickstart: { size: '2-4', total: null, vibe: 'laughs', pulse: false },
     hostedGameSlug: null,
     pendingHostBroadcastSlug: null,
     inviteCopiedKind: null,
@@ -1842,9 +1842,16 @@
       { id: 'words', labelEn: 'Word Challenge', labelZh: '词汇挑战', hintEn: 'Clever word clues', hintZh: '精妙词网与抢词' },
       { id: 'bluffing', labelEn: 'Bluffing', labelZh: '卧底欺诈', hintEn: 'Secret cards & reads', hintZh: '暗牌卧底与公投' }
     ];
-    const qsPicks = (qsApi && typeof qsApi.pickRecommendedGames === 'function')
-      ? qsApi.pickRecommendedGames(GAMES, ui.quickstart.size, ui.quickstart.vibe)
-      : GAMES.slice(0, 3).map((g, idx) => ({ game: g, whyEn: g.tagline || '', whyZh: g.zhSummary || g.tagline || '', isTopPick: idx === 0 }));
+    const qsCrowd = ui.quickstart.size === '9+';
+    const qsTotal = ui.quickstart.total;
+    const qsTier = qsCrowd ? qsApi?.getCrowdTier?.(qsTotal) : null;
+    const qsRoomLimit = qsApi?.ROOM_LIMITS?.[qsTier];
+    const qsPicks = qsCrowd && !qsRoomLimit ? [] :
+      (qsApi?.pickRecommendedGames?.(GAMES, ui.quickstart.size, ui.quickstart.vibe, qsTotal) || []);
+    const qsLive = getLiveStatus();
+    const qsGuest = qsLive.connected && qsLive.role !== 'host';
+    const qsNeedsPass = qsTier === 'pass' && !weekendOwned;
+    const qsShowPass = !qsGuest && (!qsCrowd || (qsNeedsPass && qsPicks.length > 0));
     const passInfo = (qsApi && qsApi.WEEKEND_PASS_SUMMARY) || {
       priceLabel: '$4.99',
       freeHeadlineEn: '100% free core party play & daily puzzles',
@@ -1856,11 +1863,17 @@
       passPerksEn: ['Ad-free lobby & living-room TV party stage', 'Seasonal prompt packs & custom Gazette host crest', 'Up to 32 active players in a new live room'],
       passPerksZh: ['大厅与客厅 TV 投屏无广告派对模式', '解锁四季扩展题库与号外专属主理人印章', '新建实时房间扩容至最多 32 位活跃玩家']
     };
-    const qsBoundaryNote = (qsApi && typeof qsApi.getBoundaryNote === 'function')
-      ? qsApi.getBoundaryNote(ui.quickstart.size, ui.quickstart.vibe)
-      : null;
-    const qsActiveSizeObj = qsSizes.find(s => s.id === ui.quickstart.size) || qsSizes[0];
-    const qsActiveVibeObj = qsVibes.find(vb => vb.id === ui.quickstart.vibe) || qsVibes[0];
+    const qsBoundaryNote = qsPicks.length && qsApi?.getBoundaryNote?.(ui.quickstart.size, ui.quickstart.vibe);
+    const qsActiveSizeObj = qsCrowd ? { labelEn: String(qsTotal), labelZh: `${qsTotal} 人` }
+      : qsSizes.find(s => s.id === ui.quickstart.size) || qsSizes[0];
+    const qsActiveVibeObj = qsPicks.some(p => p.isAlternative)
+      ? { labelEn: 'Mixed games', labelZh: '多种玩法' }
+      : qsVibes.find(vb => vb.id === ui.quickstart.vibe) || qsVibes[0];
+    const qsGuidance = {
+      free: t('9–16 people (incl. host) — Free room', '9–16 人（含主持人）— 免费房间'),
+      pass: t('17–32 people (incl. host) — Supported games + Weekend Pass', '17–32 人（含主持人）— 支持该人数的游戏 + 周末通行证'),
+      split: t('33+ people — Split into 2 free rooms and take turns. To play at once, use 3 or more free rooms (16 per room, including each host).', '33 人及以上 — 分成 2 个免费房轮流玩。同时玩需至少 3 个免费房，每房含主持人最多 16 人。')
+    };
 
     lobbyBody.innerHTML = `
       ${showWelcomeBack ? `
@@ -1883,7 +1896,7 @@
             </div>
             <div class="cl-qs-header-actions">
               <span class="cl-qs-free-pill">${esc(t('100% Free Core Play · No Sign-In','核心游戏 100% 免费 · 免登录开玩'))}</span>
-              <button type="button" class="cl-qs-mix-btn" id="concBarStartBtn">${esc(t('Deal 3-Game Mixtape','三连局排片'))}</button>
+              ${qsPicks.length === 3 && !qsNeedsPass ? `<button type="button" class="cl-qs-mix-btn" id="concBarStartBtn">${esc(t('Deal 3-Game Mixtape','三连局排片'))}</button>` : ''}
             </div>
           </div>
 
@@ -1896,6 +1909,12 @@
                   return `<button type="button" class="cl-qs-choice ${active ? 'is-active' : ''}" role="radio" aria-checked="${active ? 'true' : 'false'}" tabindex="${active ? '0' : '-1'}" data-qs-size="${esc(sz.id)}"><strong>${esc(t(sz.labelEn, sz.labelZh))}</strong><small>${esc(t(sz.subEn, sz.subZh))}</small></button>`;
                 }).join('')}
               </div>
+              ${qsCrowd ? `
+                <label class="cl-qs-step-label" for="qsTotal">${esc(t('Total people, including the host','总人数（含主持人）'))}</label>
+                <select class="cl-input" id="qsTotal" name="qsTotal" aria-describedby="qsCapacity">
+                  <option value="">${esc(t('Choose a headcount…','请选择人数…'))}</option>
+                  ${Array.from({ length: 25 }, (_, i) => i + 9).map(n => `<option value="${n}"${qsTotal === n ? ' selected' : ''}>${n === 33 ? '33+' : n}</option>`).join('')}
+                </select>` : ''}
             </div>
 
             <div class="cl-qs-step">
@@ -1909,9 +1928,16 @@
             </div>
           </div>
 
+          ${qsCrowd ? `<div class="cl-qs-boundary-note" id="qsCapacity" role="status">
+            ${qsTier ? esc(qsGuidance[qsTier]) : Object.values(qsGuidance).map(esc).join('<br>')}
+            ${qsTier === 'pass' ? `<br>${esc(t('Only the host needs a pass for a new room. Guests join free. You can also split into 2 free rooms.', '仅主持人新建大房需要通行证。其他玩家免费加入，也可分成 2 个免费房。'))}` : ''}
+            ${qsTier && qsTier !== 'split' && !qsPicks.length ? `<br>${esc(t('No live game fits everyone. Try smaller groups.', '暂无适合全员的实时游戏，请分成小组。'))}` : ''}
+          </div>` : ''}
+
+          ${qsPicks.length ? `
           <div class="cl-qs-results-head" aria-live="polite">
             <span class="cl-qs-results-summary">${esc(t(`Top ${qsPicks.length} picks for ${qsActiveSizeObj.labelEn} players · ${qsActiveVibeObj.labelEn}`, `最适配 ${qsActiveSizeObj.labelZh} · ${qsActiveVibeObj.labelZh} 的 ${qsPicks.length} 款推荐`))}</span>
-            <span class="cl-qs-results-hint">${esc(t('All picks include live multi-device sync — tap Host Room to open a room code & QR','以下推荐全部支持多端实时同步，点击“一键开房”即刻生成房号与二维码'))}</span>
+            ${!qsNeedsPass ? `<span class="cl-qs-results-hint">${esc(t('All picks include live multi-device sync — tap Host Room to open a room code & QR','以下推荐全部支持多端实时同步，点击“一键开房”即刻生成房号与二维码'))}</span>` : ''}
           </div>
           ${qsBoundaryNote ? `<div class="cl-qs-boundary-note" role="note">${esc(t(qsBoundaryNote.en, qsBoundaryNote.zh))}</div>` : ''}
 
@@ -1920,6 +1946,9 @@
               const g = item.game;
               const liveSynced = isLiveSyncedSlug(g.slug);
               const fitLabel = t(item.fitNoteEn || '', item.fitNoteZh || '');
+              const playerLabel = qsRoomLimit && g.maxPlayers > qsRoomLimit
+                ? t(`${g.minPlayers}–${qsRoomLimit} players`, `${g.minPlayers}–${qsRoomLimit} 人`)
+                : formatPlayers(g);
               return `
                 <article class="cl-qs-card ${item.isTopPick ? 'is-top-match' : ''}" data-qs-card="${esc(g.slug)}">
                   <div class="cl-qs-card-top">
@@ -1932,12 +1961,12 @@
                         ${liveSynced ? `<span class="cl-live-sync-badge">${esc(t('LIVE SYNC','实时联机'))}</span>` : ''}
                       </div>
                       <h3 class="cl-qs-card-title">${esc(gameTitle(g))}</h3>
-                      <div class="cl-qs-card-meta">${esc(formatPlayers(g))} · ${esc(formatDuration(g))}${fitLabel ? ` <span class="cl-qs-fit-pill">${esc(fitLabel)}</span>` : ''}</div>
+                      <div class="cl-qs-card-meta">${esc(playerLabel)} · ${esc(formatDuration(g))}${fitLabel ? ` <span class="cl-qs-fit-pill">${esc(fitLabel)}</span>` : ''}</div>
                     </div>
                   </div>
                   <p class="cl-qs-card-why">${esc(t(item.whyEn, item.whyZh))}</p>
                   <div class="cl-qs-card-actions">
-                    <button type="button" class="cl-qs-host-btn" data-qs-host="${esc(g.slug)}">${esc(t('Host Room','一键开房'))}</button>
+                    ${!qsNeedsPass ? `<button type="button" class="cl-qs-host-btn" data-qs-host="${esc(g.slug)}">${esc(t('Host Room','一键开房'))}</button>` : ''}
                     <button type="button" class="cl-qs-play-btn" data-qs-play="${esc(g.slug)}">${esc(t('Play Now','直接开玩'))}</button>
                   </div>
                 </article>
@@ -1945,11 +1974,12 @@
             }).join('')}
           </div>
 
-          <div class="cl-qs-pass-note">
+          ` : ''}
+          ${qsShowPass ? `<div class="cl-qs-pass-note">
             <div class="cl-qs-pass-copy">
               <strong>${esc(t(passInfo.freeHeadlineEn, passInfo.freeHeadlineZh))}</strong>
-              <span>${ui.quickstart.size === '9+'
-                ? esc(t('Free rooms hold up to 16 active players. Hosting 17–32 guests or want seasonal packs & ad-free TV mode? Try the optional $4.99 72h Weekend Pass — one-time, no renewal.', '免费房间支持最多 16 位活跃玩家。若需 17–32 人大房、四季扩展题包与无广告 TV 投屏，可选 $4.99 72 小时周末票（单次付费不续费）。'))
+              <span>${qsCrowd
+                ? esc(t('A Weekend Pass lets you host up to 32 people, including you, in a new room. Each game still has its own limit.', '周末通行证可新建含主持人最多 32 人的房间。各款游戏仍有各自的人数上限。'))
                 : esc(t('Optional $4.99 72h Weekend Pass unlocks seasonal prompt packs, ad-free TV party mode & 32-player rooms — one-time, never required to play.', '可选 $4.99 72 小时周末票解锁四季扩展题包、无广告派对投屏与 32 人大房——单次付费，不设门槛。'))
               }</span>
             </div>
@@ -1958,7 +1988,7 @@
                 ? esc(t('Weekend Pass Active (72h)','周末通行证已生效'))
                 : esc(t('Weekend Pass · $4.99 / 72h','周末通行证 · $4.99 / 72h'))}
             </button>
-          </div>
+          </div>` : ''}
         </section>
       ` : ''}
 
@@ -2025,7 +2055,7 @@
             <div class="cl-hiw-step"><span class="cl-hiw-num">2</span><div><strong>${esc(v('v14.hiw.step2Title','Scan 4-Letter Code','扫码四位房号'))}</strong><small>${esc(v('v14.hiw.step2Sub','Friends join in 2 seconds from any smartphone.','好友用任意手机两秒扫码入座。'))}</small></div></div>
             <div class="cl-hiw-step"><span class="cl-hiw-num">3</span><div><strong>${esc(v('v14.hiw.step3Title','Phones Become Secret Controllers','手机变身私密手柄'))}</strong><small>${esc(v('v14.hiw.step3Sub','Private roles, buzzers & live TV reveal drama.','私密身份、抢答键与大屏揭晓联动。'))}</small></div></div>
           </div>
-          <div class="cl-pass-spotlight" aria-label="${esc(t('Free Core Play and Optional Weekend Party Pass','免费核心玩法与可选周末通行证'))}">
+          ${qsTier !== 'split' && !qsGuest ? `<div class="cl-pass-spotlight" aria-label="${esc(t('Free Core Play and Optional Weekend Party Pass','免费核心玩法与可选周末通行证'))}">
             <div class="cl-pass-col is-free">
               <span class="cl-pass-tag">${esc(t('ALWAYS FREE','永久免费'))}</span>
               <strong>${esc(t(passInfo.freeHeadlineEn, passInfo.freeHeadlineZh))}</strong>
@@ -2050,7 +2080,7 @@
                 <a class="cl-pass-learn-link" href="/pricing">${esc(t('Compare details','查看完整说明'))}</a>
               </div>
             </div>
-          </div>
+          </div>` : ''}
         </section>
 
         ${hasHostPassPreview ? '' : '<div class="cl-ad-slot" data-ad-slot="between-bands" aria-hidden="true"></div>'}
@@ -2347,6 +2377,12 @@
           }
         });
       });
+    };
+    const totalSelect = document.getElementById('qsTotal');
+    if (totalSelect) totalSelect.onchange = () => {
+      ui.quickstart.total = Number(totalSelect.value) || null;
+      renderLobby();
+      document.getElementById('qsTotal')?.focus({ preventScroll: true });
     };
     bindQsRadioGroup('size', '[data-qs-size]', b => b.dataset.qsSize);
     bindQsRadioGroup('vibe', '[data-qs-vibe]', b => b.dataset.qsVibe);
