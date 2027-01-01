@@ -70,7 +70,7 @@ export function lobbyIndex(): string {
     <h2>Six games to try first</h2>
     ${featuredGames.map(({ game, summary }) => `<section><h3>${link(game)}</h3><p>${escapeHtml(summary)} <a href="/${game.slug}/rules">${escapeHtml(game.name)} rules</a></p></section>`).join('\n')}
     <h2>More ways to play</h2>
-    <p>Browse <a href="/collections">collections</a> by group size, read the <a href="/guides">party guides</a> or choose from <a href="/collections/free-daily-puzzles">eight daily puzzles</a>. Organize a playoff with the <a href="/bracket-generator/">tournament bracket generator</a> or warm up with the <a href="/icebreaker-wheel/">90-second icebreaker wheel</a>. For a work call, see the <a href="/for-remote-teams/">remote team guide</a>.</p>
+    <p>Browse <a href="/collections">collections</a> by group size, read the <a href="/guides">party guides</a> or choose from <a href="/collections/free-daily-puzzles">eight daily puzzles</a>. Plan splits with the <a href="/game-night-room-planner/">room capacity planner</a>, organize a playoff with the <a href="/bracket-generator/">tournament bracket generator</a> or warm up with the <a href="/icebreaker-wheel/">90-second icebreaker wheel</a>. For a work call, see the <a href="/for-remote-teams/">remote team guide</a>.</p>
     <div class="cl-lobby-links">
     <nav aria-label="Party guides by group">${partyGuides.map(guide => `<a href="${guide.path}">${escapeHtml(guide.title)}</a>`).join(' · ')}</nav>
     <nav aria-label="More party games">${moreGames.map(link).join(' · ')}</nav>
