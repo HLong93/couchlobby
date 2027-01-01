@@ -3,6 +3,20 @@
 
   var EMAIL_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@<>()[\]\\,;:"']{2,}$/;
   var DOMAIN_LABEL_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+  var HOST_URL_RE = /^https:\/\/couchlobby\.com\/\?host=([A-HJ-NP-Z2-9]{4})$/;
+  var BANNED_ROOM_CODES = new Set([
+    'FUCK', 'SHIT', 'CUNT', 'DICK', 'COCK', 'PISS', 'DAMN', 'HELL',
+    'SLUT', 'WHOR', 'NAZI', 'RAPE', 'PORN', 'TWAT', 'BICH', 'JIZZ',
+    'POOP', 'CRAP', 'SUCK', 'KILL', 'DEAD', 'DOOM', 'SEXY', 'ANUS',
+    'ARSE', 'BOOB', 'FART', 'TURD', 'WANK', 'KYSX', 'FAGS', 'NIGG',
+  ]);
+
+  function getValidHostUrl(raw) {
+    if (typeof raw !== 'string') return '';
+    var match = HOST_URL_RE.exec(raw);
+    if (!match || BANNED_ROOM_CODES.has(match[1])) return '';
+    return raw;
+  }
 
   function isValidEmail(raw) {
     if (!raw || raw.length > 254 || /[\r\n\0\s]/.test(raw)) return false;
@@ -34,19 +48,52 @@
     return true;
   }
 
-  function setStatus(el, text, kind, linkHref, linkLabel) {
+  function setStatus(el, text, kind, hostUrl) {
     if (!el) return;
     el.textContent = '';
     el.className = 'cl-email-guide-status' + (kind ? ' is-' + kind : '');
     if (text) el.appendChild(document.createTextNode(text));
-    if (linkHref && linkLabel) {
-      el.appendChild(document.createTextNode(' '));
-      var a = document.createElement('a');
-      a.href = linkHref;
-      a.className = 'cl-email-guide-link';
-      a.textContent = linkLabel;
-      el.appendChild(a);
+    var validHostUrl = getValidHostUrl(hostUrl);
+    if (!validHostUrl) return;
+
+    var live = typeof window !== 'undefined' && window.CL_LIVE?.getStatus?.();
+    if (live && live.connected) {
+      el.appendChild(document.createTextNode(" Opening this link in a new tab won't replace your current room."));
     }
+    el.appendChild(document.createElement('br'));
+    var link = document.createElement('a');
+    link.href = validHostUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.className = 'cl-email-guide-link';
+    link.textContent = 'Open your new guide room';
+    el.appendChild(link);
+    el.appendChild(document.createTextNode(' '));
+
+    var copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'cl-btn cl-btn-sm';
+    copy.textContent = 'Copy link';
+    var manual;
+    copy.onclick = async function () {
+      try {
+        await navigator.clipboard.writeText(validHostUrl);
+        copy.textContent = 'Copied!';
+      } catch (_) {
+        if (!manual) {
+          manual = document.createElement('input');
+          manual.readOnly = true;
+          manual.className = 'cl-input';
+          manual.setAttribute('aria-label', 'New guide room link — copy manually');
+          manual.value = validHostUrl;
+          el.appendChild(manual);
+        }
+        copy.textContent = 'Select link to copy';
+        manual.focus();
+        manual.select();
+      }
+    };
+    el.appendChild(copy);
   }
 
   function init() {
@@ -108,15 +155,20 @@
         })
         .then(function (result) {
           if (result.ok && result.data.ok !== false) {
+            var data = result.data;
+            var hostUrl = getValidHostUrl(data.hostUrl);
+            if (data.emailed !== true && data.persisted !== true) {
+              setStatus(statusEl, hostUrl
+                ? "Email wasn't sent and couldn't be saved, but your new room link is ready below — copy it now."
+                : 'Could not send or save your email. Please try again.', 'error', hostUrl);
+              return;
+            }
             if (emailInput) emailInput.value = '';
             if (optIn) optIn.checked = false;
-            var hostUrl = typeof result.data.hostUrl === 'string' && result.data.hostUrl.indexOf('https://couchlobby.com/') === 0
-              ? result.data.hostUrl
-              : '';
-            var msg = result.data.emailed
+            var msg = data.emailed === true
               ? 'Sent! Check your inbox for the Weekend Party Guide & room link.'
-              : 'Saved! Your Weekend Party Guide & room link are ready.';
-            setStatus(statusEl, msg, 'ok', hostUrl, hostUrl ? 'Open your room now' : '');
+              : "Saved! Your email was saved, but the guide wasn't sent.";
+            setStatus(statusEl, msg, 'ok', hostUrl);
           } else {
             var errMsg = (result.data && result.data.error) || 'Could not send right now. Please try again.';
             setStatus(statusEl, errMsg, 'error');

@@ -182,7 +182,7 @@
         },
         {
           slug: 'split-dilemma',
-          whyEn: 'Simultaneous tug-of-war votes keep 9–16+ guests moving with zero wait.',
+          whyEn: 'Everyone votes at once, then guesses how the room will split.',
           whyZh: '全场同步二选一拉锯，大群人零等待一秒出结果。'
         },
         {
@@ -204,8 +204,8 @@
         },
         {
           slug: 'agent-grid',
-          whyEn: 'Split into two teams on one shared 25-word board (up to 12 seated + Audience).',
-          whyZh: '双阵营共看大屏 25 格词网与队长密钥（最多 12 人入座 + 观众席）。'
+          whyEn: 'Split into two teams on one shared 25-word board (up to 12 players).',
+          whyZh: '双阵营共看大屏 25 格词网与队长密钥（最多 12 人）。'
         }
       ],
       bluffing: [
@@ -234,8 +234,8 @@
       zh: '卧底欺诈实时联机至少需 3 人（2 人局推荐切换「爆笑暖场」或「词汇挑战」）。'
     },
     '9+:bluffing': {
-      en: 'Deduction tables seat up to 12 active players; extra guests (13+) can join via Audience link.',
-      zh: '卧底推理桌台最多支持 12 人入座，第 13 人起可通过观众席链接实时围观参与。'
+      en: 'Bluffing games seat up to 12 people, including the host. Larger groups get other games that fit.',
+      zh: '卧底推理游戏含主持人最多 12 人。人数更多时会推荐全员都能玩的其他游戏。'
     }
   };
 
@@ -304,17 +304,38 @@
     }
     if (size === '9+' && maxP < 16) {
       return {
-        fitNoteEn: 'Up to ' + maxP + ' seated + Audience',
-        fitNoteZh: '最多 ' + maxP + ' 人入座 + 观众席'
+        fitNoteEn: 'Up to ' + maxP + ' incl. host',
+        fitNoteZh: '含主持人最多 ' + maxP + ' 人'
       };
     }
     return { fitNoteEn: '', fitNoteZh: '' };
   }
 
-  function pickRecommendedGames(games, size, vibe) {
+  // Both room limits count the host as a player, just like the game limits.
+  var ROOM_LIMITS = Object.freeze({ free: 16, pass: 32 });
+  function getCrowdTier(total) {
+    if (!Number.isInteger(total) || total < 9) return null;
+    if (total <= ROOM_LIMITS.free) return 'free';
+    return total <= ROOM_LIMITS.pass ? 'pass' : 'split';
+  }
+
+  function pickRecommendedGames(games, size, vibe, total) {
     var list = Array.isArray(games) ? games : [];
     var s = normalizeSize(size);
     var v = normalizeVibe(vibe);
+    // Legacy three-argument calls use the bottom of the 9+ band. The picker
+    // passes null until the host explicitly chooses a headcount.
+    if (s === '9+') {
+      if (total === undefined) total = 9;
+      var tier = getCrowdTier(total);
+      if (!tier || tier === 'split') return [];
+    }
+    function fits(game) {
+      if (!game || !isVerifiedLiveSyncSlug(game.slug)) return false;
+      if (s === '9+') return game.minPlayers <= total && total <= game.maxPlayers;
+      if (s === '5-8') return game.minPlayers <= 5 && game.maxPlayers >= 8;
+      return game.minPlayers <= 4 && game.maxPlayers >= 4;
+    }
     var spec = (CURATED_PICKS[s] && CURATED_PICKS[s][v]) || CURATED_PICKS['2-4'].laughs;
     var bySlug = {};
     for (var i = 0; i < list.length; i++) {
@@ -326,7 +347,7 @@
     for (var j = 0; j < spec.length; j++) {
       var entry = spec[j];
       var g = bySlug[entry.slug];
-      if (g && !used[g.slug] && isVerifiedLiveSyncSlug(g.slug)) {
+      if (fits(g) && !used[g.slug]) {
         used[g.slug] = true;
         var fit = getFitNote(g, s);
         picks.push({
@@ -342,15 +363,14 @@
 
     // Defensive fallback if registry is ever subsetted — always prefer verified live-synced games
     if (picks.length < 2) {
-      var minTarget = s === '9+' ? 9 : s === '5-8' ? 5 : 2;
       for (var k = 0; k < list.length && picks.length < 3; k++) {
         var cand = list[k];
-        if (!cand || !cand.slug || used[cand.slug]) continue;
-        if (cand.maxPlayers >= minTarget && isVerifiedLiveSyncSlug(cand.slug)) {
+        if (fits(cand) && !used[cand.slug]) {
           used[cand.slug] = true;
           var candFit = getFitNote(cand, s);
           picks.push({
             game: cand,
+            isAlternative: true,
             whyEn: cand.tagline || 'Ready to host in one tap.',
             whyZh: cand.zhSummary || cand.tagline || '一键即可开房畅玩。',
             fitNoteEn: candFit.fitNoteEn,
@@ -421,6 +441,7 @@
   }
 
   global.CL_QUICKSTART = Object.freeze({
+    ROOM_LIMITS: ROOM_LIMITS,
     SIZE_OPTIONS: SIZE_OPTIONS,
     VIBE_OPTIONS: VIBE_OPTIONS,
     VERIFIED_LIVE_SYNC_SLUGS: VERIFIED_LIVE_SYNC_SLUGS,
@@ -433,6 +454,7 @@
     isVerifiedLiveSyncSlug: isVerifiedLiveSyncSlug,
     getBoundaryNote: getBoundaryNote,
     getFitNote: getFitNote,
+    getCrowdTier: getCrowdTier,
     pickRecommendedGames: pickRecommendedGames,
     buildShortJoinUrl: buildShortJoinUrl,
     buildPartyInviteCopy: buildPartyInviteCopy
