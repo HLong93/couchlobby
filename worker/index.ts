@@ -6,6 +6,7 @@ import { payment } from '../billing/payment.mjs';
 // Public editorial routes use the same HTML layout and production CSP as the guides.
 
 import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
+import { bracketPage, bracketPath } from './bracket-generator.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
@@ -439,7 +440,7 @@ const COLLECTIONS: CollectionDef[] = [
 // never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
 const EVENT_PATHS = new Set<string>([
   "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
-  "/vs-jackbox/", "/icebreaker-wheel/", "/help/", "/for-remote-teams/", "/methodology/",
+  "/vs-jackbox/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
   "/es/", "/de/", "/fr/", "/ja/", "/pt/",
   ...partyGuides.map(guide => guide.path),
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
@@ -557,6 +558,7 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
     <nav class="nav-links">
       <a href="/collections">Collections</a>
       <a href="/guides">Guides</a>
+      <a href="${bracketPath}">Brackets</a>
       <a href="/pricing">Host Pass</a>
       <a class="cta cta-sm" href="/">Open Lobby</a>
     </nav>
@@ -572,6 +574,7 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       ${partyGuides.map(guide => `<a href="${guide.path}">${guide.title}</a>`).join(' ')}
       <a href="${METHODOLOGY_PATH}">How rooms work</a>
       <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
+      <a href="${bracketPath}">Bracket generator</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -592,11 +595,12 @@ function renderOgSvg(origin: string, slug: string): string {
   const engineMeta = game ? (ENGINE_LABELS[game.engine] ?? { kicker: "PARTY GAME", accent: "#F4C35C" }) : { kicker: "GRAND GAME SALON", accent: "#F4C35C" };
 
   const isWheel = slug === 'icebreaker-wheel';
-  const titleRaw = isWheel ? 'Icebreaker Wheel' : game ? game.name : "CouchLobby — 100 Free Party Games";
-  const subRaw = isWheel ? 'Three questions · 90 seconds · No sign-in' : game
+  const isBracket = slug === 'bracket-generator';
+  const titleRaw = isWheel ? 'Icebreaker Wheel' : isBracket ? 'Tournament Bracket Generator' : game ? game.name : "CouchLobby — 100 Free Party Games";
+  const subRaw = isWheel ? 'Three questions · 90 seconds · No sign-in' : isBracket ? '4–32 teams · Shuffle seeds · Export PNG · No sign-in' : game
     ? `${formatPlayersEn(game)}  ·  ${formatDurationEn(game)}  ·  Zero Downloads`
     : "Zero Downloads · Play on Phones & TV · 8 Daily Puzzles";
-  const kickerRaw = isWheel ? 'REMOTE TEAM WARM-UP' : game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
+  const kickerRaw = isWheel ? 'REMOTE TEAM WARM-UP' : isBracket ? 'FREE TOURNAMENT TOOL' : game ? engineMeta.kicker : "100 ORIGINAL BROWSER GAMES";
 
   const titleSize = titleRaw.length > 26 ? 54 : titleRaw.length > 18 ? 64 : 74;
   const bg1 = isDaily ? "#FAF4E8" : "#140F1E";
@@ -1052,7 +1056,7 @@ function renderGuidesIndex(origin: string): string {
     canonical,
     `${origin}/og/home.svg`,
     jsonLd,
-    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><a class="chip" href="${wheelPath}">Try the 90-second Icebreaker Wheel &rarr;</a><div class="card-grid">${cards}</div>`
+    `<div class="kicker">PLAYBOOKS</div><h1>Party Hosting Guides</h1><p class="lead">Fast, family-safe lineups built around 100 free browser party games.</p><div class="game-chips"><a class="chip" href="${wheelPath}">Try the 90-second Icebreaker Wheel &rarr;</a><a class="chip" href="${bracketPath}">Tournament Bracket Generator &rarr;</a></div><div class="card-grid">${cards}</div>`
   );
 }
 
@@ -1337,6 +1341,7 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
     ...partyGuides.map(({ path }) => ({ loc: origin + path, priority: '0.8', freq: 'monthly' })),
     { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
+    { loc: origin + bracketPath, priority: "0.8", freq: "monthly" },
     { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
     { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
@@ -1623,7 +1628,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const ogMatch = /^\/og\/([a-z0-9-]+)\.svg$/i.exec(pathname);
     if (ogMatch) {
       const slug = ogMatch[1].toLowerCase();
-      if (slug !== "home" && slug !== "icebreaker-wheel" && !resolveGame(slug)) return notFound(request);
+      if (slug !== "home" && slug !== "icebreaker-wheel" && slug !== "bracket-generator" && !resolveGame(slug)) return notFound(request);
       return new Response(renderOgSvg(origin, slug), {
         status: 200,
         headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
@@ -1635,6 +1640,23 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       const page = wheelPage(origin);
       return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/icebreaker-wheel.svg`, page.schema, page.body, {
         localTool: { css: '/css/icebreaker-wheel.css', script: '/js/icebreaker-wheel.js' },
+      }));
+    }
+
+    if (pathname + '/' === bracketPath) {
+      if (url.pathname !== bracketPath) return Response.redirect(origin + bracketPath + url.search, 308);
+      if (request.method === "POST") {
+        trackFunnel(env, "room_host_redirect", bracketPath, "ok", 1, "POST");
+        return new Response(null, { status: 303, headers: {
+          location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+        } });
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST" } });
+      }
+      const page = bracketPage(origin);
+      return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/bracket-generator.svg`, page.schema, page.body, {
+        localTool: { css: '/css/bracket-generator.css?v=1', script: '/js/bracket-generator.js?v=1' },
       }));
     }
 
