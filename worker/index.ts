@@ -1183,30 +1183,34 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
       og,
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
       `<link rel="stylesheet" href="/css/fonts.css?v=15">
-       <link rel="stylesheet" href="/css/weekend-pass.css?v=2">
+       <link rel="stylesheet" href="/css/weekend-pass.css?v=3">
        <main class="pass-pricing">
-       <p class="lead">All 100 games, 8 daily puzzles and rooms for up to 16 players are free.</p>
+       <p class="lead">All 100 games, 8 daily puzzles, and rooms for up to 16 active players (including the host) stay free.</p>
        <div class="card-grid">
          <section class="card card-popular" id="weekend-pass" aria-labelledby="weekend-title">
            <div>
              <h1 id="weekend-title">Weekend Party Pass</h1>
              <p class="price">$4.99 <span>/ 72 hours</span></p>
-             <p>Hosting 17–32 players? Open a new room with a 72-hour pass.</p>
-             <ul><li>Ad-free lobby and TV stage</li><li>Seasonal prompts and a Gazette crest</li></ul>
+             <p>Hosting 17–32 active players (including the host)? Start a new live room with a 72-hour pass.</p>
+             <ul><li>Up to 32 active players in a new room (including the host)</li><li>Ad-free lobby, TV stage, seasonal prompts &amp; Gazette crest</li></ul>
            </div>
            <div class="pass-stub">
              <strong>One-Time Payment · No Auto-Renewal · Instant Room Unlock</strong>
-             <p class="card-meta">For new rooms after payment is confirmed.</p>
+             <p class="card-meta">Sign in with Google, pay via Waffo, and use the same browser after checkout.</p>
              <a class="cta" href="/?pass=weekend">Open Weekend Party Pass — $4.99</a>
-             <p class="card-meta">Pay once in the lobby. No renewal. Rooms for up to 16 stay free.</p>
-             <p class="card-meta">Sign in with Google and pay via Waffo. Use the same browser after checkout.</p>
+             <p class="card-meta">Applies to new rooms opened after confirmation (up to 32 active players including the host; rooms up to 16 stay free).</p>
            </div>
          </section>
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED</div><div class="card-title">Pro Host</div><div class="price">$29/yr</div><div class="card-meta">Proposed annual plan</div><ul><li>Up to 50 active players</li><li>Unlimited inside-joke decks</li><li>Grand Night Gazette themes</li><li>Priority room relay</li></ul></div>
-         <div class="card"><div class="card-meta" style="font-weight:800;letter-spacing:.08em;">PLANNED FOR ORGANIZATIONS</div><div class="card-title">Team &amp; School</div><div class="price">$49/yr</div><div class="card-meta">Proposed annual team license</div><ul><li>Up to 64 players / room</li><li>Classroom-safe lock toggle</li><li>Printable tabletop kits</li><li>Multi-host seat sharing</li></ul></div>
        </div>
+       <details class="planned-footnote">
+         <summary>Future annual plans (not for sale yet): Pro Host ($29/yr) &amp; Team &amp; School ($49/yr)</summary>
+         <div class="planned-footnote-body">
+           <p><strong>PLANNED · Pro Host ($29/yr):</strong> Proposed annual plan — up to 50 active players, unlimited inside-joke decks, Grand Night Gazette themes, priority room relay.</p>
+           <p><strong>PLANNED FOR ORGANIZATIONS · Team &amp; School ($49/yr):</strong> Proposed annual team license — up to 64 players / room, classroom-safe lock toggle, printable tabletop kits, multi-host seat sharing.</p>
+         </div>
+       </details>
        </main>
-       <p style="margin-top:20px;">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a>.</p>
+       <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
        <script src="/js/weekend-funnel.js?v=1"></script>`
     );
   }
@@ -1242,7 +1246,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
      <p>All games are free. The optional Weekend Party Pass costs USD 4.99 once for 72 hours. Pro Host (USD 29 per year) and Team &amp; School (USD 49 per year) are proposals only.</p>
      <h2>Automatic renewal and cancellation</h2>
      <p>No plan currently bills or renews automatically. The Weekend Party Pass expires automatically after 72 hours without renewal. Close checkout before confirming payment to cancel. There are no active subscriptions to cancel. For a billing question or refund request, contact hello@couchlobby.com.</p>
-     <h2>Weekend Party Pass and refunds</h2>
+     <h2 id="refunds">Weekend Party Pass and refunds</h2>
      <p>The $4.99 one-time pass lasts 72 hours from payment in the purchasing browser. Start a new room after purchase. Clearing cookies may remove access. Email <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a> with your order reference and issue, preferably during the pass period so we can restore access. Report duplicates and delivery failures even after expiry. We verify delivery and billing, reply by email and issue approved refunds via Waffo to the original method. Refunds end pass access. Mandatory consumer rights are unaffected.</p>
      <h2>Service limits</h2><p>Live rooms depend on network availability and may disconnect. Save results before leaving. We may remove disruptive content, close abusive rooms or suspend access for violations. Contact support to appeal. These limitations apply only where permitted by law.</p>
      <h2>Acceptable Use</h2>
@@ -1678,6 +1682,12 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     if (pathname === "/pricing" || pathname === "/host-pass") return htmlResponse(renderTrustPage(origin, "pricing"));
     if (pathname === "/privacy") return htmlResponse(renderTrustPage(origin, "privacy"));
     if (pathname === "/terms") return htmlResponse(renderTrustPage(origin, "terms"));
+    if (pathname === "/refund") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      return Response.redirect(`${origin}/terms#refunds`, 308);
+    }
 
     if (pathname === "/collections") return htmlResponse(renderCollectionsIndex(origin));
     const colMatch = /^\/collections\/([a-z0-9-]+)$/i.exec(pathname);

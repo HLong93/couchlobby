@@ -170,6 +170,9 @@ test('only the actual weekend SKU has an emphasized, actionable pricing card', a
     assert.equal(html.split('href="/?pass=weekend"').length, 2)
     assert.equal(html.split('class="card card-popular"').length, 2)
     const planned = html.split('</section>')[1].split('</main>')[0]
+    assert.match(planned, /<details class="planned-footnote">/)
+    assert.doesNotMatch(planned, /<details[^>]*\bopen\b/)
+    assert.doesNotMatch(planned, /class="card\b/)
     assert.match(planned, /PLANNED[\s\S]+\$29\/yr[\s\S]+PLANNED FOR ORGANIZATIONS[\s\S]+\$49\/yr/)
     assert.doesNotMatch(planned, /<a |<button/)
   }

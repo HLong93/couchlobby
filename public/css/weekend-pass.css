@@ -96,7 +96,7 @@ header .nav-links a.cta:hover {
 
 .pass-pricing .card-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   margin: 0;
 }
@@ -260,39 +260,70 @@ header .nav-links a.cta:hover {
   outline-offset: 3px;
 }
 
-/* Quiet Future Roadmap Tiers */
-.pass-pricing .card:not(.card-popular) {
-  background: var(--planned-bg);
+/* Compact Collapsible Footnote for Unbuyable Planned Tiers */
+.planned-footnote {
+  margin-top: 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 20px 22px;
+  border-radius: 14px;
+  background: var(--planned-bg);
   color: var(--muted);
-  gap: 5px;
+  font-size: 0.86rem;
+  line-height: 1.5;
 }
 
-.pass-pricing .card:not(.card-popular):hover { border-color: var(--line); }
+.planned-footnote summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 14px;
+  transition: color 150ms ease, background-color 150ms ease;
+}
 
-.pass-pricing .card:not(.card-popular) .card-title {
+.planned-footnote summary::-webkit-details-marker { display: none; }
+
+.planned-footnote summary::after {
+  content: "+";
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.planned-footnote[open] summary::after { content: "−"; }
+
+.planned-footnote summary:hover {
   color: var(--ink);
-  opacity: 0.86;
-  font-size: 1.12rem;
+  background: rgba(184, 134, 43, 0.06);
 }
 
-.pass-pricing .card:not(.card-popular) .price {
-  color: var(--ink);
-  opacity: 0.78;
-  font-size: 1.45rem;
-  margin: 2px 0;
+.planned-footnote summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
-.pass-pricing .card:not(.card-popular) ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  font-size: 0.88rem;
+.planned-footnote-body {
+  padding: 2px 16px 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  font-size: 0.84rem;
 }
 
-.pass-pricing .card:not(.card-popular) li { margin-bottom: 4px; }
-.pass-pricing .card:not(.card-popular) li::marker { color: var(--gold); }
+.planned-footnote-body p { margin: 8px 0 0; }
+.planned-footnote-body strong { color: var(--ink); font-weight: 700; }
+
+.pricing-footer-note {
+  margin-top: 20px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
 
 /* Mobile: zero position:absolute hacks, CTA guaranteed in viewport at 375x812 & 390x844 */
 @media (max-width: 720px) {

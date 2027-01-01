@@ -1575,13 +1575,13 @@
       ctaZh: '体验周末版权益',
       perksEn: [
         'Ad-free TV & living-room stage',
-        'Up to 32 active players in a new room',
+        'Up to 32 active players in a new room (including the host)',
         'Weekend seasonal prompt packs',
         'Custom Host crest on Gazettes'
       ],
       perksZh: [
         '电视大屏与客厅舞台零广告',
-        '新建房间最多 32 位活跃玩家',
+        '新建房间最多 32 位活跃玩家（含房主）',
         '周末限定主题扩充题包',
         '号外战报专属主理人印章'
       ]
@@ -1947,23 +1947,44 @@
     else if (paymentNotice==='ended' || paymentNotice==='expired' || paymentNotice==='refunded')
       notice=tr('Your previous pass has ended. Free games and 16-player rooms remain available.','原通行证已失效。免费游戏和 16 人房间仍可使用。');
     else if (!ready) notice=tr('Checkout is temporarily unavailable.','收银台暂时不可用。');
-    else notice=tr('Rooms for up to 16 stay free. Sign in with Google before payment and use the same browser after checkout.','16 人以内的房间免费。付款前请使用 Google 登录，付款后请使用同一浏览器。');
+    else notice=tr(
+      'Rooms for up to 16 active players (including the host) stay free. Sign in with Google, pay via Waffo, and use the same browser after checkout. Applies to new rooms opened after confirmation.',
+      '16 位活跃玩家以内（含房主）的房间永久免费。付款前请先用 Google 登录并通过 Waffo 支付，付款后请使用同一浏览器；仅适用于付款确认后新建的房间。'
+    );
     var needCheck=passReturn || passState==='unavailable' || paymentNotice==='unknown' || (!paid && !ready && passState!=='loading');
-    var cards=paid ? '' : '<div class="cl-hp-grid">'+HOST_PASS_TIERS.map(function(tier) {
-      var weekend=tier.id==='weekend';
-      var perks=isZh ? tier.perksZh : tier.perksEn;
-      return '<div class="cl-hp-card'+(weekend ? ' is-popular':'')+'">'+
-        (!weekend ? '<span class="cl-hp-badge">'+tr('Planned','计划中')+'</span>':'')+
-        '<h3 class="cl-hp-name">'+escHtml(isZh?tier.nameZh:tier.nameEn)+'</h3>'+
-        '<div class="cl-hp-price">'+escHtml(isZh?tier.priceZh:tier.priceEn)+'</div>'+
-        '<div class="cl-hp-period">'+escHtml(isZh?tier.periodZh:tier.periodEn)+'</div>'+
-        '<ul class="cl-hp-perks">'+perks.map(function(p){return '<li>'+escHtml(p)+'</li>';}).join('')+'</ul>'+
-        (weekend && ready && !needCheck
-          ? '<strong class="cl-hp-period">'+tr('One-Time Payment · No Auto-Renewal · Instant Room Unlock for new rooms after confirmation.','一次付款 · 不自动续费 · 付款确认后，新房间立即解锁。')+'</strong>'+
-            '<button type="button" class="cl-btn cl-btn-gold" data-weekend="1" '+(checkoutBusy?'disabled':'')+'>'+
-             tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')+'</button>'
-          : '')+'</div>';
-    }).join('')+'</div>';
+    var weekendTier=HOST_PASS_TIERS.find(function(tier){return tier.id==='weekend';}) || HOST_PASS_TIERS[0];
+    var plannedTiers=HOST_PASS_TIERS.filter(function(tier){return tier.id!=='weekend';});
+    var cards=paid ? '' : '<div class="cl-hp-grid is-single">'+
+      (function(tier) {
+        var perks=isZh ? tier.perksZh : tier.perksEn;
+        return '<div class="cl-hp-card is-popular">'+
+          '<h3 class="cl-hp-name">'+escHtml(isZh?tier.nameZh:tier.nameEn)+'</h3>'+
+          '<div class="cl-hp-price">'+escHtml(isZh?tier.priceZh:tier.priceEn)+'</div>'+
+          '<div class="cl-hp-period">'+escHtml(isZh?tier.periodZh:tier.periodEn)+'</div>'+
+          '<ul class="cl-hp-perks">'+perks.map(function(p){return '<li>'+escHtml(p)+'</li>';}).join('')+'</ul>'+
+          (ready && !needCheck
+            ? '<strong class="cl-hp-period">'+tr(
+                'One-Time Payment · No Auto-Renewal · Instant Room Unlock for new rooms (up to 32 active players including the host).',
+                '一次付款 · 不自动续费 · 付款确认后，新建房间立即解锁（最多 32 位活跃玩家，含房主）。'
+              )+'</strong>'+
+              '<button type="button" class="cl-btn cl-btn-gold" data-weekend="1" '+(checkoutBusy?'disabled':'')+'>'+
+               tr('Pay $4.99 via Waffo','使用 Waffo 支付 $4.99')+'</button>'
+            : '')+'</div>';
+      })(weekendTier)+
+      '</div>'+
+      '<details class="cl-hp-planned-footnote">'+
+        '<summary>'+tr(
+          'Future annual plans (not for sale yet): Pro Host ($29/yr) & Team & School ($49/yr)',
+          '计划中的年度方案（暂未开售）：专业主理人 ($29/年) · 团队与校园版 ($49/年)'
+        )+'</summary>'+
+        '<div class="cl-hp-planned-body">'+plannedTiers.map(function(tier){
+          var perks=isZh ? tier.perksZh : tier.perksEn;
+          return '<p><strong>'+tr('Planned','计划中')+' · '+escHtml(isZh?tier.nameZh:tier.nameEn)+
+            ' ('+escHtml(isZh?tier.priceZh:tier.priceEn)+tr('/yr','/年')+'):</strong> '+
+            escHtml(isZh?tier.periodZh:tier.periodEn)+' — '+
+            escHtml(perks.join(' · '))+'</p>';
+        }).join('')+'</div>'+
+      '</details>';
     var perks=paid ? '<section class="cl-hp-tools">'+
       '<button type="button" class="cl-btn cl-btn-gold" data-hp-room>'+tr('Open room setup','打开房间设置')+'</button>'+
       '<h3 class="cl-hp-name">'+tr('Your party extras','派对专属工具')+'</h3>'+
@@ -1978,7 +1999,7 @@
       '<p role="status" class="cl-hp-promise">'+escHtml(notice)+'</p>'+
       (needCheck ? '<div class="cl-hp-help"><button type="button" class="cl-btn cl-btn-ghost" data-hp-retry>'+tr('Check again','重新查询')+
         '</button> <a href="mailto:hello@couchlobby.com">'+tr('Help with a receipt','凭收据寻求帮助')+'</a></div>':'')+
-      '<a style="color:inherit" href="/api/pay/account">'+tr('Google account · Restore pass','Google 账号 · 恢复通行证')+'</a>'+perks+cards+'</div>';
+      '<div class="cl-hp-links"><a href="/api/pay/account">'+tr('Google account · Restore pass','Google 账号 · 恢复通行证')+'</a><a href="/terms#refunds">'+tr('Refund policy','退款政策')+'</a></div>'+perks+cards+'</div>';
     global.document.body.appendChild(backdrop);
     global.CL_WEEKEND_FUNNEL?.panel(backdrop.querySelector('[data-weekend]:enabled'));
 
@@ -2022,7 +2043,7 @@
     function onKey(ev) {
       if (ev.key==='Escape') { ev.preventDefault(); close(); }
       if (ev.key==='Tab') {
-        var fields=backdrop.querySelectorAll('select,button:not(:disabled),a[href]');
+        var fields=backdrop.querySelectorAll('select,button:not(:disabled),a[href],summary');
         var first=fields[0],last=fields[fields.length-1];
         if (fields.length && (ev.shiftKey ? global.document.activeElement===first : global.document.activeElement===last)) {
           ev.preventDefault();(ev.shiftKey ? last : first).focus();
