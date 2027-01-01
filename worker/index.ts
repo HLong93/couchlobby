@@ -7,6 +7,7 @@ import { payment } from '../billing/payment.mjs';
 
 import { wheelPage, wheelPath } from './icebreaker-wheel.ts';
 import { bracketPage, bracketPath } from './bracket-generator.ts';
+import { renderGarticPhoneComparison, vsGarticPhonePath } from './vs-gartic-phone.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
@@ -440,7 +441,7 @@ const COLLECTIONS: CollectionDef[] = [
 // never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
 const EVENT_PATHS = new Set<string>([
   "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
-  "/vs-jackbox/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
+  "/vs-jackbox/", "/vs-gartic-phone/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
   "/es/", "/de/", "/fr/", "/ja/", "/pt/",
   ...partyGuides.map(guide => guide.path),
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
@@ -479,10 +480,11 @@ function pageLayout(
   ogImage: string,
   jsonLd: unknown[],
   bodyHtml: string,
-  options?: { localTool?: { css: string; script: string }; stylesheet?: string; hostPage?: "help" | "teams"; staticOnly?: boolean }
+  options?: { localTool?: { css: string; script: string }; stylesheet?: string; moduleScript?: string; hostPage?: "help" | "teams"; staticOnly?: boolean }
 ): string {
   const localTool = options?.localTool;
   const stylesheet = options?.stylesheet;
+  const moduleScript = options?.moduleScript;
   const hostPage = options?.hostPage;
   const staticOnly = Boolean(options?.staticOnly);
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
@@ -548,6 +550,7 @@ ${localTool || staticOnly ? '' : analyticsConsent}
   ${staticOnly ? `main{max-width:70ch;margin:34px auto;overflow-wrap:anywhere}header .nav-links a.cta{background:transparent;color:var(--ink);border:1px solid var(--line)}header .nav-links a.cta:hover{border-color:var(--gold);color:var(--ink)}main a{color:var(--accent);font-weight:600;text-underline-offset:3px}main h2{margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}main h3{margin:0 0 4px}main .card-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:18px 0 22px}main .card{border-radius:18px;padding:18px 20px;border-top:3px solid var(--gold);box-shadow:0 14px 32px -20px rgba(24,19,31,.22)}main .card:first-child{border-top-color:#14563F}footer a{display:inline-flex;align-items:center;min-height:44px}` : ''}
 </style>
 ${stylesheet ? `<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="${escapeHtml(stylesheet)}">` : ""}
+${moduleScript ? `<script type="module" src="${escapeHtml(moduleScript)}"></script>` : ""}
 ${hostPage ? '<link rel="stylesheet" href="/css/fonts.css?v=15"><link rel="stylesheet" href="/css/host-pages.css?v=2">' : ""}
 ${hostPage === "help" ? '<script type="module" src="/js/help.js?v=1"></script>' : ""}
 ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="stylesheet" href="${localTool.css}"><script type="module" src="${localTool.script}"></script>` : staticOnly ? '' : '<link rel="stylesheet" href="/css/account-nav.css?v=3"><script defer src="/js/account-nav.js?v=4"></script>'}</head>
@@ -575,6 +578,8 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="${METHODOLOGY_PATH}">How rooms work</a>
       <a href="${ICEBREAKER_PATH}">Team icebreaker</a>
       <a href="${bracketPath}">Bracket generator</a>
+      <a href="/vs-jackbox/">vs Jackbox</a>
+      <a href="${vsGarticPhonePath}">vs Gartic Phone</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -1155,7 +1160,7 @@ function renderJackboxComparison(origin: string): string {
       <h2>Questions hosts ask</h2>
       ${faq.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("\n")}
       <h2>Start with the free room</h2>
-      <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features.</p>
+      <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features. Planning a free browser drawing night instead? See <a href="${vsGarticPhonePath}">CouchLobby vs Gartic Phone</a>.</p>
       ${actions}
       <p class="card-meta disclosure">CouchLobby publishes this independent comparison. Jackbox and The Jackbox Party Pack are trademarks of Jackbox Games, Inc., used here only to identify the products being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by or endorsed by Jackbox Games. Other marks belong to their respective owners.</p>
     </article></main>`, { stylesheet: "/css/compare.css?v=1" });
@@ -1214,7 +1219,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
          </div>
        </details>
        </main>
-       <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
+       <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="${vsGarticPhonePath}">Compare CouchLobby and Gartic Phone</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
        <script src="/js/weekend-funnel.js?v=1"></script>`
     );
   }
@@ -1349,6 +1354,7 @@ function renderSitemap(origin: string): string {
     { loc: origin + ICEBREAKER_PATH, priority: "0.6", freq: "daily" },
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
     { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly" },
+    { loc: `${origin}${vsGarticPhonePath}`, priority: "0.7", freq: "monthly" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
     { loc: `${origin}/terms`, priority: "0.3", freq: "yearly" },
   ];
@@ -1674,6 +1680,24 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST" } });
       }
       return htmlResponse(renderJackboxComparison(origin));
+    }
+
+    if (pathname === "/vs-gartic-phone") {
+      if (url.pathname !== vsGarticPhonePath) return Response.redirect(`${origin}${vsGarticPhonePath}${url.search}`, 308);
+      if (request.method === "POST") {
+        trackFunnel(env, "room_host_redirect", vsGarticPhonePath, "ok", 1, "POST");
+        return new Response(null, { status: 303, headers: {
+          location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+        } });
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST" } });
+      }
+      const page = renderGarticPhoneComparison(origin);
+      return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/home.svg`, page.schema, page.body, {
+        stylesheet: "/css/compare.css?v=2",
+        moduleScript: "/js/vs-gartic-phone.js?v=1",
+      }));
     }
 
     const party = partyGuides.find(guide => guide.path === `${pathname}/`);
