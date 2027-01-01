@@ -66,7 +66,9 @@
 
   var EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i;
   var URL_RE = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|app|dev|gg|tv|me|edu|gov)(?:\/\S*)?\b/i;
-  var PHONE_RE = /(?:\+\d{1,3}[\s().-]*)?(?:\(\d{3}\)|\b\d{3})[\s().-]+\d{3}[\s().-]+\d{4}\b|\+\d[\d\s().-]{7,15}\d\b/;
+  var PHONE_RE = /(?<!\d)(?:(?:\+\d{1,3}|1)[\s().-]*)?\(?\d{3}[\s().-]*\d{3}[\s().-]*\d{4}(?!\d)|\+\d[\d\s().-]{7,15}\d\b/;
+  var SSN_RE = /\b\d{3}-\d{2}-\d{4}\b/;
+  var CARD_RE = /\b\d(?:[ -]?\d){12,15}\b/;
   var UNSAFE_RE = /\b(?:(?:mother)?fuck(?:ing|ed|er|s)?|(?:bull|dip|horse)?shit(?:ty|ting|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:head|s)?|cock(?:sucker)?|pussy|whore(?:s)?|slut(?:s)?|porn(?:o|ography)?|nude(?:s)?|nsfw|fetish|bdsm|hentai|cocaine|heroin|methamphetamine|fentanyl|suicide|kill\s+yourself|self[\s-]?harm|rape|molest|nazi|hitler|faggot|retard(?:ed)?)\b/i;
 
   function esc(str) {
@@ -89,13 +91,26 @@
   }
 
   function checkSafety(text) {
-    if (EMAIL_RE.test(text) || URL_RE.test(text) || PHONE_RE.test(text)) {
+    if (EMAIL_RE.test(text) || URL_RE.test(text) || PHONE_RE.test(text) || SSN_RE.test(text) || CARD_RE.test(text)) {
       return 'Remove emails, phone numbers, or links — use nicknames or fun moments instead.';
     }
     if (UNSAFE_RE.test(text)) {
       return 'Keep prompts PG-safe and salon-friendly.';
     }
     return '';
+  }
+
+  function checkPhrase(raw, maxLen) {
+    return checkSafety(raw) || checkSafety(cleanPhrase(raw, maxLen));
+  }
+
+  function checkBrief(input) {
+    var error = checkPhrase(input.occasion, 90) || checkPhrase(input.groupVibe, 80);
+    var jokes = Array.isArray(input.insideJokes) ? input.insideJokes : [];
+    for (var i = 0; !error && i < jokes.length; i++) {
+      error = checkPhrase(jokes[i], 60);
+    }
+    return error;
   }
 
   function hashSeed(str) {
@@ -127,9 +142,12 @@
 
   // Seamless client-side deterministic mirror (used instantly on first paint & when offline/static)
   function buildLocalPartyPack(input) {
+    if (checkBrief(input)) return null;
     var occasion = cleanPhrase(input.occasion || 'Friday Game Night', 90) || 'Friday Game Night';
     var groupVibe = cleanPhrase(input.groupVibe || 'Lively Living Room', 80) || 'Lively Living Room';
-    var jokes = Array.isArray(input.insideJokes) ? input.insideJokes.filter(Boolean).slice(0, 5) : [];
+    var jokes = Array.isArray(input.insideJokes)
+      ? input.insideJokes.map(function (tag) { return cleanPhrase(tag, 60); }).filter(Boolean).slice(0, 5)
+      : [];
     var players = Math.max(2, Math.min(32, parseInt(input.playerCount, 10) || 8));
     var tone = (input.tone === 'cozy-pg' || input.tone === 'roast-pg') ? input.tone : 'playful';
     var seed = hashSeed([occasion, groupVibe, jokes.join('|'), players, tone].join('|'));
@@ -447,13 +465,7 @@
       return;
     }
 
-    var safetyErr = checkSafety(occasion) || checkSafety(groupVibe);
-    if (!safetyErr) {
-      for (var i = 0; i < state.insideJokes.length; i++) {
-        safetyErr = checkSafety(state.insideJokes[i]);
-        if (safetyErr) break;
-      }
-    }
+    var safetyErr = checkBrief(state);
     if (safetyErr) {
       if (!silentBackground) {
         state.statusText = safetyErr;
@@ -543,7 +555,7 @@
       renderStudio();
       return;
     }
-    var err = checkSafety(raw);
+    var err = checkPhrase(raw, 60);
     if (err) {
       state.statusText = err;
       state.statusTone = 'is-error';
@@ -941,14 +953,18 @@
     el.addEventListener('submit', function (e) {
       if (e.target && e.target.id === 'clAiPackForm') {
         e.preventDefault();
-        if (state.jokeDraft.trim() && state.insideJokes.length < 5) {
-          var err = checkSafety(state.jokeDraft);
-          if (!err) {
-            var cleaned = cleanPhrase(state.jokeDraft, 60);
-            if (cleaned.length >= 2) {
-              state.insideJokes.push(cleaned);
-              state.jokeDraft = '';
-            }
+        if (state.jokeDraft.trim()) {
+          var err = checkPhrase(state.jokeDraft, 60);
+          if (err) {
+            state.statusText = err;
+            state.statusTone = 'is-error';
+            renderStudio();
+            return;
+          }
+          var cleaned = cleanPhrase(state.jokeDraft, 60);
+          if (cleaned.length >= 2 && state.insideJokes.length < 5) {
+            state.insideJokes.push(cleaned);
+            state.jokeDraft = '';
           }
         }
         dealPartyPack(false);

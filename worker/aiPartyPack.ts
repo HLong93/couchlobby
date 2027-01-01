@@ -72,9 +72,20 @@ const rateBuckets = new Map<string, { until: number; count: number }>();
 // Strict zero-PII patterns (emails, URLs/domains, phone numbers, SSNs, card numbers)
 const EMAIL_PATTERN = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i;
 const URL_PATTERN = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|app|dev|gg|tv|me|edu|gov)(?:\/\S*)?\b/i;
-const PHONE_PATTERN = /(?:\+\d{1,3}[\s().-]*)?(?:\(\d{3}\)|\b\d{3})[\s().-]+\d{3}[\s().-]+\d{4}\b|\+\d[\d\s().-]{7,15}\d\b/;
+const PHONE_PATTERN = /(?<!\d)(?:(?:\+\d{1,3}|1)[\s().-]*)?\(?\d{3}[\s().-]*\d{3}[\s().-]*\d{4}(?!\d)|\+\d[\d\s().-]{7,15}\d\b/;
 const SSN_PATTERN = /\b\d{3}-\d{2}-\d{4}\b/;
-const CARD_PATTERN = /\b(?:\d[ -]?){13,16}\b/;
+const CARD_PATTERN = /\b\d(?:[ -]?\d){12,15}\b/;
+
+// Keep detection stateless: only the replacement copies use the global flag.
+const PII_RULES = ([
+  [EMAIL_PATTERN, "[redacted]"],
+  [URL_PATTERN, "[link]"],
+  [SSN_PATTERN, "[number]"],
+  [PHONE_PATTERN, "[number]"],
+  [CARD_PATTERN, "[number]"],
+] as const).map(([pattern, replacement]) => ({
+  pattern, replacement, all: new RegExp(pattern.source, pattern.flags + "g"),
+}));
 
 // PG-safe content filter with strict word boundaries to avoid false positives
 const UNSAFE_WORDS_PATTERN =
@@ -173,13 +184,7 @@ function cleanText(raw: string, maxLen: number): string {
 }
 
 export function containsPii(text: string): boolean {
-  return (
-    EMAIL_PATTERN.test(text) ||
-    URL_PATTERN.test(text) ||
-    PHONE_PATTERN.test(text) ||
-    SSN_PATTERN.test(text) ||
-    CARD_PATTERN.test(text)
-  );
+  return PII_RULES.some(({ pattern }) => pattern.test(text));
 }
 
 export function containsUnsafeContent(text: string): boolean {
@@ -187,14 +192,10 @@ export function containsUnsafeContent(text: string): boolean {
 }
 
 function scrubResidualPatterns(text: string, maxLen: number): string {
-  return cleanText(
-    text
-      .replace(EMAIL_PATTERN, "[redacted]")
-      .replace(URL_PATTERN, "[link]")
-      .replace(PHONE_PATTERN, "[number]")
-      .replace(SSN_PATTERN, "[number]"),
-    maxLen
-  );
+  for (const { all, replacement } of PII_RULES) {
+    text = text.replace(all, replacement);
+  }
+  return cleanText(text, maxLen);
 }
 
 export function sanitizeAndValidateInput(
@@ -209,7 +210,8 @@ export function sanitizeAndValidateInput(
     return { ok: false, status: 400, code: "INVALID_OCCASION", error: "Add an occasion to build your pack." };
   }
   const rawOccasion = obj.occasion.trim();
-  if (containsPii(rawOccasion)) {
+  const occasion = cleanText(rawOccasion, 90);
+  if (containsPii(rawOccasion) || containsPii(occasion)) {
     return {
       ok: false,
       status: 400,
@@ -217,7 +219,7 @@ export function sanitizeAndValidateInput(
       error: "Remove emails, phone numbers, or links — use nicknames or fun moments instead.",
     };
   }
-  if (containsUnsafeContent(rawOccasion)) {
+  if (containsUnsafeContent(rawOccasion) || containsUnsafeContent(occasion)) {
     return {
       ok: false,
       status: 400,
@@ -225,7 +227,6 @@ export function sanitizeAndValidateInput(
       error: "Keep your party brief PG-safe and salon-friendly.",
     };
   }
-  const occasion = cleanText(rawOccasion, 90);
   if (occasion.length < 2) {
     return {
       ok: false,
@@ -241,7 +242,8 @@ export function sanitizeAndValidateInput(
       return { ok: false, status: 400, code: "INVALID_VIBE", error: "Group vibe must be text." };
     }
     const rawVibe = obj.groupVibe.trim();
-    if (containsPii(rawVibe)) {
+    const cleanedVibe = cleanText(rawVibe, 80);
+    if (containsPii(rawVibe) || containsPii(cleanedVibe)) {
       return {
         ok: false,
         status: 400,
@@ -249,7 +251,7 @@ export function sanitizeAndValidateInput(
         error: "Remove emails, phone numbers, or links — use nicknames or fun moments instead.",
       };
     }
-    if (containsUnsafeContent(rawVibe)) {
+    if (containsUnsafeContent(rawVibe) || containsUnsafeContent(cleanedVibe)) {
       return {
         ok: false,
         status: 400,
@@ -257,7 +259,6 @@ export function sanitizeAndValidateInput(
         error: "Keep your party brief PG-safe and salon-friendly.",
       };
     }
-    const cleanedVibe = cleanText(rawVibe, 80);
     if (cleanedVibe.length >= 2) {
       groupVibe = cleanedVibe;
     }
@@ -278,7 +279,8 @@ export function sanitizeAndValidateInput(
       }
       const rawTag = item.trim();
       if (!rawTag) continue;
-      if (containsPii(rawTag)) {
+      const cleaned = cleanText(rawTag, 60);
+      if (containsPii(rawTag) || containsPii(cleaned)) {
         return {
           ok: false,
           status: 400,
@@ -286,7 +288,7 @@ export function sanitizeAndValidateInput(
           error: "Remove emails, phone numbers, or links from inside jokes — use nicknames or fun moments instead.",
         };
       }
-      if (containsUnsafeContent(rawTag)) {
+      if (containsUnsafeContent(rawTag) || containsUnsafeContent(cleaned)) {
         return {
           ok: false,
           status: 400,
@@ -294,14 +296,12 @@ export function sanitizeAndValidateInput(
           error: "Keep inside-joke tags PG-safe and party-friendly.",
         };
       }
-      const cleaned = cleanText(rawTag, 60);
-      if (cleaned.length < 2) continue;
+      if (cleaned.length < 2 || insideJokes.length >= 5) continue;
       const dedupeKey = cleaned.toLowerCase();
       if (!seen.has(dedupeKey)) {
         seen.add(dedupeKey);
         insideJokes.push(cleaned);
       }
-      if (insideJokes.length >= 5) break;
     }
   }
 
@@ -652,7 +652,8 @@ function isSafeString(val: unknown, minLen: number, maxLen: number): string | nu
   if (typeof val !== "string") return null;
   const cleaned = scrubResidualPatterns(val, maxLen);
   if (cleaned.length < minLen) return null;
-  if (containsUnsafeContent(cleaned)) return null;
+  // Cleaning or clipping can expose a new match. Discard the whole model pack if so.
+  if (containsPii(cleaned) || containsUnsafeContent(cleaned)) return null;
   return cleaned;
 }
 

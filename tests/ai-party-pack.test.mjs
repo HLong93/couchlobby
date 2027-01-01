@@ -180,6 +180,78 @@ test('blocks PII (emails, phone numbers, URLs) and profanity/unsafe content acro
   }
 })
 
+const brief = { occasion: 'Class of 2027', groupVibe: 'Friends', insideJokes: ['4:58 PM'], playerCount: 6, tone: 'playful' }
+const mockEnv = { AI_API_KEY: 'mock-only', AI_BASE_URL: 'https://model.invalid' }
+const phoneSamples = ['2025550142', '202-555-0142', '(202)555-0142', '12025550142', '202{555}0142']
+
+function phoneBriefs(phone) {
+  const text = `Call ${phone}`
+  return [{ occasion: text, playerCount: 6 }, { ...brief, groupVibe: text }, { ...brief, insideJokes: ['pizza', text] }]
+}
+
+test('rejects phones before echo, deterministic generation or model fetch in every input field', async () => {
+  let calls = 0
+  const mockFetch = async () => { calls++; return new Response(null, { status: 503 }) }
+  const cases = phoneSamples.flatMap(phoneBriefs)
+  cases.push({ ...brief, insideJokes: ['a1', 'a2', 'a3', 'a4', 'a5', '2025550142'] })
+  for (const input of cases) {
+    const res = await postPack(input, {}, mockEnv, mockFetch)
+    assert.equal(res.status, 400, JSON.stringify(input))
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow')
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
+    const data = await res.json()
+    assert.equal(data.code, 'PII_BLOCKED')
+    assert.equal(data.ok, false)
+    assert.ok(!('inputEcho' in data) && !('pack' in data))
+    assert.doesNotMatch(JSON.stringify(data), /0142/)
+    assert.equal(calls, 0)
+  }
+})
+
+function mockModel(pack) {
+  return async () => Response.json({ choices: [{ message: { content: JSON.stringify(pack) } }] })
+}
+
+test('scrubs every occurrence across the full model pack, including nested options', async () => {
+  const pack = generateDeterministicPartyPack(brief)
+  const phones = 'Call 202-555-0142 or 202-555-0143 for the party.'
+  const scrubbed = 'Call [number] or [number] for the party.'
+  function mapText(value, text) {
+    if (typeof value === 'string') return text
+    if (Array.isArray(value)) return value.map(item => mapText(item, text))
+    if (typeof value !== 'object') return value
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapText(item, text)]))
+  }
+  const res = await postPack(brief, {}, mockEnv, mockModel(mapText(pack, phones)))
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.equal(data.mode, 'ai')
+  assert.deepEqual(data.inputEcho, brief)
+  assert.equal(data.pack.barnabyToast, scrubbed)
+  assert.deepEqual(data.pack, mapText(pack, scrubbed))
+})
+
+test('scrubs repeated mixed PII without carrying regex state between fields', () => {
+  const pack = generateDeterministicPartyPack(brief)
+  const sample = 'one@example.com https://example.org 2025550142 000-12-3456 4111 1111 1111 1111'
+  pack.barnabyToast = `${sample} or ${sample}`
+  const clean = '[redacted] [link] [number] [number] [number]'
+  assert.equal(validatePartyPack(pack)?.barnabyToast, `${clean} or ${clean}`)
+})
+
+test('rejects the entire model result when cleanup exposes residual PII or unsafe text', async () => {
+  const fallback = generateDeterministicPartyPack(brief)
+  for (const text of ['Call 202{555}0142 tonight', 'This is n{sf}w content']) {
+    const pack = structuredClone(fallback)
+    pack.rounds.hotTakeCourt[4].verdictScale = text
+    const res = await postPack(brief, {}, mockEnv, mockModel(pack))
+    const data = await res.json()
+    assert.equal(data.mode, 'deterministic')
+    assert.deepEqual(data.pack, fallback)
+  }
+})
+
 test('uses pluggable OpenAI-compatible LLM when configured and falls back cleanly on bad/unsafe LLM output', async () => {
   const input = {
     occasion: 'Holiday Sibling Table',
@@ -265,24 +337,58 @@ test('enforces in-memory rate limiting per IP and returns 429 on burst overflow'
   assert.equal(limitedJson.code, 'RATE_LIMITED')
 })
 
+function loadClient(overrides = {}) {
+  const sandbox = {
+    document: { readyState: 'complete', getElementById: () => null, querySelector: () => null },
+    ...overrides,
+  }
+  sandbox.window = sandbox
+  runInNewContext(clientJs, sandbox)
+  return sandbox.CL_AI_PARTY_PACK
+}
+
+test('local fallback refuses phone-bearing briefs even when called directly', () => {
+  const api = loadClient()
+  for (const input of phoneSamples.flatMap(phoneBriefs)) {
+    assert.ok(api.buildLocalPartyPack(input) === null, JSON.stringify(input))
+  }
+  assertValidPackShape(api.buildLocalPartyPack(brief))
+})
+
+test('form blocks phone input including uncommitted joke drafts before fetch or offline dealing', () => {
+  for (const id of ['clAiOccasion', 'clAiVibe', 'clAiJokeInput']) {
+    const events = {}
+    const studio = {
+      addEventListener: (type, fn) => { events[type] = fn },
+      setAttribute() {}, classList: { toggle() {} }, querySelector: () => null,
+    }
+    let calls = 0
+    loadClient({
+      document: {
+        readyState: 'complete', querySelector: () => null, createElement: () => studio,
+        // Suppress the initial preset fetch so only form submissions are counted.
+        getElementById: key => ({ lobbyView: { style: { display: 'none' } }, lobbyBody: {} })[key],
+      },
+      fetch: async () => { calls++; return Response.json({}) },
+    })
+    events.input({ target: { id, value: 'Call 2025550142' } })
+    events.submit({ target: { id: 'clAiPackForm' }, preventDefault() {} })
+    assert.equal(calls, 0, id)
+    assert.match(studio.innerHTML, /Remove emails, phone numbers, or links/)
+  }
+})
+
 test('homepage links AI Custom Party Pack assets, Worker serves them immutably, and client fallback covers all 3 presets', async () => {
   assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=1/)
-  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=1/)
+  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=2/)
 
-  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=1']) {
+  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=2']) {
     const res = await load(assetPath)
     assert.equal(res.status, 200, assetPath)
     assert.match(res.headers.get('cache-control') || '', /immutable/, assetPath)
   }
 
-  const sandbox = {
-    document: { readyState: 'complete', getElementById: () => null, querySelector: () => null },
-    window: {},
-  }
-  sandbox.window = sandbox
-  runInNewContext(clientJs, sandbox)
-
-  const api = sandbox.CL_AI_PARTY_PACK
+  const api = loadClient()
   assert.ok(api && Array.isArray(api.PRESETS) && api.PRESETS.length === 3)
   for (const preset of api.PRESETS) {
     const pack = api.buildLocalPartyPack(preset)
