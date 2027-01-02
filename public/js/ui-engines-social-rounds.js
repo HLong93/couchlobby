@@ -886,9 +886,36 @@
     const list = Array.isArray(arr) ? arr : [];
     if (!list.length) return null;
     const prio = ctx && ctx.decks && ctx.decks._customPriority && ctx.decks._customPriority[key];
-    if (Array.isArray(prio) && prio.length) return ctx.pick(prio);
+    if (Array.isArray(prio) && prio.length) {
+      if (!ctx.decks._customCursor || typeof ctx.decks._customCursor !== 'object') {
+        ctx.decks._customCursor = {};
+      }
+      const idx = ctx.decks._customCursor[key] || 0;
+      ctx.decks._customCursor[key] = idx + 1;
+      return prio[idx % prio.length];
+    }
     if (typeof prio === 'number' && prio > 0) return ctx.pick(list.slice(0, Math.min(prio, list.length)));
     return ctx.pick(list);
+  }
+
+  const ENGINE_PG_UNSAFE_RE =
+    /\b(?:(?:mother)?fuck(?:ing|ed|er|s)?|(?:bull|dip|horse)?shit(?:ty|ting|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:head|s)?|cock(?:sucker)?|pussy|whore(?:s)?|slut(?:s)?|porn(?:o|ography)?|nude(?:s)?|nsfw|fetish|bdsm|hentai|cocaine|heroin|methamphetamine|fentanyl|suicide|kill\s+yourself|self[\s-]?harm|rape|molest|nazi|hitler|faggot|retard(?:ed)?|nigger|chink|kike|spic)\b/gi;
+
+  function maybePgScrub(ctx, rawText) {
+    const str = String(rawText == null ? '' : rawText);
+    const lv = (ctx && ctx.live) || (typeof window !== 'undefined' && window.CL_LIVE);
+    const ctrl = lv && typeof lv.getHostControls === 'function' ? lv.getHostControls() : null;
+    if (ctrl && ctrl.pgLock) return str.replace(ENGINE_PG_UNSAFE_RE, '[PG]');
+    return str;
+  }
+
+  function bindHostControlEvent(tr, handler) {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      tr.on(window, 'cl:host-control', (e) => {
+        const detail = e && e.detail;
+        if (detail && typeof detail === 'object') handler(detail);
+      });
+    }
   }
 
   function locPair(wp, zh) {
@@ -2549,6 +2576,18 @@
       }
     }
 
+    bindHostControlEvent(tr, (ev) => {
+      if (ev.action !== 'timer_boost') return;
+      if (ev.skipRound) { dealRound(); if (liveE01 && li.isHost) broadcastWmHost(); return; }
+      if (typeof ev.deltaSec === 'number' && ev.deltaSec > 0) {
+        timerLeft = Math.min(600, timerLeft + ev.deltaSec);
+        const ringEl = areaEl.querySelector('[data-role="e01-timer-ring"]');
+        if (ringEl) ringEl.innerHTML = timerRingSvg(timerLeft, Math.max(baseTimer, timerLeft), '#F4C35C');
+      }
+      if (ev.paused === true && timerRunning) { stopTimer(); render(); }
+      else if (ev.paused === false && !timerRunning && timerLeft > 0) { toggleTimer(); }
+    });
+
     dealRound();
     if (liveE01 && li.isHost) broadcastWmHost();
     return () => {
@@ -2690,7 +2729,11 @@
 
       const zh = isZh(ctx);
       const pickArr = (zhKey, enKey, fb) => (zh && Array.isArray(ctx.decks[zhKey]) && ctx.decks[zhKey].length) ? ctx.decks[zhKey] : (ctx.decks[enKey] || fb);
-      if (variant === 'predict_answer') { promptObj = { text: ctx.pick(pickArr('mostLikelyZh', 'mostLikely', ['Best weekend snack?'])) }; phase = 'oracle_set'; }
+      if (variant === 'predict_answer') {
+        const mlKey = zh && Array.isArray(ctx.decks.mostLikelyZh) && ctx.decks.mostLikelyZh.length ? 'mostLikelyZh' : 'mostLikely';
+        promptObj = { text: customFirstPick(ctx, pickArr('mostLikelyZh', 'mostLikely', ['Best weekend snack?']), mlKey) };
+        phase = 'oracle_set';
+      }
       else if (variant === 'bluff_trivia') {
         if (asyncIncoming && asyncIncoming.boardState && asyncIncoming.boardState.promptObj) {
           const bs = asyncIncoming.boardState;
@@ -2704,9 +2747,21 @@
           promptObj = locBluff(ctx.pick(ctx.decks.bluffTrivia || [{ q: 'Which animal has cube-shaped droppings?', a: 'Wombat', decoys: ['Platypus','Koala','Quokka','Badger','Otter'] }]), zh);
         }
       }
-      else if (variant === 'debate_vote') { promptObj = { text: ctx.pick(pickArr('hotTakesZh', 'hotTakes', ['Cereal is technically a cold soup.'])) }; phase = 'vote'; }
-      else if (variant === 'room_poll') { promptObj = { text: ctx.pick(pickArr('mostLikelyZh', 'mostLikely', ['Most likely to pack three chargers for a short trip'])) }; phase = 'vote'; }
-      else if (variant === 'binary_poll') { promptObj = ctx.pick(pickArr('dilemmasZh', 'dilemmas', [{ a: 'Know tomorrow’s weather', b: 'Always hit green lights' }])); phase = 'vote'; }
+      else if (variant === 'debate_vote') {
+        const htKey = zh && Array.isArray(ctx.decks.hotTakesZh) && ctx.decks.hotTakesZh.length ? 'hotTakesZh' : 'hotTakes';
+        promptObj = { text: customFirstPick(ctx, pickArr('hotTakesZh', 'hotTakes', ['Cereal is technically a cold soup.']), htKey) };
+        phase = 'vote';
+      }
+      else if (variant === 'room_poll') {
+        const rpKey = zh && Array.isArray(ctx.decks.mostLikelyZh) && ctx.decks.mostLikelyZh.length ? 'mostLikelyZh' : 'mostLikely';
+        promptObj = { text: customFirstPick(ctx, pickArr('mostLikelyZh', 'mostLikely', ['Most likely to pack three chargers for a short trip']), rpKey) };
+        phase = 'vote';
+      }
+      else if (variant === 'binary_poll') {
+        const dKey = zh && Array.isArray(ctx.decks.dilemmasZh) && ctx.decks.dilemmasZh.length ? 'dilemmasZh' : 'dilemmas';
+        promptObj = customFirstPick(ctx, pickArr('dilemmasZh', 'dilemmas', [{ a: 'Know tomorrow’s weather', b: 'Always hit green lights' }]), dKey);
+        phase = 'vote';
+      }
       else if (variant === 'acronym_vote') promptObj = { text: ctx.pick(ctx.decks.acronyms || ['BRB']) };
       else if (variant === 'pitch_vote') promptObj = { text: ctx.pick(pickArr('wildPitchesZh', 'wildPitches', ['Silent sneakers for midnight snack runs'])) };
       else if (variant === 'excuse_vote') promptObj = { text: ctx.pick(pickArr('excusesZh', 'excuses', ['You missed the morning video call by 15 minutes'])) };
@@ -3271,7 +3326,7 @@
         tr.onLive('controller_input', (ev) => {
           if (!ev || ev.gameId !== game.slug) return;
           if (ev.action === 'submit_entry' && ev.fromId && ev.payload && ev.payload.text) {
-            const text = String(ev.payload.text).slice(0, 80);
+            const text = maybePgScrub(ctx, String(ev.payload.text).slice(0, 80));
             e02EntriesById[ev.fromId] = { fromId: ev.fromId, fromName: ev.fromName, text };
             const authorIdx = seatIndex(ctx, names, ev);
             if (authorIdx < 0) return;
@@ -3311,6 +3366,25 @@
         return () => { setDanger(ctx, 0); tr.cleanup(); };
       }
     }
+
+    bindHostControlEvent(tr, (ev) => {
+      if (ev.action !== 'timer_boost') return;
+      if (ev.skipRound) {
+        round = round >= totalRounds ? 1 : round + 1;
+        loadRound();
+        if (liveE02 && e02Li.isHost) e02BroadcastHost();
+        return;
+      }
+      if (typeof ev.deltaSec === 'number' && ev.deltaSec > 0) {
+        timerLeft = Math.min(300, timerLeft + ev.deltaSec);
+        const disp = areaEl.querySelector('[data-role="e02-timer"]');
+        if (disp) disp.textContent = fmtClock(timerLeft);
+      }
+      if (typeof ev.paused === 'boolean') {
+        paused = ev.paused;
+        render();
+      }
+    });
 
     loadRound();
     if (liveE02 && e02Li.isHost && !liveE02Bin) e02BroadcastHost();
@@ -4034,6 +4108,22 @@
         return () => { setDanger(ctx, 0); tr.cleanup(); };
       }
     }
+
+    bindHostControlEvent(tr, (ev) => {
+      if (ev.action !== 'timer_boost') return;
+      if (ev.skipRound) {
+        pickWord();
+        if (variant === 'pixel_10x10') renderPixelMode();
+        else if (variant === 'emoji_only') renderEmojiMode();
+        else renderCanvasStudio();
+        if (liveE03 && e03Li.isHost) e03BroadcastHost();
+        return;
+      }
+      if (typeof ev.deltaSec === 'number' && ev.deltaSec > 0) {
+        timerLeft = Math.min(300, timerLeft + ev.deltaSec);
+      }
+      if (ev.paused === true && timerRunning) { timerRunning = false; if (timerId != null) { tr.clearInterval(timerId); timerId = null; } }
+    });
 
     pickWord();
     if (variant === 'pixel_10x10') renderPixelMode();

@@ -67,6 +67,65 @@ interface CachedStageSync {
   ts: number;
 }
 
+export interface InjectedWordPair {
+  category: string;
+  majority: string;
+  decoy: string;
+  majClues: string[];
+  decClues: string[];
+}
+
+export interface InjectedDilemma {
+  a: string;
+  b: string;
+  prompt?: string;
+}
+
+export interface InjectedCustomDeck {
+  deckName: string;
+  witPrompts: string[];
+  dilemmas: InjectedDilemma[];
+  hotTakes: string[];
+  mostLikely: string[];
+  wordPairs: InjectedWordPair[];
+  drawWords: string[];
+  categories: string[];
+  injectedAt: number;
+  byHost: string;
+}
+
+export interface HostQueueAct {
+  act: number;
+  label: string;
+  slug: string;
+  name: string;
+}
+
+export interface HostNightQueue {
+  acts: HostQueueAct[];
+  currentIndex: number;
+  updatedAt: number;
+}
+
+export interface SyncedTeam {
+  id: string;
+  name: string;
+  crest: string;
+  color: string;
+  members: Array<{ id: string; name: string }>;
+}
+
+export interface HostControlsState {
+  pgLock: boolean;
+  adFreeStage: boolean;
+  gazetteCrest: string;
+  timerPaused: boolean;
+  timerBoostSeq: number;
+  timerBoostDeltaSec: number;
+  teams: SyncedTeam[] | null;
+  updatedAt: number;
+}
+
 interface RoomSnapshot {
   roomCode: string;
   gameSlug: string;
@@ -79,6 +138,10 @@ interface RoomSnapshot {
   tokens: Record<string, string>;
   lastStageSync: CachedStageSync | null;
   hostDisconnectedAt: number | null;
+  weekendUntil: number;
+  customDeck: InjectedCustomDeck | null;
+  hostQueue: HostNightQueue | null;
+  hostControls: HostControlsState;
   updatedAt: number;
 }
 
@@ -106,8 +169,227 @@ const MAX_PLAYERS_HOST_PASS = 32;
 const IDLE_EXPIRE_MS = 1000 * 60 * 60 * 4; // 4 hours
 const HOST_GRACE_MS = 15000;
 const MAX_CONTROLLER_PAYLOAD_BYTES = 16384; // 16 KB
+const MAX_CUSTOM_DECK_BYTES = 16384; // 16 KB
 const MAX_STAGE_SYNC_BYTES = 98304; // 96 KB
 const SOUNDBOARD_COOLDOWN_MS = 1200;
+
+const VALID_CRESTS = new Set<string>(["", "★", "♛", "◆", "☀"]);
+const TEAM_PRESETS = [
+  { id: "owls", name: "Amber Owls", crest: "🦉", color: "#F4C35C" },
+  { id: "foxes", name: "Crimson Foxes", crest: "🦊", color: "#E06C5A" },
+  { id: "stags", name: "Emerald Stags", crest: "🦌", color: "#4AD69B" },
+  { id: "lynxes", name: "Cobalt Lynxes", crest: "🐾", color: "#6EB2F7" },
+] as const;
+
+const DECK_EMAIL_RE = /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i;
+const DECK_URL_RE = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|net|org|io|co|app|dev|gg|tv|me|edu|gov)(?:\/\S*)?\b/i;
+const DECK_PHONE_RE = /(?<!\d)(?:(?:\+\d{1,3}|1)[\s().-]*)?\(?\d{3}[\s().-]*\d{3}[\s().-]*\d{4}(?!\d)|\+\d[\d\s().-]{7,15}\d\b/;
+const DECK_SSN_RE = /\b\d{3}-\d{2}-\d{4}\b/;
+const DECK_CARD_RE = /\b\d(?:[ -]?\d){12,15}\b/;
+const PG_UNSAFE_RE =
+  /\b(?:(?:mother)?fuck(?:ing|ed|er|s)?|(?:bull|dip|horse)?shit(?:ty|ting|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:head|s)?|cock(?:sucker)?|pussy|whore(?:s)?|slut(?:s)?|porn(?:o|ography)?|nude(?:s)?|nsfw|fetish|bdsm|hentai|cocaine|heroin|methamphetamine|fentanyl|suicide|kill\s+yourself|self[\s-]?harm|rape|molest|nazi|hitler|faggot|retard(?:ed)?|nigger|chink|kike|spic)\b/i;
+const PG_UNSAFE_GLOBAL_RE = new RegExp(PG_UNSAFE_RE.source, "gi");
+
+function defaultHostControls(): HostControlsState {
+  return {
+    pgLock: false,
+    adFreeStage: false,
+    gazetteCrest: "",
+    timerPaused: false,
+    timerBoostSeq: 0,
+    timerBoostDeltaSec: 0,
+    teams: null,
+    updatedAt: 0,
+  };
+}
+
+function cleanDeckText(raw: unknown, maxLen: number): string {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/\s*<[-=]>\s*/g, " ↔ ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[`{}<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isDeckTextUnsafeOrPii(raw: string, cleaned: string): boolean {
+  return (
+    DECK_EMAIL_RE.test(raw) ||
+    DECK_URL_RE.test(raw) ||
+    DECK_PHONE_RE.test(raw) ||
+    DECK_SSN_RE.test(raw) ||
+    DECK_CARD_RE.test(raw) ||
+    PG_UNSAFE_RE.test(raw) ||
+    DECK_EMAIL_RE.test(cleaned) ||
+    DECK_URL_RE.test(cleaned) ||
+    DECK_PHONE_RE.test(cleaned) ||
+    DECK_SSN_RE.test(cleaned) ||
+    DECK_CARD_RE.test(cleaned) ||
+    PG_UNSAFE_RE.test(cleaned)
+  );
+}
+
+function scrubPgValue(val: unknown, depth = 0): unknown {
+  if (depth > 4) return null;
+  if (typeof val === "string") {
+    return val.replace(PG_UNSAFE_GLOBAL_RE, "[PG]");
+  }
+  if (Array.isArray(val)) {
+    return val.map((item) => scrubPgValue(item, depth + 1));
+  }
+  if (isPlainObject(val)) {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(val)) {
+      out[key] = scrubPgValue(val[key], depth + 1);
+    }
+    return out;
+  }
+  return val;
+}
+
+function sanitizeCustomDeck(
+  raw: unknown,
+  byHost: string
+): { ok: true; deck: InjectedCustomDeck } | { ok: false; code: string; message: string } {
+  if (!isPlainObject(raw)) {
+    return { ok: false, code: "invalid_deck", message: "Custom deck must be a JSON object." };
+  }
+  let encodedLen = 0;
+  try {
+    encodedLen = new TextEncoder().encode(JSON.stringify(raw)).byteLength;
+  } catch {
+    return { ok: false, code: "invalid_deck", message: "Custom deck could not be encoded." };
+  }
+  if (encodedLen > MAX_CUSTOM_DECK_BYTES) {
+    return { ok: false, code: "payload_too_large", message: "Custom deck exceeds 16 KB limit." };
+  }
+
+  const rawName = String(raw.deckName ?? raw.name ?? "Custom Host Deck");
+  const deckName = cleanDeckText(rawName, 64) || "Custom Host Deck";
+  if (isDeckTextUnsafeOrPii(rawName, deckName)) {
+    return { ok: false, code: "unsafe_deck_content", message: "Custom deck contains blocked PII or unsafe language." };
+  }
+
+  const cleanList = (src: unknown, maxItems: number, maxLen: number): { ok: true; items: string[] } | { ok: false } => {
+    if (!Array.isArray(src)) return { ok: true, items: [] };
+    const out: string[] = [];
+    for (const item of src) {
+      if (out.length >= maxItems) break;
+      if (typeof item !== "string") continue;
+      const cleaned = cleanDeckText(item, maxLen);
+      if (cleaned.length < 2) continue;
+      if (isDeckTextUnsafeOrPii(item, cleaned)) return { ok: false };
+      out.push(cleaned);
+    }
+    return { ok: true, items: out };
+  };
+
+  const witRes = cleanList(raw.witPrompts, 30, 140);
+  const hotRes = cleanList(raw.hotTakes, 30, 160);
+  const mlRes = cleanList(raw.mostLikely, 30, 140);
+  const drawRes = cleanList(raw.drawWords, 40, 40);
+  const catRes = cleanList(raw.categories, 30, 64);
+  if (!witRes.ok || !hotRes.ok || !mlRes.ok || !drawRes.ok || !catRes.ok) {
+    return { ok: false, code: "unsafe_deck_content", message: "Custom deck contains blocked PII or unsafe language." };
+  }
+
+  const dilemmas: InjectedDilemma[] = [];
+  if (Array.isArray(raw.dilemmas)) {
+    for (const item of raw.dilemmas) {
+      if (dilemmas.length >= 30) break;
+      if (!isPlainObject(item)) continue;
+      const rawA = String(item.a ?? item.optionA ?? "");
+      const rawB = String(item.b ?? item.optionB ?? "");
+      const rawP = String(item.prompt ?? "");
+      const a = cleanDeckText(rawA, 96);
+      const b = cleanDeckText(rawB, 96);
+      const prompt = cleanDeckText(rawP, 140);
+      if (!a || !b) continue;
+      if (isDeckTextUnsafeOrPii(rawA, a) || isDeckTextUnsafeOrPii(rawB, b) || (rawP && isDeckTextUnsafeOrPii(rawP, prompt))) {
+        return { ok: false, code: "unsafe_deck_content", message: "Custom deck contains blocked PII or unsafe language." };
+      }
+      dilemmas.push(prompt ? { a, b, prompt } : { a, b });
+    }
+  }
+
+  const wordPairs: InjectedWordPair[] = [];
+  if (Array.isArray(raw.wordPairs)) {
+    for (const item of raw.wordPairs) {
+      if (wordPairs.length >= 30) break;
+      if (!isPlainObject(item)) continue;
+      const rawCat = String(item.category ?? "Custom");
+      const rawMaj = String(item.majority ?? item.a ?? "");
+      const rawDec = String(item.decoy ?? item.b ?? "");
+      const category = cleanDeckText(rawCat, 36) || "Custom";
+      const majority = cleanDeckText(rawMaj, 48);
+      const decoy = cleanDeckText(rawDec, 48);
+      if (!majority || !decoy) continue;
+      if (
+        isDeckTextUnsafeOrPii(rawCat, category) ||
+        isDeckTextUnsafeOrPii(rawMaj, majority) ||
+        isDeckTextUnsafeOrPii(rawDec, decoy)
+      ) {
+        return { ok: false, code: "unsafe_deck_content", message: "Custom deck contains blocked PII or unsafe language." };
+      }
+      const majCluesRes = cleanList(item.majClues, 3, 64);
+      const decCluesRes = cleanList(item.decClues, 3, 64);
+      if (!majCluesRes.ok || !decCluesRes.ok) {
+        return { ok: false, code: "unsafe_deck_content", message: "Custom deck contains blocked PII or unsafe language." };
+      }
+      wordPairs.push({
+        category,
+        majority,
+        decoy,
+        majClues: majCluesRes.items.length ? majCluesRes.items : ["Custom clue"],
+        decClues: decCluesRes.items.length ? decCluesRes.items : ["Decoy clue"],
+      });
+    }
+  }
+
+  const totalCount =
+    witRes.items.length +
+    dilemmas.length +
+    hotRes.items.length +
+    mlRes.items.length +
+    wordPairs.length +
+    drawRes.items.length +
+    catRes.items.length;
+  if (totalCount === 0) {
+    return { ok: false, code: "invalid_deck", message: "Provide at least one playable card in the custom deck." };
+  }
+
+  return {
+    ok: true,
+    deck: {
+      deckName,
+      witPrompts: witRes.items,
+      dilemmas,
+      hotTakes: hotRes.items,
+      mostLikely: mlRes.items,
+      wordPairs,
+      drawWords: drawRes.items,
+      categories: catRes.items,
+      injectedAt: Date.now(),
+      byHost,
+    },
+  };
+}
+
+function cryptoShuffle<T>(arr: T[]): T[] {
+  const copy = arr.slice();
+  if (copy.length <= 1) return copy;
+  const rand = new Uint32Array(copy.length);
+  globalThis.crypto.getRandomValues(rand);
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = rand[i] % (i + 1);
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
 
 const VALID_ROLES = new Set<RoomRole>(["host", "player", "tv", "audience"]);
 const VALID_SOUNDBOARD_CLIPS = new Set<string>(["rimshot", "crickets", "gavel", "gasp", "airhorn", "tada"]);
@@ -264,6 +546,12 @@ export class PartyRoomDO {
         tokens: isPlainObject(existing.tokens) ? (existing.tokens as Record<string, string>) : {},
         lastStageSync: existing.lastStageSync ?? null,
         hostDisconnectedAt: typeof existing.hostDisconnectedAt === "number" ? existing.hostDisconnectedAt : null,
+        weekendUntil: typeof existing.weekendUntil === "number" && Number.isFinite(existing.weekendUntil) ? existing.weekendUntil : 0,
+        customDeck: isPlainObject(existing.customDeck) ? (existing.customDeck as unknown as InjectedCustomDeck) : null,
+        hostQueue: isPlainObject(existing.hostQueue) ? (existing.hostQueue as unknown as HostNightQueue) : null,
+        hostControls: isPlainObject(existing.hostControls)
+          ? { ...defaultHostControls(), ...(existing.hostControls as Partial<HostControlsState>) }
+          : defaultHostControls(),
         updatedAt: existing.updatedAt ?? Date.now(),
       };
     }
@@ -279,6 +567,10 @@ export class PartyRoomDO {
       tokens: {},
       lastStageSync: null,
       hostDisconnectedAt: null,
+      weekendUntil: 0,
+      customDeck: null,
+      hostQueue: null,
+      hostControls: defaultHostControls(),
       updatedAt: Date.now(),
     };
   }
@@ -340,6 +632,11 @@ export class PartyRoomDO {
     ws.serializeAttachment(att);
   }
 
+  private isHostWithValidWeekendPass(att: Attachment, room: RoomSnapshot, now = Date.now()): boolean {
+    if (!att.isHost || inferRole(att) !== "host") return false;
+    return typeof room.weekendUntil === "number" && room.weekendUntil > now;
+  }
+
   private promoteNextHost(room: RoomSnapshot, preferPlayerId?: string): boolean {
     const candidate =
       (preferPlayerId
@@ -352,6 +649,8 @@ export class PartyRoomDO {
       p.isHost = nextIsHost;
       p.role = nextIsHost ? "host" : "player";
     }
+    let nextWeekendUntil = 0;
+    const now = Date.now();
     for (const s of this.ctx.getWebSockets()) {
       const sAtt = s.deserializeAttachment() as Attachment | null;
       if (!sAtt) continue;
@@ -359,8 +658,12 @@ export class PartyRoomDO {
       const nextIsHost = sAtt.playerId === candidate.id;
       sAtt.isHost = nextIsHost;
       sAtt.role = nextIsHost ? "host" : "player";
+      if (nextIsHost && typeof sAtt.weekendUntil === "number" && sAtt.weekendUntil > now) {
+        nextWeekendUntil = Math.max(nextWeekendUntil, sAtt.weekendUntil);
+      }
       s.serializeAttachment(sAtt);
     }
+    room.weekendUntil = nextWeekendUntil;
     room.hostDisconnectedAt = null;
     return true;
   }
@@ -394,6 +697,10 @@ export class PartyRoomDO {
       connected: p.connected !== false,
     }));
 
+    const now = Date.now();
+    const weekendActive = typeof room.weekendUntil === "number" && room.weekendUntil > now;
+    const weekendUntilOut = weekendActive ? room.weekendUntil : 0;
+
     for (const ws of sockets) {
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att) continue;
@@ -413,6 +720,11 @@ export class PartyRoomDO {
         tvCount: liveTv,
         voteState: room.voteState,
         audiencePoll: room.audiencePoll,
+        weekendActive,
+        weekendUntil: weekendUntilOut,
+        customDeck: room.customDeck,
+        hostQueue: room.hostQueue,
+        hostControls: room.hostControls,
         publicView,
         privateView,
       });
@@ -428,10 +740,13 @@ export class PartyRoomDO {
     avatarIdx: number,
     options: { allowAudience?: boolean } = {}
   ): { ok: true; role: RoomRole; autoSeatedAudience: boolean } | { ok: false; message: string } {
-    const hasPass = this.ctx.getWebSockets().some(socket => {
-      const host = socket.deserializeAttachment() as Attachment | null;
-      return host?.isHost && (host.weekendUntil || 0) > Date.now();
-    });
+    const now = Date.now();
+    const hasPass =
+      (typeof room.weekendUntil === "number" && room.weekendUntil > now) ||
+      this.ctx.getWebSockets().some((socket) => {
+        const host = socket.deserializeAttachment() as Attachment | null;
+        return host?.isHost && (host.weekendUntil || 0) > now;
+      });
     const maxPlayers = hasPass ? MAX_PLAYERS_HOST_PASS : MAX_PLAYERS_FREE;
     const allowAudience = options.allowAudience !== false;
     let role: RoomRole = requestedRole;
@@ -521,6 +836,10 @@ export class PartyRoomDO {
 
     att.name = cleanName;
     att.avatarIdx = avatarIdx;
+    // Server-side pass anchor: ONLY update room.weekendUntil from an authenticated host socket's attachment.
+    if (att.isHost && typeof att.weekendUntil === "number" && att.weekendUntil > Date.now()) {
+      room.weekendUntil = Math.max(room.weekendUntil || 0, att.weekendUntil);
+    }
     ws.serializeAttachment(att);
     room.tvCount = this.countLiveTv();
     return { ok: true, role: att.role, autoSeatedAudience: false };
@@ -638,6 +957,8 @@ export class PartyRoomDO {
     }
 
     await this.saveRoom(room);
+    const welcomeNow = Date.now();
+    const welcomePassActive = typeof room.weekendUntil === "number" && room.weekendUntil > welcomeNow;
     safeSend(server, {
       type: "welcome",
       selfId: att.playerId,
@@ -645,6 +966,11 @@ export class PartyRoomDO {
       reconnectToken,
       autoSeatedAudience: seated.autoSeatedAudience,
       roomCode: room.roomCode,
+      weekendActive: welcomePassActive,
+      weekendUntil: welcomePassActive ? room.weekendUntil : 0,
+      customDeck: room.customDeck,
+      hostQueue: room.hostQueue,
+      hostControls: room.hostControls,
     });
     this.broadcast(room);
 
@@ -819,7 +1145,10 @@ export class PartyRoomDO {
         safeSend(ws, { type: "error", code: "payload_too_large", message: "Controller payload exceeds 16 KB limit." });
         return;
       }
-      const cleanPayload = sanitizePayloadValue(rawPayload) as Record<string, unknown>;
+      const rawCleanPayload = sanitizePayloadValue(rawPayload) as Record<string, unknown>;
+      const cleanPayload = room.hostControls?.pgLock
+        ? (scrubPgValue(rawCleanPayload) as Record<string, unknown>)
+        : rawCleanPayload;
       const packet = {
         type: "controller_input",
         gameId,
@@ -1031,6 +1360,235 @@ export class PartyRoomDO {
           safeSend(s, payload);
         }
       }
+      return;
+    }
+
+    if (msgType === "inject_custom_deck") {
+      if (!att.isHost || inferRole(att) !== "host") {
+        safeSend(ws, { type: "error", code: "host_only", message: "Only the host can inject a custom deck." });
+        return;
+      }
+      if (!this.isHostWithValidWeekendPass(att, room)) {
+        safeSend(ws, {
+          type: "error",
+          code: "weekend_pass_required",
+          message: "An active Weekend Pass is required to push custom decks live.",
+        });
+        return;
+      }
+      if (msg.clear === true) {
+        room.customDeck = null;
+        await this.saveRoom(room);
+        this.broadcastAll({ type: "custom_deck_sync", customDeck: null, ts: Date.now() });
+        this.broadcast(room);
+        return;
+      }
+      const sanitized = sanitizeCustomDeck(msg.deck, att.playerId);
+      if (!sanitized.ok) {
+        safeSend(ws, { type: "error", code: sanitized.code, message: sanitized.message });
+        return;
+      }
+      room.customDeck = sanitized.deck;
+      await this.saveRoom(room);
+      this.broadcastAll({ type: "custom_deck_sync", customDeck: room.customDeck, ts: Date.now() });
+      this.broadcast(room);
+      return;
+    }
+
+    if (msgType === "host_queue_advance") {
+      if (!att.isHost || inferRole(att) !== "host") {
+        safeSend(ws, { type: "error", code: "host_only", message: "Only the host can manage the 3-Act night queue." });
+        return;
+      }
+      if (!this.isHostWithValidWeekendPass(att, room)) {
+        safeSend(ws, {
+          type: "error",
+          code: "weekend_pass_required",
+          message: "An active Weekend Pass is required for the 3-Act night queue.",
+        });
+        return;
+      }
+      const queueAction = cleanActionName(msg.action || "next") || "next";
+      if (queueAction === "clear") {
+        room.hostQueue = null;
+        await this.saveRoom(room);
+        this.broadcastAll({ type: "host_queue_sync", hostQueue: null, ts: Date.now() });
+        this.broadcast(room);
+        return;
+      }
+      if (queueAction === "set") {
+        const rawActs = Array.isArray(msg.acts) ? msg.acts : [];
+        if (rawActs.length < 1 || rawActs.length > 3) {
+          safeSend(ws, { type: "error", code: "invalid_queue", message: "Provide 1 to 3 acts for the night queue." });
+          return;
+        }
+        const acts: HostQueueAct[] = [];
+        for (let i = 0; i < rawActs.length; i++) {
+          const item = rawActs[i];
+          const slugRaw = typeof item === "string" ? item : isPlainObject(item) ? String(item.slug ?? "") : "";
+          const slug = resolveSlugAlias(cleanShortText(slugRaw, 48));
+          const def = getGameBySlug(slug);
+          if (!def) {
+            safeSend(ws, { type: "error", code: "invalid_game", message: `Unknown game slug: ${slug}` });
+            return;
+          }
+          const defaultLabel = i === 0 ? "Act 1 · Warmup" : i === 1 ? "Act 2 · Main Show" : "Act 3 · Finale";
+          const label =
+            isPlainObject(item) && typeof item.label === "string"
+              ? cleanDeckText(item.label, 36) || defaultLabel
+              : defaultLabel;
+          acts.push({ act: i + 1, label, slug, name: def.name });
+        }
+        room.hostQueue = { acts, currentIndex: 0, updatedAt: Date.now() };
+        if (msg.launchNow === true) {
+          room.gameSlug = acts[0].slug;
+          room.voteState = null;
+          room.state = null;
+          room.lastStageSync = null;
+        }
+        await this.saveRoom(room);
+        this.broadcastAll({ type: "host_queue_sync", hostQueue: room.hostQueue, ts: Date.now() });
+        if (msg.launchNow === true) {
+          this.emitGameSwitch(room, acts[0].slug, att.playerId, "host");
+        }
+        this.broadcast(room);
+        return;
+      }
+      if (!room.hostQueue || !Array.isArray(room.hostQueue.acts) || room.hostQueue.acts.length === 0) {
+        safeSend(ws, { type: "error", code: "no_queue", message: "No 3-Act night queue configured." });
+        return;
+      }
+      const nextIdx =
+        queueAction === "jump" && typeof msg.index === "number" && Number.isInteger(msg.index)
+          ? Math.max(0, Math.min(room.hostQueue.acts.length - 1, msg.index))
+          : (room.hostQueue.currentIndex + 1) % room.hostQueue.acts.length;
+      const targetAct = room.hostQueue.acts[nextIdx];
+      room.hostQueue.currentIndex = nextIdx;
+      room.hostQueue.updatedAt = Date.now();
+      room.gameSlug = targetAct.slug;
+      room.voteState = null;
+      room.state = null;
+      room.lastStageSync = null;
+      await this.saveRoom(room);
+      this.broadcastAll({ type: "host_queue_sync", hostQueue: room.hostQueue, ts: Date.now() });
+      this.emitGameSwitch(room, targetAct.slug, att.playerId, "host");
+      this.broadcast(room);
+      return;
+    }
+
+    if (msgType === "host_control") {
+      if (!att.isHost || inferRole(att) !== "host") {
+        safeSend(ws, { type: "error", code: "host_only", message: "Only the host can use the Host Control Deck." });
+        return;
+      }
+      if (!this.isHostWithValidWeekendPass(att, room)) {
+        safeSend(ws, {
+          type: "error",
+          code: "weekend_pass_required",
+          message: "An active Weekend Pass is required for Host Control Deck actions.",
+        });
+        return;
+      }
+      const action = cleanActionName(msg.action);
+      const now = Date.now();
+      if (action === "timer_boost") {
+        const deltaRaw = Number(msg.deltaSec ?? 0);
+        const deltaSec = Number.isFinite(deltaRaw) && deltaRaw > 0 ? Math.max(5, Math.min(60, Math.round(deltaRaw))) : 0;
+        const paused = typeof msg.paused === "boolean" ? msg.paused : room.hostControls.timerPaused;
+        const skipRound = msg.skipRound === true;
+        room.hostControls.timerPaused = paused;
+        room.hostControls.timerBoostSeq += 1;
+        room.hostControls.timerBoostDeltaSec = deltaSec;
+        room.hostControls.updatedAt = now;
+        await this.saveRoom(room);
+        this.broadcastAll({
+          type: "host_control",
+          action: "timer_boost",
+          deltaSec,
+          paused,
+          skipRound,
+          seq: room.hostControls.timerBoostSeq,
+          hostControls: room.hostControls,
+          ts: now,
+        });
+        return;
+      }
+      if (action === "shuffle_teams") {
+        const countRaw = Number(msg.teamCount ?? 2);
+        const teamCount = Number.isInteger(countRaw) ? Math.max(2, Math.min(4, countRaw)) : 2;
+        const shuffled = cryptoShuffle(room.players.map((p) => ({ id: p.id, name: p.name })));
+        const teams: SyncedTeam[] = TEAM_PRESETS.slice(0, teamCount).map((preset) => ({
+          id: preset.id,
+          name: preset.name,
+          crest: preset.crest,
+          color: preset.color,
+          members: [],
+        }));
+        for (let i = 0; i < shuffled.length; i++) {
+          teams[i % teamCount].members.push(shuffled[i]);
+        }
+        room.hostControls.teams = teams;
+        room.hostControls.updatedAt = now;
+        await this.saveRoom(room);
+        this.broadcastAll({
+          type: "host_control",
+          action: "shuffle_teams",
+          teams,
+          hostControls: room.hostControls,
+          ts: now,
+        });
+        this.broadcast(room);
+        return;
+      }
+      if (action === "clear_teams") {
+        room.hostControls.teams = null;
+        room.hostControls.updatedAt = now;
+        await this.saveRoom(room);
+        this.broadcastAll({
+          type: "host_control",
+          action: "clear_teams",
+          teams: null,
+          hostControls: room.hostControls,
+          ts: now,
+        });
+        this.broadcast(room);
+        return;
+      }
+      if (action === "pg_lock") {
+        const enabled = Boolean(msg.enabled);
+        room.hostControls.pgLock = enabled;
+        room.hostControls.updatedAt = now;
+        await this.saveRoom(room);
+        this.broadcastAll({
+          type: "host_control",
+          action: "pg_lock",
+          enabled,
+          hostControls: room.hostControls,
+          ts: now,
+        });
+        this.broadcast(room);
+        return;
+      }
+      if (action === "stage_style") {
+        const adFreeStage = Boolean(msg.adFreeStage);
+        const rawCrest = typeof msg.gazetteCrest === "string" ? msg.gazetteCrest.trim() : "";
+        const gazetteCrest = VALID_CRESTS.has(rawCrest) ? rawCrest : room.hostControls.gazetteCrest;
+        room.hostControls.adFreeStage = adFreeStage;
+        room.hostControls.gazetteCrest = gazetteCrest;
+        room.hostControls.updatedAt = now;
+        await this.saveRoom(room);
+        this.broadcastAll({
+          type: "host_control",
+          action: "stage_style",
+          adFreeStage,
+          gazetteCrest,
+          hostControls: room.hostControls,
+          ts: now,
+        });
+        this.broadcast(room);
+        return;
+      }
+      safeSend(ws, { type: "error", code: "invalid_action", message: "Unknown host_control action." });
       return;
     }
 
