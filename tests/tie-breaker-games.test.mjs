@@ -109,7 +109,7 @@ test('tie-breaker page redirects cleanly, renders SSR SEO + JSON-LD + links + pr
   assert.equal((await load('/tie-breaker-games-for-adults/extra')).status, 404);
 });
 
-test('static assets, OG SVG, sitemap (264), llms.txt and contextual internal links are wired', async () => {
+test('static assets, OG SVG, sitemap (265), llms.txt and contextual internal links are wired', async () => {
   for (const path of ['/css/tie-breaker.css?v=1', '/js/tie-breaker.js?v=1', '/js/tie-breaker-engine.js']) {
     const res = await load(path);
     assert.equal(res.status, 200, path);
@@ -120,7 +120,7 @@ test('static assets, OG SVG, sitemap (264), llms.txt and contextual internal lin
 
   const sitemapXml = await (await load('/sitemap.xml')).text();
   const locs = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 264, `Expected sitemap count 264 (263 -> 264), got ${locs.length}`);
+  assert.equal(locs.length, 265, `Expected sitemap count 265 (264 -> 265), got ${locs.length}`);
   assert.ok(locs.includes(`${origin}/tie-breaker-games-for-adults/`));
 
   assert.match(await (await load('/llms.txt')).text(), /https:\/\/couchlobby\.com\/tie-breaker-games-for-adults\//);

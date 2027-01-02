@@ -182,6 +182,20 @@ function inspect(path, html) {
       '@type': 'Question', name: clean(item.childNodes.find(n => n.tagName === 'summary')),
       acceptedAnswer: { '@type': 'Answer', text: clean(item.childNodes.find(n => n.tagName === 'p')) },
     })), 'FAQ schema must match visible copy')
+  } else if (path === '/free-browser-party-games/') {
+    const app = schema('WebApplication')
+    assert.ok(app, 'Missing WebApplication schema')
+    assert.equal(app.url, origin + path)
+    assert.equal(app.offers?.price, '0')
+    assert.equal('aggregateRating' in app, false, 'Must not emit fake aggregateRating')
+    assert.equal(schema('BreadcrumbList')?.itemListElement?.length, 3)
+    assert.equal(schema('FAQPage')?.url, origin + path)
+    const items = tags('details')
+    assert.equal(items.length, 6, 'Expected six visible FAQs')
+    assert.deepEqual(schema('FAQPage')?.mainEntity, items.map(item => ({
+      '@type': 'Question', name: clean(item.childNodes.find(n => n.tagName === 'summary')),
+      acceptedAnswer: { '@type': 'Answer', text: clean(item.childNodes.find(n => n.tagName === 'p')) },
+    })), 'FAQ schema must match visible copy')
   } else if (path === '/tie-breaker-games-for-adults/') {
     assert.equal(schema('WebPage')?.url, origin + path)
     assert.equal(schema('BreadcrumbList')?.itemListElement?.length, 3)
@@ -228,7 +242,7 @@ function inspect(path, html) {
 const paths = sitemap(await read('/sitemap.xml', 'application/xml'))
 const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
-  '/collections', '/guides', '/icebreaker-wheel/', '/bracket-generator/', '/game-night-room-planner/', '/tie-breaker-games-for-adults/', '/pricing', '/vs-jackbox/', '/vs-gartic-phone/', '/vs-skribbl/',
+  '/collections', '/guides', '/icebreaker-wheel/', '/bracket-generator/', '/game-night-room-planner/', '/free-browser-party-games/', '/tie-breaker-games-for-adults/', '/pricing', '/vs-jackbox/', '/vs-gartic-phone/', '/vs-skribbl/',
   '/help/', '/for-remote-teams/', '/methodology/', '/embed/icebreaker/',
   '/privacy', '/terms', '/about',
   ...guides.guides.map(g => '/guides/' + g.slug), ...[...games.keys()].flatMap(p => [p, p + '/rules']),
@@ -264,7 +278,7 @@ console.log(`Static reach: ${depths.size}/${paths.size}, maximum depth ${Math.ma
 for (const [path, from] of links) {
   if (!paths.has(path)) assert.equal((await load(path)).status, 200, `Broken link from ${from} to ${path}`)
 }
-for (const path of ['/not-a-couchlobby-game', '/unknown/deep/path', '/missing/rules', '/guides/missing', '/collections/missing', '/vs-jackbox/extra', '/vs-gartic-phone/extra', '/vs-skribbl/extra', '/game-night-room-planner/extra', '/tie-breaker-games-for-adults/extra', '/js/missing.js?v=1']) {
+for (const path of ['/not-a-couchlobby-game', '/unknown/deep/path', '/missing/rules', '/guides/missing', '/collections/missing', '/vs-jackbox/extra', '/vs-gartic-phone/extra', '/vs-skribbl/extra', '/game-night-room-planner/extra', '/free-browser-party-games/extra', '/tie-breaker-games-for-adults/extra', '/js/missing.js?v=1']) {
   assert.equal((await load(path)).status, 404, `Soft 404 at ${path}`)
 }
 const llms = await read('/llms.txt', 'text/plain')

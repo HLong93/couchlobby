@@ -461,6 +461,7 @@ export function renderTieBreakerPage(origin: string, searchParams?: URLSearchPar
     <nav class="tb-related" aria-label="More hosting tools and guides">
       <h2>More Hosting Tools &amp; Guides</h2>
       <div class="tb-related-links">
+        <a href="/free-browser-party-games/">Stay-Home &amp; Zoom Game Picker</a>
         <a href="/guides/icebreaker-games-for-adults">16 Icebreaker Games for Adults</a>
         <a href="/icebreaker-wheel/">90-Second Icebreaker Wheel</a>
         <a href="/bracket-generator/">Tournament Bracket Generator</a>

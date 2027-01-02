@@ -5,6 +5,7 @@
 ## Choose a game
 
 - [Lobby](https://couchlobby.com/): Browse games or start a room. Guests can play without installing an app.
+- [Free Browser Party Games Picker](https://couchlobby.com/free-browser-party-games/): Pick zero-download browser party games for 2–4, 5–8, or 9+ players on a couch, Zoom call, or one phone (100% free core play up to 16 players; optional $4.99 one-time 72h Weekend Pass).
 - [Collections](https://couchlobby.com/collections): Choose by group size, device or occasion.
 - [Hosting guides](https://couchlobby.com/guides): Plan in-person and remote sessions.
 - [Icebreaker Wheel](https://couchlobby.com/icebreaker-wheel/): Run three questions in 90 seconds by sharing a screen or pasting questions into chat.
