@@ -408,6 +408,7 @@ export function renderRoomPlannerPage(
     <nav class="rp-related" aria-label="More hosting tools">
       <h2>More party planning tools</h2>
       <div class="rp-related-links">
+        <a href="/free-browser-party-games/">Instant stay-home &amp; Zoom game picker</a>
         <a href="/party-games-for-large-groups/">Large group party guide (8–20+)</a>
         <a href="/bracket-generator/">Tournament bracket generator</a>
         <a href="/icebreaker-wheel/">90-second icebreaker wheel</a>

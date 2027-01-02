@@ -57,6 +57,7 @@ test('www.couchlobby.com (URL and Host header) forces https://couchlobby.com acr
     '/party-games-for-4-players/',
     '/icebreaker-wheel/',
     '/game-night-room-planner/',
+    '/free-browser-party-games/',
     '/tie-breaker-games-for-adults/',
     '/vs-jackbox/',
     '/vs-gartic-phone/',
@@ -188,7 +189,7 @@ test('high-intent routing: /bracket-board above-the-fold CTA -> /bracket-generat
   assert.ok(miniRulesHtml.includes('href="/guides/daily-brain-puzzles-hub"'))
 })
 
-test('all 26 target collection & guide pages (and all 264 sitemap pages) have >= 2 static BFS inbound links', async () => {
+test('all 26 target collection & guide pages (and all 265 sitemap pages) have >= 2 static BFS inbound links', async () => {
   const target26 = [
     '/collections/two-player-games',
     '/collections/discord-games',
@@ -254,10 +255,10 @@ test('all 26 target collection & guide pages (and all 264 sitemap pages) have >=
   assert.deepEqual(singleOrZero, [], `Found sitemap pages with < 2 inbound links: ${singleOrZero.join(', ')}`)
 })
 
-test('sitemap.xml has 100% lastmod coverage (264/264) and redundant public/indexnow-key.txt is removed', async () => {
+test('sitemap.xml has 100% lastmod coverage (265/265) and redundant public/indexnow-key.txt is removed', async () => {
   const xml = await (await load('/sitemap.xml')).text()
   const entries = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)]
-  assert.equal(entries.length, 264, `Expected 264 sitemap entries, got ${entries.length}`)
+  assert.equal(entries.length, 265, `Expected 265 sitemap entries, got ${entries.length}`)
   let withLastmod = 0
   for (const [, block] of entries) {
     const match = block.match(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/)

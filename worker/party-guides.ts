@@ -167,6 +167,7 @@ export function partyPage(guide: typeof partyGuides[number], origin: string, req
         <a href="/${game.slug}/rules">Read the rules</a></article>`).join('')}</div></section>
     <section class="party-plan"><h2>${guide.heading}</h2>${guide.steps.map(([title, text]) => `<h3>${title}</h3><p>${text}</p>`).join('')}</section>
     ${guide.path === '/party-games-for-large-groups/' ? '<p><a href="/game-night-room-planner/">Need exact room splits for 17–32 players? Use the Party Game Room Capacity Planner →</a></p>' : ''}
+    ${guide.path === '/zoom-party-games/' || guide.path === '/party-games-for-6-to-10-players/' ? '<p><a href="/free-browser-party-games/">Want an instant 2–4, 5–8, or 9+ stay-home &amp; Zoom game picker? Open the Free Browser Party Games Picker →</a></p>' : ''}
     ${relatedResources[guide.path] ? `<p class="party-related">Related playbooks: ${relatedResources[guide.path].map(([href, label]) => `<a href="${href}">${label}</a>`).join(' · ')}</p>` : ''}
     <p><a href="/pricing">Weekend Party Pass</a> · $4.99 for 72 hours · No auto-renewal.</p>
     <nav aria-label="More party guides">${partyGuides.filter(other => other !== guide).map(other => `<a href="${other.path}">${other.label} →</a>`).join(' ')}</nav>
