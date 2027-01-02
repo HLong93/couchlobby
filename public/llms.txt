@@ -8,6 +8,7 @@
 - [Collections](https://couchlobby.com/collections): Choose by group size, device or occasion.
 - [Hosting guides](https://couchlobby.com/guides): Plan in-person and remote sessions.
 - [Icebreaker Wheel](https://couchlobby.com/icebreaker-wheel/): Run three questions in 90 seconds by sharing a screen or pasting questions into chat.
+- [Tie-Breaker Games for Adults](https://couchlobby.com/tie-breaker-games-for-adults/): Draw a 60-second zero-install tie-breaker duel for 2–16 adults, launch free Word Mole, Trivia, or Icebreaker Wheel rounds, and grab the 10-round host cheat sheet.
 - [Party Game Room Capacity Planner](https://couchlobby.com/game-night-room-planner/): Calculate free split rooms (up to 16 active players per room) vs optional $4.99 72-hour Weekend Party Pass single rooms (17–32 players) across all 100 CouchLobby games.
 - [Tournament Bracket Generator](https://couchlobby.com/bracket-generator/): Build 4, 8, 16, or 32-team single-elimination brackets in your browser with seed shuffling, URL sharing, and PNG/text export.
 - [CouchLobby vs Gartic Phone](https://couchlobby.com/vs-gartic-phone/): Compare Gartic Phone with CouchLobby’s free drawing rounds (Sketch Relay, Quick Sketch), non-drawer pivots (Word Mole, Mind Dial), and one-phone pass-and-play.
