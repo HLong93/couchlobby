@@ -207,6 +207,7 @@ header .nav-links a.cta:hover {
 .pass-stub small {
   color: rgba(255, 248, 236, 0.80);
   font: 600 0.88rem "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: 0;
 }
 
 .pass-stub p {
@@ -761,5 +762,122 @@ header .nav-links a.cta:hover {
   .pivot-preset,
   .pivot-option span {
     transition: none;
+  }
+}
+
+/* Skribbl.io comparison sections — Grand Game Salon palette */
+.host-actions a.sk-cta-primary,
+.host-actions a.sk-cta-primary:hover {
+  display: inline-flex;
+  align-items: center;
+  background: var(--cta-bg);
+  color: #FFFDF8;
+  border: 1px solid rgba(255, 226, 204, 0.28);
+  box-shadow: var(--cta-shadow);
+  text-decoration: none;
+}
+
+.host-actions button.sk-room-btn {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px -8px rgba(24, 19, 31, 0.14);
+}
+
+.host-actions button.sk-room-btn:hover {
+  border-color: var(--brass);
+  filter: none;
+}
+
+.sk-micro {
+  margin-top: 12px;
+}
+
+.sk-pain-grid {
+  list-style: none;
+  margin: 18px 0 8px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sk-pain-card {
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--brass);
+  border-radius: 16px;
+}
+
+.sk-pain-card h3 {
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  font-size: 1.08rem;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+
+.sk-pain-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.52;
+  color: var(--muted);
+}
+
+.sk-lineup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0 8px;
+}
+
+.sk-decision-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 8px;
+}
+
+.sk-decision-card {
+  padding: 18px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.sk-decision-card.is-couchlobby {
+  border-color: var(--brass-edge);
+  border-top: 3px solid #165D45;
+  background: var(--col-cl);
+}
+
+.sk-decision-card h3 {
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  font-size: 1.16rem;
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+
+.sk-decision-card ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.sk-decision-card.is-couchlobby li {
+  color: var(--ink);
+}
+
+@media (max-width: 48rem) {
+  .sk-pain-grid,
+  .sk-lineup-grid,
+  .sk-decision-grid {
+    grid-template-columns: 1fr;
   }
 }

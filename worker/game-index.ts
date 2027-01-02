@@ -75,7 +75,7 @@ export function lobbyIndex(): string {
     <nav aria-label="Party guides by group">${partyGuides.map(guide => `<a href="${guide.path}">${escapeHtml(guide.title)}</a>`).join(' · ')}</nav>
     <nav aria-label="More party games">${moreGames.map(link).join(' · ')}</nav>
     </div>
-    <nav aria-label="Hosting and support"><a href="/help/">Help center</a> · <a href="/vs-jackbox/">CouchLobby vs Jackbox</a> · <a href="/vs-gartic-phone/">CouchLobby vs Gartic Phone</a> · <a href="/pricing">Host Pass</a> · <a href="/about">About</a></nav>
+    <nav aria-label="Hosting and support"><a href="/help/">Help center</a> · <a href="/vs-jackbox/">CouchLobby vs Jackbox</a> · <a href="/vs-gartic-phone/">CouchLobby vs Gartic Phone</a> · <a href="/vs-skribbl/">CouchLobby vs Skribbl.io</a> · <a href="/pricing">Host Pass</a> · <a href="/about">About</a></nav>
   </article>`;
 }
 
