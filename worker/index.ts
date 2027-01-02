@@ -1885,7 +1885,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     const wave1bNoSlash = findWave1bPageNoSlash(url.pathname);
     if (wave1bNoSlash) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
-        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
       }
       return Response.redirect(origin + wave1bNoSlash.path + url.search, 308);
     }

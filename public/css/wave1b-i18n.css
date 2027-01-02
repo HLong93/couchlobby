@@ -1,5 +1,6 @@
 /* Wave-1B localized commercial subpages + native AI Party Pack widget (Midnight Velvet + warm brass). */
 :root {
+  color-scheme: dark;
   --w1b-bg: #120d1b;
   --w1b-surface: #1b1428;
   --w1b-surface-hi: #241b35;
@@ -154,6 +155,9 @@
 .w1b-btn-primary:hover { background: var(--w1b-gold-hi); color: var(--w1b-bg); }
 
 .w1b-btn-ghost {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -163,10 +167,13 @@
   border: 1px solid var(--w1b-line-strong);
   color: var(--w1b-ivory);
   text-decoration: none;
-  font-weight: 700;
-  font-size: 0.95rem;
+  font: 700 0.95rem var(--w1b-sans);
 }
-.w1b-btn-ghost:hover { border-color: var(--w1b-gold); color: var(--w1b-gold); }
+.w1b-btn-ghost:hover {
+  border-color: var(--w1b-gold);
+  background: rgba(244, 195, 92, 0.1);
+  color: var(--w1b-gold);
+}
 
 .w1b-lang-note {
   margin: 18px 0 0;
@@ -189,14 +196,22 @@
   color: var(--w1b-muted);
 }
 
-.w1b-table-wrap { overflow-x: auto; margin: 16px 0; }
+.w1b-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 16px 0;
+}
 .w1b-table {
   width: 100%;
+  min-width: 580px;
   border-collapse: collapse;
   background: var(--w1b-surface);
   border: 1px solid var(--w1b-line);
   border-radius: 16px;
   overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .w1b-table caption {
   text-align: left;
@@ -367,6 +382,7 @@
 }
 .w1b-ai-presets-label { font-size: 0.86rem; font-weight: 700; color: var(--w1b-gold); }
 .w1b-ai-preset-btn {
+  appearance: none;
   cursor: pointer;
   padding: 7px 14px;
   border-radius: 999px;
@@ -440,6 +456,7 @@
   margin-bottom: 16px;
 }
 .w1b-ai-tab {
+  appearance: none;
   cursor: pointer;
   padding: 8px 14px;
   border-radius: 999px;

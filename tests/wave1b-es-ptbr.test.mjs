@@ -129,6 +129,10 @@ test('Wave-1B subpages enforce 308 no-slash redirects, deliberate POST room laun
     assert.equal(redir.status, 308, `Expected 308 on ${noSlash}`)
     assert.equal(redir.headers.get('location'), `${origin}${path}?utm_source=ig`)
 
+    const noSlashPost = await load(noSlash, { method: 'POST' })
+    assert.equal(noSlashPost.status, 405, `POST ${noSlash}`)
+    assert.equal(noSlashPost.headers.get('allow'), 'GET, HEAD', `Allow header on POST ${noSlash}`)
+
     const head = await load(path, { method: 'HEAD' })
     assert.equal(head.status, 200, `HEAD ${path}`)
     assert.equal(await head.text(), '')
@@ -142,6 +146,7 @@ test('Wave-1B subpages enforce 308 no-slash redirects, deliberate POST room laun
 
     const put = await load(path, { method: 'PUT' })
     assert.equal(put.status, 405, `PUT ${path}`)
+    assert.equal(put.headers.get('allow'), 'GET, HEAD, POST', `Allow header on PUT ${path}`)
 
     const extra = await load(path + 'extra')
     assert.equal(extra.status, 404, `Expected 404 on ${path}extra`)
@@ -157,6 +162,19 @@ test('Wave-1B subpages enforce 308 no-slash redirects, deliberate POST room laun
   const widgetJs = readFileSync(new URL('../public/js/localized-ai-pack.js', import.meta.url), 'utf8')
   assert.match(widgetJs, /form\.addEventListener\('submit'/)
   assert.doesNotMatch(widgetJs, /DOMContentLoaded[\s\S]*fetch\(['"]\/api\/ai-party-pack/)
+
+  // Regression guard (HLO-1575): prevent UA light/dark ButtonFace on <button class="w1b-btn-ghost">
+  // and prevent mid-word breaks inside narrow mobile comparison tables.
+  const wave1bCss = readFileSync(new URL('../public/css/wave1b-i18n.css', import.meta.url), 'utf8')
+  const rootBlock = wave1bCss.match(/:root\s*\{[\s\S]*?\}/)?.[0] || ''
+  assert.match(rootBlock, /color-scheme:\s*dark\s*;/, ':root must declare color-scheme: dark')
+  const ghostBlock = wave1bCss.match(/\.w1b-btn-ghost\s*\{[\s\S]*?\}/)?.[0] || ''
+  assert.match(ghostBlock, /appearance:\s*none\s*;/, '.w1b-btn-ghost must set appearance: none')
+  assert.match(ghostBlock, /background:\s*transparent\s*;/, '.w1b-btn-ghost must set explicit background: transparent')
+  assert.match(ghostBlock, /cursor:\s*pointer\s*;/, '.w1b-btn-ghost must set cursor: pointer')
+  const tableBlock = wave1bCss.match(/\.w1b-table\s*\{[\s\S]*?\}/)?.[0] || ''
+  assert.match(tableBlock, /overflow-wrap:\s*break-word\s*;/, '.w1b-table must avoid overflow-wrap: anywhere mid-word splits')
+  assert.match(tableBlock, /min-width:\s*\d+px\s*;/, '.w1b-table must declare a min-width inside .w1b-table-wrap')
 })
 
 test('POST /api/ai-party-pack supports locale es & pt-BR with native deterministic fallback, preserved English JSON keys, and leakage/safety guards', async () => {
