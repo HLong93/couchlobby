@@ -10,7 +10,8 @@ async function read(path, type) {
   const response = await load(path)
   assert.equal(response.status, 200, `${path}: HTTP ${response.status}`)
   assert.equal(response.headers.get('content-type')?.split(';')[0], type, `${path}: content type`)
-  if (path === '/llms.txt') assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8')
+  if (path === '/llms.txt' || path === '/llms-full.txt') assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8')
+  if (path === '/pricing.md') assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8')
   assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /\b(noindex|none)\b/i, path)
   return response.text()
 }
@@ -143,6 +144,17 @@ function inspect(path, html) {
   }
   if (path === '/') {
     assert.ok(schema('WebSite') && schema('Organization') && schema('ItemList'), 'Missing lobby schemas')
+    const orgSchema = schema('Organization')
+    assert.equal(orgSchema['@id'], origin + '/#organization')
+    assert.ok(Array.isArray(orgSchema.sameAs) && orgSchema.sameAs.length >= 7, 'Organization missing verified sameAs links')
+    assert.ok(orgSchema.sameAs.includes('https://www.pinterest.com/jamiehubuilds/'), 'Organization missing canonical Pinterest profile')
+    assert.ok(!orgSchema.sameAs.some(u => /hlongwebstudio/i.test(u)), 'Legacy Pinterest handle must not appear in sameAs')
+    assert.equal(orgSchema.founder?.['@type'], 'Person')
+    assert.equal(orgSchema.founder?.name, 'Jamie Hu')
+    assert.equal(orgSchema.founder?.alternateName, '@jamiehubuilds')
+    assert.ok(Array.isArray(orgSchema.founder?.sameAs) && orgSchema.founder.sameAs.length >= 6, 'Founder missing verified sameAs links')
+    assert.equal(orgSchema.parentOrganization?.['@type'], 'Organization')
+    assert.equal(orgSchema.parentOrganization?.name, 'HLong Studio')
     const appSchema = blocks.find(b => Array.isArray(b['@type']) && b['@type'].includes('VideoGame') && b['@type'].includes('WebApplication'))
     assert.ok(appSchema, 'Missing co-typed ["VideoGame", "WebApplication"] homepage schema')
     assert.equal(appSchema.name, 'CouchLobby')
@@ -292,6 +304,28 @@ for (const bot of ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity
       `${bot}: public page blocked: ${path}`)
   }
 }
+const llmsFull = await read('/llms-full.txt', 'text/plain')
+assert.match(llmsFull, /^# CouchLobby\b/)
+assert.ok(llmsFull.length >= 400, 'llms-full.txt too short')
+for (const requiredUrl of [
+  `${origin}/vs-skribbl/`,
+  `${origin}/vs-gartic-phone/`,
+  `${origin}/tie-breaker-games-for-adults/`,
+  `${origin}/game-night-room-planner/`,
+  `${origin}/bracket-generator/`,
+  'https://www.pinterest.com/jamiehubuilds/',
+]) {
+  assert.ok(llmsFull.includes(requiredUrl), `llms-full.txt missing ${requiredUrl}`)
+}
+assert.doesNotMatch(llmsFull, /www\.couchlobby\.com|hlongwebstudio/i, 'llms-full.txt must not leak www.couchlobby.com or legacy Pinterest handle')
+
+const pricingMd = await read('/pricing.md', 'text/markdown')
+assert.match(pricingMd, /^# Pricing — CouchLobby \(couchlobby\.com\)/)
+assert.ok(pricingMd.includes('$4.99 USD one-time for 72 hours'))
+assert.ok(pricingMd.includes('16 active players'))
+assert.ok(pricingMd.includes('17–32 active players'))
+assert.ok(pricingMd.includes('proposals, not purchasable plans'))
+
 const indexNow = await read('/9b3d7f1a5e8c2046d9a1b7e3c5f8024e.txt', 'text/plain')
 assert.equal(indexNow, '9b3d7f1a5e8c2046d9a1b7e3c5f8024e')
-console.log(`SEO gate passed: ${paths.size} sitemap pages, ${games.size} games and rules, ${links.size} internal targets, 404s, llms.txt, robots.txt and IndexNow.`)
+console.log(`SEO gate passed: ${paths.size} sitemap pages, ${games.size} games and rules, ${links.size} internal targets, 404s, llms.txt, llms-full.txt, pricing.md, robots.txt and IndexNow.`)

@@ -6,7 +6,7 @@ import worker from '../worker/index.ts'
 
 export const origin = 'https://couchlobby.com'
 const root = fileURLToPath(new URL('../public/', import.meta.url))
-const types = { '.html': 'text/html', '.txt': 'text/plain', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' }
+const types = { '.html': 'text/html', '.txt': 'text/plain', '.md': 'text/markdown', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' }
 const ASSETS = {
   async fetch(request) {
     const path = new URL(request.url).pathname
