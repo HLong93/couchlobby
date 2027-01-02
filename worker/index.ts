@@ -1258,8 +1258,8 @@ function renderJackboxComparison(origin: string): string {
         <aside class="pass-stub" aria-label="Optional host upgrade">
           <strong>Weekend Party Pass</strong>
           <div class="price">$4.99 <small> / 72 hours</small></div>
-          <p>Optional, paid once. No renewal.</p>
-          <div>Up to 32 active players in a new room. Up to 16 for free.</div>
+          <p>Optional, paid once. Host-only, no renewal.</p>
+          <div>Push custom/AI inside-joke decks live to phones, open the Host Control Deck, and host up to 32 active players (16 stay free).</div>
         </aside>
       </div>
       <table>
@@ -1268,11 +1268,45 @@ function renderJackboxComparison(origin: string): string {
         <tbody><tr><th colspan="2" scope="rowgroup">Before the first round</th></tr>
           <tr><td>Host and guests open browsers. No game download. Guests enter the room code.</td><td>One host typically buys and installs a pack. Guests usually join at jackbox.tv on phones and watch the shared screen.</td></tr></tbody>
         <tbody><tr><th colspan="2" scope="rowgroup">What you pay for</th></tr>
-          <tr><td>100 original games are free. The optional pass expands room capacity for one event weekend.</td><td>Buy a pack once and replay the included titles. Other generations are sold separately or in bundles. Prices vary by store and platform.</td></tr></tbody>
+          <tr><td>100 original games are free (up to 16 players). Optional $4.99 pass (72h) adds live custom/AI deck push, Host Control Deck, PG lock, and 17–32 player rooms on supported games.</td><td>Buy a pack once and replay the included titles (typically 5 games per pack). Other generations are sold separately or in bundles. Prices vary by store and platform.</td></tr></tbody>
         <tbody><tr><th colspan="2" scope="rowgroup">On Zoom or Microsoft Teams</th></tr>
           <tr><td>Keep the call open for conversation. Share the public host view if needed, never a private clue.</td><td>Share the main game window and audio. Guests need to follow the presentation while using their browser controllers.</td></tr></tbody>
       </table>
       <p class="card-meta">For pack setup, see <a href="https://www.jackboxgames.com/how-to-play">Jackbox’s official instructions</a>. Check the chosen title for device and player limits.</p>
+
+      <section class="sk-cross-strip" aria-labelledby="jbSkribblStrip">
+        <div class="sk-cross-head">
+          <div>
+            <div class="kicker">Also comparing free browser drawing sites?</div>
+            <h2 id="jbSkribblStrip">Where Skribbl.io fits alongside Jackbox &amp; CouchLobby</h2>
+          </div>
+          <a class="sk-cross-link" href="${vsSkribblPath}">Full CouchLobby vs Skribbl.io guide &rarr;</a>
+        </div>
+        <div class="sk-cross-grid">
+          <div class="sk-cross-item">
+            <strong>Price &amp; ads</strong>
+            <p>Jackbox charges ~$24.99–$34.99 per 5-game pack; Skribbl.io is free with display ads; CouchLobby keeps 100 games &amp; 16-player rooms free with an optional $4.99 one-time 72h Weekend Pass (ad-free TV stage).</p>
+          </div>
+          <div class="sk-cross-item">
+            <strong>Whole-night variety</strong>
+            <p>Skribbl.io runs one guess-the-drawing loop; Jackbox packs bundle 5 set titles; CouchLobby lets your crew jump from drawing to word bluffing, trivia, and courtroom roasts in one browser.</p>
+          </div>
+          <div class="sk-cross-item">
+            <strong>Inside jokes &amp; host tools</strong>
+            <p>Skribbl.io uses a manual comma-separated word list; CouchLobby deals a 15-card custom inside-joke pack free on one screen—or pushes it live to every phone with the Host Control Deck.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="studio-anchor-card" aria-labelledby="jbStudioAnchor">
+        <div class="studio-anchor-copy">
+          <div class="kicker">Zero-prep custom icebreaker</div>
+          <h2 id="jbStudioAnchor">Build a 15-card custom inside-joke pack in 10 seconds</h2>
+          <p>Type up to five PG inside jokes in the AI Custom Party Pack Studio to preview Trivia, Split Dilemma, and Hot-Take Court free on one screen—or push the deck live to every phone with Weekend Pass ($4.99 once / 72h).</p>
+        </div>
+        <a class="cta cta-gold-inline" href="/#clAiPartyPackStudio">Build Custom AI Pack &rarr;</a>
+      </section>
+
       <h2>Eight people, ten minutes, one practice round</h2>
       <p>Try <a href="/word-mole/rules">Word Mole</a>. Send the room code in the meeting chat, then ask everyone to read their clue in private. Take turns giving a hint without saying the word. Vote on who was bluffing. If screen sharing is restricted, test one guest’s setup before inviting the rest.</p>
       <p>Prefer a vote to a bluff? Browse <a href="/collections/zoom-office-icebreakers">short games for video calls</a>.</p>
@@ -1281,8 +1315,8 @@ function renderJackboxComparison(origin: string): string {
       <h2>Start with the free room</h2>
       <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features. Planning a free browser drawing night instead? See <a href="${vsGarticPhonePath}">CouchLobby vs Gartic Phone</a> or <a href="${vsSkribblPath}">CouchLobby vs Skribbl.io</a>.</p>
       ${actions}
-      <p class="card-meta disclosure">CouchLobby publishes this independent comparison. Jackbox and The Jackbox Party Pack are trademarks of Jackbox Games, Inc., used here only to identify the products being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by or endorsed by Jackbox Games. Other marks belong to their respective owners.</p>
-    </article></main>`, { stylesheet: "/css/compare.css?v=1" });
+      <p class="card-meta disclosure">CouchLobby publishes this independent comparison. Jackbox and The Jackbox Party Pack are trademarks of Jackbox Games, Inc., used here only to identify the products being compared (nominative fair use). Skribbl.io and other marks belong to their respective owners. CouchLobby is not affiliated with, sponsored by or endorsed by Jackbox Games or skribbl.io.</p>
+    </article></main>`, { stylesheet: "/css/compare.css?v=3" });
 }
 
 function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" | "terms"): string {
@@ -1306,25 +1340,30 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
   if (kind === "pricing") {
     return pageLayout(
       "Host Pass Pricing — CouchLobby",
-      "All 100 games and 8 daily puzzles stay free forever. The optional Weekend Party Pass costs $4.99 for 72 hours.",
+      "Free Forever for 100 games and 16-player rooms. Optional $4.99 one-time 72h Weekend Host Pass unlocks live custom/AI deck push, Host Control Deck, PG lock, and 17–32 player rooms.",
       `${origin}/pricing`,
       og,
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
       `<link rel="stylesheet" href="/css/fonts.css?v=15">
-       <link rel="stylesheet" href="/css/weekend-pass.css?v=3">
+       <link rel="stylesheet" href="/css/weekend-pass.css?v=4">
        <main class="pass-pricing">
-       <p class="lead">All 100 games, 8 daily puzzles, and rooms for up to 16 active players (including the host) stay free.</p>
+       <p class="lead">All 100 games, 8 daily puzzles, and rooms for up to 16 active players (including the host) stay free forever.</p>
        <div class="card-grid">
          <section class="card card-popular" id="weekend-pass" aria-labelledby="weekend-title">
            <div>
              <h1 id="weekend-title">Weekend Party Pass</h1>
              <p class="price">$4.99 <span>/ 72 hours</span></p>
-             <p>Hosting 17–32 active players (including the host)? Start a new live room with a 72-hour pass.</p>
-             <ul><li>Up to 32 active players in a new room (including the host)</li><li>Ad-free lobby, TV stage, seasonal prompts &amp; Gazette crest</li></ul>
+             <p>Upgrade your host screen — for 6-friend game nights or 17–32 active players (including the host) in a new live room.</p>
+             <ul>
+               <li>Push custom &amp; AI inside-joke decks live to every phone</li>
+               <li>Host Control Deck: 3-Act queue, timer boost, teams &amp; PG lock</li>
+               <li>Up to 32 active players in a new room (including the host)</li>
+               <li>Ad-free lobby, TV stage &amp; custom Gazette host crest</li>
+             </ul>
            </div>
            <div class="pass-stub">
              <strong>One-Time Payment · No Auto-Renewal · Instant Room Unlock</strong>
-             <p class="card-meta">Sign in with Google, pay via Waffo, and use the same browser after checkout.</p>
+             <p class="card-meta">Sign in with Google, pay via Waffo, and use the same browser after checkout. Only the host pays.</p>
              <a class="cta" href="/?pass=weekend">Open Weekend Party Pass — $4.99</a>
              <p class="card-meta">Applies to new rooms opened after confirmation (up to 32 active players including the host; rooms up to 16 stay free).</p>
            </div>
@@ -1338,8 +1377,92 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
          </div>
        </details>
        </main>
+       <section class="pricing-extended" aria-label="Free Forever vs Weekend Host Pass and four-way competitor comparison">
+         <div class="tier-compare-grid">
+           <article class="tier-panel tier-panel-free">
+             <div class="tier-kicker">Always $0 · No card needed</div>
+             <h2>Free Forever</h2>
+             <p class="tier-sub">100 games · 8 daily puzzles · up to 16 active players</p>
+             <ul class="tier-list">
+               <li>All 100 original browser party games &amp; 8 daily puzzles</li>
+               <li>Live multi-device rooms up to 16 active players (including host)</li>
+               <li>Free 15-card AI Party Pack preview &amp; printable host pack</li>
+               <li>Local Deck Studio, Eyes-Up Bell, zero downloads &amp; zero guest accounts</li>
+             </ul>
+             <div class="tier-actions">
+               <a class="tier-free-cta" href="/" data-pricing-free-cta="1">Keep hosting up to 16 players free &rarr;</a>
+               <a class="tier-preview-link" href="/#clAiPartyPackStudio">Try a free 15-card custom pack preview first</a>
+             </div>
+           </article>
+           <article class="tier-panel tier-panel-pass">
+             <div class="tier-kicker">Optional Host Upgrade · $4.99 once / 72h</div>
+             <h2>Weekend Host Pass · 4 Host Superpowers</h2>
+             <p class="tier-sub">Only the host pays · No subscription or auto-renewal</p>
+             <ul class="tier-list">
+               <li><strong>1. Push Custom &amp; AI Jokes to Phones:</strong> Inject your 15-card AI inside-joke pack or Deck Studio prompts live to every connected phone.</li>
+               <li><strong>2. Host Control Deck:</strong> 3-Act Night Queue (keep 1 room code), Eyes-Up Bell + +30s/pause/skip timer, 2–4 team shuffler, and Office-Safe PG Lock.</li>
+               <li><strong>3. 17–32 Crowd Capacity:</strong> Open new live rooms for 17–32 active players (including host) on supported games.</li>
+               <li><strong>4. Ad-Free TV Stage &amp; Gazette Crest:</strong> Clean living-room TV or Zoom share with your custom host seal.</li>
+             </ul>
+             <ul class="tier-trust-notes">
+               <li><strong>Delivery:</strong> Unlocks in the purchasing browser for 72 hours after payment confirms; applies to new Weekend rooms.</li>
+               <li><strong>Pricing &amp; Privacy:</strong> One payment of $4.99 USD before tax (no renewal). Use playful non-PII inside jokes; guests join via 4-character code with zero signup.</li>
+             </ul>
+           </article>
+         </div>
+
+         <div class="pricing-comp-block">
+           <div class="tier-kicker">Honest 4-way host comparison</div>
+           <h2>CouchLobby vs. Jackbox vs. Skribbl.io vs. Gartic Phone</h2>
+           <p class="pricing-comp-lead">Compare public pricing, setup friction, active player limits, and custom inside-joke hosting across the four main browser &amp; living-room party picks.</p>
+           <div class="pricing-comp-table-wrap">
+             <table class="pricing-comp-table">
+               <thead>
+                 <tr>
+                   <th scope="col">Platform</th>
+                   <th scope="col">Price &amp; setup</th>
+                   <th scope="col">Game variety</th>
+                   <th scope="col">Active players</th>
+                   <th scope="col">Custom jokes &amp; host deck</th>
+                 </tr>
+               </thead>
+               <tbody>
+                 <tr class="is-couchlobby">
+                   <th scope="row">CouchLobby</th>
+                   <td data-label="Price &amp; setup">100 games $0; optional $4.99 once (72h). Zero download.</td>
+                   <td data-label="Game variety">100 multi-genre games + 8 daily puzzles</td>
+                   <td data-label="Active players">Up to 16 free; up to 32 with pass (supported games)</td>
+                   <td data-label="Custom jokes &amp; host deck">Live custom/AI 15-card phone push + Host Control Deck &amp; PG lock</td>
+                 </tr>
+                 <tr>
+                   <th scope="row"><a href="/vs-jackbox/">Jackbox Party Packs</a></th>
+                   <td data-label="Price &amp; setup">~$24.99–$34.99/pack; host installs on PC/console</td>
+                   <td data-label="Game variety">5 games per pack (more packs sold separately)</td>
+                   <td data-label="Active players">Typically 3–8 active (+ audience on select titles)</td>
+                   <td data-label="Custom jokes &amp; host deck">Manual web custom episodes on select titles; built-in pause/family mode</td>
+                 </tr>
+                 <tr>
+                   <th scope="row"><a href="${vsSkribblPath}">Skribbl.io</a></th>
+                   <td data-label="Price &amp; setup">$0 browser play (display ads)</td>
+                   <td data-label="Game variety">Single guess-the-drawing game</td>
+                   <td data-label="Active players">Private rooms up to ~12–16</td>
+                   <td data-label="Custom jokes &amp; host deck">Manual comma-separated custom word list only</td>
+                 </tr>
+                 <tr>
+                   <th scope="row"><a href="${vsGarticPhonePath}">Gartic Phone</a></th>
+                   <td data-label="Price &amp; setup">$0 browser play (ad-supported)</td>
+                   <td data-label="Game variety">Telephone drawing-chain modes only</td>
+                   <td data-label="Active players">4–50 (long drawing turns at high counts)</td>
+                   <td data-label="Custom jokes &amp; host deck">Opening sentence prompts; no multi-game host control deck</td>
+                 </tr>
+               </tbody>
+             </table>
+           </div>
+           <p class="pricing-trademark-note">Independent comparison published by CouchLobby using publicly available product facts. Jackbox (Jackbox Games, Inc.), Skribbl.io, and Gartic Phone (Onrizon) are trademarks of their respective owners (nominative fair use). CouchLobby is not affiliated with or endorsed by them.</p>
+         </div>
+       </section>
        <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="${vsGarticPhonePath}">Compare CouchLobby and Gartic Phone</a> · <a class="cl-inline-link" href="${vsSkribblPath}">Compare CouchLobby and Skribbl.io</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
-       <script src="/js/weekend-funnel.js?v=1"></script>`
+       <script src="/js/weekend-funnel.js?v=2"></script>`
     );
   }
   if (kind === "privacy") {
@@ -1871,7 +1994,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
       const page = renderGarticPhoneComparison(origin);
       return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/home.svg`, page.schema, page.body, {
-        stylesheet: "/css/compare.css?v=2",
+        stylesheet: "/css/compare.css?v=3",
         moduleScript: "/js/vs-gartic-phone.js?v=1",
       }));
     }
@@ -1889,7 +2012,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       }
       const page = renderSkribblComparison(origin);
       return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/home.svg`, page.schema, page.body, {
-        stylesheet: "/css/compare.css?v=2",
+        stylesheet: "/css/compare.css?v=3",
       }));
     }
 

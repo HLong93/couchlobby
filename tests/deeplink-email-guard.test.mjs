@@ -80,7 +80,7 @@ test('email form starts safely disabled against click and implicit Enter submit 
   assert.match(btnTag, /\bdisabled\b/, 'Submit button must start disabled until JS binds')
   assert.match(indexHtml, /getElementById\('clEmailGuideForm'\)[\s\S]*addEventListener\('submit'[\s\S]*data-email-ready/, 'Inline capture guard must block early implicit submit')
   assert.match(indexHtml, /\/js\/email-report\.js\?v=3/, 'email-report.js cache version bumped')
-  assert.match(indexHtml, /\/js\/lobby\.js\?v=23/, 'lobby.js cache version bumped')
+  assert.match(indexHtml, /\/js\/lobby\.js\?v=24/, 'lobby.js cache version bumped')
   assert.match(indexHtml, /\/css\/design-system\.css\?v=22/, 'design-system.css cache version bumped')
 })
 

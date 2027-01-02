@@ -659,10 +659,10 @@ test('reset invalidates pending deals and enables the next submission', async ()
 })
 
 test('homepage links AI Custom Party Pack assets, Worker serves them immutably, and client fallback covers all 4 presets', async () => {
-  assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=2/)
-  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=5/)
+  assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=3/)
+  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=6/)
 
-  for (const assetPath of ['/css/ai-party-pack.css?v=2', '/js/ai-party-pack.js?v=5']) {
+  for (const assetPath of ['/css/ai-party-pack.css?v=3', '/js/ai-party-pack.js?v=6']) {
     const res = await load(assetPath)
     assert.equal(res.status, 200, assetPath)
     assert.match(res.headers.get('cache-control') || '', /immutable/, assetPath)

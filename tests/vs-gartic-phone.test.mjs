@@ -19,7 +19,7 @@ test('/vs-gartic-phone/ is discoverable, canonical, Battlecard-12 accurate, and 
   // Single H1, canonical, stylesheet, module script, version stamp
   assert.equal((source.match(/<h1\b/gi) || []).length, 1);
   assert.match(source, /<link rel="canonical" href="https:\/\/couchlobby\.com\/vs-gartic-phone\/" \/>/);
-  assert.match(source, /href="\/css\/compare\.css\?v=2"/);
+  assert.match(source, /href="\/css\/compare\.css\?v=3"/);
   assert.match(source, /<script type="module" src="\/js\/vs-gartic-phone\.js\?v=1"><\/script>/);
   assert.match(source, /<html\b[^>]*data-shipsite-version-id="ver_cl_b2"/);
   assert.doesNotMatch(source, /noindex/i);
@@ -55,7 +55,7 @@ test('/vs-gartic-phone/ is discoverable, canonical, Battlecard-12 accurate, and 
   assert.match(await (await load('/llms.txt')).text(), /https:\/\/couchlobby\.com\/vs-gartic-phone\//);
 
   // Static assets resolve cleanly
-  assert.equal((await load('/css/compare.css?v=2')).status, 200);
+  assert.equal((await load('/css/compare.css?v=3')).status, 200);
   assert.equal((await load('/js/vs-gartic-phone.js?v=1')).status, 200);
   assert.equal((await load('/js/vs-gartic-pivot.js')).status, 200);
 

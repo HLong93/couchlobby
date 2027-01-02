@@ -60,7 +60,146 @@
     'Couples & Close Friends'
   ];
 
-  var PLAYER_PILLS = [4, 8, 10, 12, 20, 32];
+  var PLAYER_PILLS = [4, 8, 10, 12, 16, 17, 20, 32, 33];
+  var LIVE_ROOM_FREE_CAP = 16;
+  var LIVE_ROOM_PASS_CAP = 32;
+
+  // Exact games-registry.ts mirror for live-synced & custom-deck-compatible games
+  var REGISTRY_LIVE_GAMES = [
+    { slug: 'split-dilemma', name: 'Split Dilemma', minPlayers: 2, maxPlayers: 20, engine: 'E02', deckCompatible: true },
+    { slug: 'hot-take-court', name: 'Hot-Take Court', minPlayers: 3, maxPlayers: 16, engine: 'E02', deckCompatible: true },
+    { slug: 'most-likely-deck', name: 'Most Likely Deck', minPlayers: 3, maxPlayers: 16, engine: 'E02', deckCompatible: true },
+    { slug: 'wit-duel', name: 'Wit Duel', minPlayers: 3, maxPlayers: 12, engine: 'E02', deckCompatible: true },
+    { slug: 'word-mole', name: 'Word Mole', minPlayers: 3, maxPlayers: 12, engine: 'E01', deckCompatible: true },
+    { slug: 'quick-sketch', name: 'Quick Sketch', minPlayers: 2, maxPlayers: 12, engine: 'E03', deckCompatible: true },
+    { slug: 'sketch-relay', name: 'Sketch Relay', minPlayers: 4, maxPlayers: 12, engine: 'E03', deckCompatible: true },
+    { slug: 'bluffopedia', name: 'Bluffopedia', minPlayers: 3, maxPlayers: 10, engine: 'E02', deckCompatible: false },
+    { slug: 'mind-dial', name: 'Mind Dial', minPlayers: 2, maxPlayers: 16, engine: 'E04', deckCompatible: false },
+    { slug: 'majority-mind', name: 'Majority Mind', minPlayers: 4, maxPlayers: 16, engine: 'E04', deckCompatible: false },
+    { slug: 'relay-trivia', name: 'Relay Trivia', minPlayers: 4, maxPlayers: 20, engine: 'E05', deckCompatible: false },
+    { slug: 'flash-buzzer', name: 'Flash Buzzer', minPlayers: 2, maxPlayers: 50, engine: 'E05', deckCompatible: false },
+    { slug: 'choice-wheel', name: 'Choice Wheel', minPlayers: 1, maxPlayers: 50, engine: 'E10', deckCompatible: false }
+  ];
+
+  var TARGET_GAME_SLUGS = [
+    'split-dilemma', 'hot-take-court', 'most-likely-deck', 'wit-duel',
+    'word-mole', 'quick-sketch', 'relay-trivia', 'flash-buzzer', 'choice-wheel'
+  ];
+
+  function resolveRegistryCatalog(overrideGames) {
+    var source = Array.isArray(overrideGames) && overrideGames.length
+      ? overrideGames
+      : (global.CL_HOST_BRIDGE && typeof global.CL_HOST_BRIDGE.getGames === 'function' && global.CL_HOST_BRIDGE.getGames().length)
+        ? global.CL_HOST_BRIDGE.getGames()
+        : (global.CL_BOOT_DATA && Array.isArray(global.CL_BOOT_DATA.games) && global.CL_BOOT_DATA.games.length)
+          ? global.CL_BOOT_DATA.games
+          : null;
+    if (!source) return REGISTRY_LIVE_GAMES.slice();
+    var liveMeta = {};
+    REGISTRY_LIVE_GAMES.forEach(function (item) { liveMeta[item.slug] = item; });
+    var out = [];
+    for (var i = 0; i < source.length; i++) {
+      var g = source[i];
+      if (!g || !g.slug || !liveMeta[g.slug]) continue;
+      out.push({
+        slug: g.slug,
+        name: g.name || liveMeta[g.slug].name,
+        minPlayers: Number(g.minPlayers) || liveMeta[g.slug].minPlayers,
+        maxPlayers: Number(g.maxPlayers) || liveMeta[g.slug].maxPlayers,
+        engine: g.engine || liveMeta[g.slug].engine,
+        deckCompatible: Boolean(liveMeta[g.slug].deckCompatible)
+      });
+    }
+    return out.length ? out : REGISTRY_LIVE_GAMES.slice();
+  }
+
+  function evaluatePushCapacity(playerCount, selectedSlug, overrideGames) {
+    var parsed = parseInt(playerCount, 10);
+    var count = Number.isFinite(parsed) && parsed >= 2 ? parsed : 8;
+    var catalog = resolveRegistryCatalog(overrideGames);
+    var slug = selectedSlug || 'split-dilemma';
+    var selectedGame = null;
+    for (var i = 0; i < catalog.length; i++) {
+      if (catalog[i].slug === slug) { selectedGame = catalog[i]; break; }
+    }
+    if (!selectedGame && Array.isArray(overrideGames)) {
+      for (var j = 0; j < overrideGames.length; j++) {
+        if (overrideGames[j] && overrideGames[j].slug === slug) {
+          selectedGame = {
+            slug: overrideGames[j].slug,
+            name: overrideGames[j].name || slug,
+            minPlayers: Number(overrideGames[j].minPlayers) || 2,
+            maxPlayers: Number(overrideGames[j].maxPlayers) || 16,
+            engine: overrideGames[j].engine || 'E02',
+            deckCompatible: false
+          };
+          break;
+        }
+      }
+    }
+    if (!selectedGame) selectedGame = catalog[0];
+
+    if (count > LIVE_ROOM_PASS_CAP) {
+      return {
+        playerCount: count,
+        tier: 'split_rooms',
+        includesCrowdAddon: false,
+        recommendWeekendPass: false,
+        selectedGame: selectedGame,
+        selectedGameFits: false,
+        recommendedGames: [],
+        promptCopy: '33+ players exceeds the 32-player single live room limit. Split into 2+ free rooms (up to 16 players each) or play this 15-card pack free on one shared screen with Copy Printable Pack.',
+        capWarning: 'No single CouchLobby live room seats ' + count + ' active players (max 32 on supported games). Use 2+ free rooms of up to 16 players each, or print/cast on one screen.'
+      };
+    }
+
+    var recommended = catalog
+      .filter(function (g) { return g.minPlayers <= count && count <= g.maxPlayers; })
+      .sort(function (a, b) {
+        if (a.deckCompatible !== b.deckCompatible) return a.deckCompatible ? -1 : 1;
+        return a.maxPlayers - b.maxPlayers;
+      })
+      .map(function (g) {
+        return {
+          slug: g.slug,
+          name: g.name,
+          minPlayers: g.minPlayers,
+          maxPlayers: g.maxPlayers,
+          effectiveRoomMax: Math.min(g.maxPlayers, LIVE_ROOM_PASS_CAP),
+          deckCompatible: Boolean(g.deckCompatible)
+        };
+      });
+
+    var fitsSelected = Boolean(selectedGame && selectedGame.minPlayers <= count && count <= selectedGame.maxPlayers);
+    var isCrowdTier = count > LIVE_ROOM_FREE_CAP;
+    var baseCopy = 'Want every guest to vote on these 15 custom cards from their own phone? Push this deck live + unlock Host Control Deck with Weekend Pass — $4.99 once (72h).';
+    var promptCopy = isCrowdTier
+      ? baseCopy + ' Includes 17–32 player live room capacity (on supported games).'
+      : baseCopy;
+
+    var capWarning = '';
+    if (selectedGame && !fitsSelected) {
+      if (count > selectedGame.maxPlayers) {
+        capWarning = selectedGame.name + ' supports up to ' + selectedGame.maxPlayers + ' active players — not ' + count + '. Switch to a supported game below or split into smaller rooms.';
+      } else {
+        capWarning = selectedGame.name + ' requires at least ' + selectedGame.minPlayers + ' players. Pick a game below that seats ' + count + '.';
+      }
+    } else if (count > 20 && selectedGame && !selectedGame.deckCompatible) {
+      capWarning = 'Custom 15-card voting games cap at 20 players (Split Dilemma); for ' + count + ' players in one Weekend room, run ' + selectedGame.name + ' (up to 32 live seats) or split into 2 free rooms of 16.';
+    }
+
+    return {
+      playerCount: count,
+      tier: isCrowdTier ? 'weekend_crowd' : 'free_room',
+      includesCrowdAddon: isCrowdTier,
+      recommendWeekendPass: true,
+      selectedGame: selectedGame,
+      selectedGameFits: fitsSelected,
+      recommendedGames: recommended,
+      promptCopy: promptCopy,
+      capWarning: capWarning
+    };
+  }
 
   var TONE_OPTIONS = [
     { id: 'cozy-pg', label: 'Cozy PG', hint: 'Warm & affectionate' },
@@ -431,6 +570,7 @@
     insideJokes: initialPreset.insideJokes.slice(),
     jokeDraft: '',
     playerCount: initialPreset.playerCount,
+    selectedGameSlug: 'split-dilemma',
     tone: initialPreset.tone,
     mode: 'deterministic',
     deal: createDeal(initialPreset),
@@ -443,7 +583,8 @@
     loading: false,
     statusText: '',
     statusTone: '',
-    requestSeq: 0
+    requestSeq: 0,
+    pushImpressionTracked: false
   };
 
   var studioEl = null;
@@ -563,7 +704,7 @@
       occasion: occasion,
       groupVibe: groupVibe,
       insideJokes: state.insideJokes.slice(0, 5),
-      playerCount: Math.max(2, Math.min(32, parseInt(state.playerCount, 10) || 8)),
+      playerCount: Math.max(2, Math.min(LIVE_ROOM_PASS_CAP, parseInt(state.playerCount, 10) || 8)),
       tone: state.tone
     };
 
@@ -839,6 +980,83 @@
     );
   }
 
+  function hasActiveWeekendPass() {
+    var live = global.CL_LIVE;
+    if (live && typeof live.hasWeekendPass === 'function' && live.hasWeekendPass()) return true;
+    if (global.CL_V10 && typeof global.CL_V10.weekendActive === 'function' && global.CL_V10.weekendActive()) return true;
+    return false;
+  }
+
+  function renderPushBridgeHtml() {
+    var cap = evaluatePushCapacity(state.playerCount, state.selectedGameSlug);
+    var passActive = hasActiveWeekendPass();
+    var catalog = resolveRegistryCatalog();
+    var selectable = TARGET_GAME_SLUGS.map(function (slug) {
+      for (var i = 0; i < catalog.length; i++) {
+        if (catalog[i].slug === slug) return catalog[i];
+      }
+      return null;
+    }).filter(Boolean);
+    var recHtml = cap.recommendedGames.length
+      ? '<div class="cl-ai-bridge-fits">' +
+          '<span class="cl-ai-bridge-fits-lbl">Fits ' + cap.playerCount + ' players (registry-verified):</span>' +
+          '<div class="cl-ai-bridge-chips">' +
+            cap.recommendedGames.slice(0, 5).map(function (g) {
+              var active = g.slug === state.selectedGameSlug;
+              var range = g.minPlayers + '–' + g.effectiveRoomMax;
+              return '<button type="button" class="cl-ai-pill ' + (active ? 'is-active' : '') + '" data-ai-target-game="' + esc(g.slug) + '">' + esc(g.name) + ' (' + esc(range) + ')</button>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    var ctaBlock = '';
+    if (cap.tier === 'split_rooms') {
+      ctaBlock =
+        '<div class="cl-ai-bridge-actions">' +
+          '<button type="button" class="cl-ai-bridge-free-btn" data-ai-copy-pack="1" data-ai-bridge-free="1">Copy Printable Pack (Play Free on 1 Screen)</button>' +
+        '</div>';
+    } else if (passActive) {
+      ctaBlock =
+        '<div class="cl-ai-bridge-actions">' +
+          '<button type="button" class="cl-ai-bridge-cta" data-ai-push-live="1">Push 15-Card Deck to Live Room</button>' +
+          '<button type="button" class="cl-ai-bridge-free-btn" data-ai-copy-pack="1" data-ai-bridge-free="1">Copy Printable Pack (Free 1-Screen)</button>' +
+        '</div>';
+    } else {
+      ctaBlock =
+        '<div class="cl-ai-bridge-actions">' +
+          '<button type="button" class="cl-ai-bridge-cta" data-ai-unlock-pass="1">Unlock Weekend Host Pass — $4.99 once (72h)</button>' +
+          '<button type="button" class="cl-ai-bridge-free-btn" data-ai-copy-pack="1" data-ai-bridge-free="1">Copy Printable Pack (Free 1-Screen)</button>' +
+        '</div>';
+    }
+
+    return (
+      '<section class="cl-ai-push-bridge" data-ai-push-bridge="1" data-capacity-tier="' + esc(cap.tier) + '" aria-label="Live phone push and room capacity guide">' +
+        '<div class="cl-ai-bridge-top">' +
+          '<div>' +
+            '<span class="cl-ai-bridge-kicker">' + (cap.tier === 'split_rooms' ? 'Big Crowd Split Guide (33+)' : (cap.includesCrowdAddon ? 'Live Phone Push + 17–32 Room Capacity' : 'Live Multi-Phone Push Bridge')) + '</span>' +
+            '<p class="cl-ai-bridge-copy">' + esc(cap.promptCopy) + '</p>' +
+          '</div>' +
+          '<label class="cl-ai-bridge-select-wrap">' +
+            '<span class="cl-ai-bridge-select-lbl">Target game</span>' +
+            '<select id="clAiTargetGame" class="cl-ai-bridge-select" data-ai-game-select="1">' +
+              selectable.map(function (g) {
+                var capText = g.maxPlayers > LIVE_ROOM_PASS_CAP
+                  ? (g.minPlayers + '–32 live')
+                  : (g.minPlayers + '–' + g.maxPlayers);
+                return '<option value="' + esc(g.slug) + '"' + (g.slug === state.selectedGameSlug ? ' selected' : '') + '>' + esc(g.name + ' (' + capText + ')') + '</option>';
+              }).join('') +
+            '</select>' +
+          '</label>' +
+        '</div>' +
+        (cap.capWarning ? '<p class="cl-ai-bridge-warn" role="alert">' + esc(cap.capWarning) + '</p>' : '') +
+        recHtml +
+        ctaBlock +
+        '<p class="cl-ai-bridge-trust">Free 15-card preview &amp; printable pack · Optional $4.99 USD once for 72h (host-only, no renewal) · Unlocks in this browser for new Weekend rooms · Non-PII inside jokes only.</p>' +
+      '</section>'
+    );
+  }
+
   function renderStudio() {
     if (!studioEl) return;
     var activeFocusId = document.activeElement && studioEl.contains(document.activeElement)
@@ -937,13 +1155,15 @@
           '<div class="cl-ai-field">' +
             '<div class="cl-ai-field-head">' +
               '<label class="cl-ai-label" for="clAiPlayers">Player count</label>' +
-              '<span class="cl-ai-counter">' + state.playerCount + ' players</span>' +
+              '<span class="cl-ai-counter">' + (state.playerCount >= 33 ? '33+ players' : (state.playerCount + ' players')) + '</span>' +
             '</div>' +
             '<div class="cl-ai-slider-row">' +
-              '<input id="clAiPlayers" class="cl-ai-range" type="range" min="2" max="32" step="1" value="' + state.playerCount + '">' +
+              '<input id="clAiPlayers" class="cl-ai-range" type="range" min="2" max="33" step="1" value="' + Math.max(2, Math.min(33, state.playerCount)) + '">' +
               '<div class="cl-ai-count-pills">' +
                 PLAYER_PILLS.map(function (n) {
-                  return '<button type="button" class="cl-ai-pill ' + (state.playerCount === n ? 'is-active' : '') + '" data-ai-players="' + n + '">' + n + '</button>';
+                  var label = n >= 33 ? '33+' : String(n);
+                  var active = n >= 33 ? state.playerCount >= 33 : state.playerCount === n;
+                  return '<button type="button" class="cl-ai-pill ' + (active ? 'is-active' : '') + '" data-ai-players="' + n + '">' + label + '</button>';
                 }).join('') +
               '</div>' +
             '</div>' +
@@ -1016,8 +1236,17 @@
               '<button type="button" class="cl-ai-tool-btn" data-ai-reset-all="1">Reset / Clear</button>' +
             '</div>' +
           '</div>' +
+
+          renderPushBridgeHtml() +
         '</div>' +
       '</div>';
+
+    if (!state.pushImpressionTracked) {
+      state.pushImpressionTracked = true;
+      if (global.CL_WEEKEND_FUNNEL && typeof global.CL_WEEKEND_FUNNEL.track === 'function') {
+        global.CL_WEEKEND_FUNNEL.track('ai_pack_push_prompt_impression', 'ai_pack');
+      }
+    }
 
     if (activeFocusId) {
       var restored = document.getElementById(activeFocusId);
@@ -1066,8 +1295,16 @@
       } else if (t.id === 'clAiJokeInput') {
         state.jokeDraft = t.value;
       } else if (t.id === 'clAiPlayers') {
-        state.playerCount = Math.max(2, Math.min(32, parseInt(t.value, 10) || 8));
+        state.playerCount = Math.max(2, Math.min(33, parseInt(t.value, 10) || 8));
         state.presetId = '';
+        renderStudio();
+      }
+    });
+
+    el.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.dataset && t.dataset.aiGameSelect && t.value) {
+        state.selectedGameSlug = t.value;
         renderStudio();
       }
     });
@@ -1181,11 +1418,32 @@
         }
         return;
       }
+      if (btn.dataset.aiTargetGame) {
+        state.selectedGameSlug = btn.dataset.aiTargetGame;
+        renderStudio();
+        return;
+      }
+      if (btn.dataset.aiUnlockPass) {
+        var cards = state.deal && state.deal.liveRoomCards ? state.deal.liveRoomCards : buildLiveRoomCards(state.deal && state.deal.pack, state.deal);
+        if (cards) global.__CL_PENDING_LIVE_DECK__ = cards;
+        if (global.CL_WEEKEND_FUNNEL && typeof global.CL_WEEKEND_FUNNEL.trackClick === 'function') {
+          global.CL_WEEKEND_FUNNEL.trackClick(e, 'ai_pack', 'buy_cta_click');
+        }
+        if (global.CL_V10 && typeof global.CL_V10.openHostPassModal === 'function') {
+          global.CL_V10.openHostPassModal();
+        } else if (global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:')) {
+          global.location.href = '/pricing';
+        }
+        return;
+      }
       if (btn.dataset.aiPushLive) {
         pushPackToLiveRoom();
         return;
       }
       if (btn.dataset.aiCopyPack) {
+        if (btn.dataset.aiBridgeFree === '1' && global.CL_WEEKEND_FUNNEL && typeof global.CL_WEEKEND_FUNNEL.trackClick === 'function') {
+          global.CL_WEEKEND_FUNNEL.trackClick(e, 'ai_pack', 'free_continue');
+        }
         copyPackToClipboard();
         return;
       }
@@ -1304,8 +1562,10 @@
 
   global.CL_AI_PARTY_PACK = {
     PRESETS: PRESETS,
+    REGISTRY_LIVE_GAMES: REGISTRY_LIVE_GAMES,
     buildLocalPartyPack: buildLocalPartyPack,
     buildLiveRoomCards: buildLiveRoomCards,
+    evaluatePushCapacity: evaluatePushCapacity,
     getLastLiveRoomCards: getLastLiveRoomCards,
     formatPrintablePack: formatPrintablePack,
     mount: mountStudio

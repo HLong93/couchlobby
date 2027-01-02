@@ -766,7 +766,8 @@
     hostMood: 'idle',
     hostTimer: null,
     hostLastSayAt: 0,
-    hostQuipOpen: false
+    hostQuipOpen: false,
+    postRound1UpgradeShown: false
   };
 
   function injectLayoutCss() {
@@ -4178,6 +4179,272 @@
       mvp: standings[0] ? standings[0].name : ''
     };
   }
+  const POST_R1_SEEN_KEY = 'cl_post_r1_host_upgrade_seen_v1';
+  function hasSeenPostRound1Upgrade() {
+    if (ui.postRound1UpgradeShown) return true;
+    try {
+      return Boolean(window.sessionStorage && window.sessionStorage.getItem(POST_R1_SEEN_KEY) === '1');
+    } catch (_) { return false; }
+  }
+  function markPostRound1UpgradeSeen() {
+    ui.postRound1UpgradeShown = true;
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem(POST_R1_SEEN_KEY, '1');
+    } catch (_) { /* ignore */ }
+  }
+  function sanitizePreviewJoke(raw) {
+    return String(raw == null ? '' : raw)
+      .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/[`{}<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+  }
+  function resolvePostRound1Eligibility(g, opts) {
+    const o = opts || {};
+    const live = LIVE();
+    const st = getLiveStatus();
+    const liveMode = getLiveMode();
+    let urlIsGuest = false;
+    let urlIsAudience = false;
+    let urlIsTv = false;
+    try {
+      const params = new URLSearchParams(location.search || '');
+      const pathname = String(location.pathname || '/');
+      urlIsAudience = params.get('role') === 'audience';
+      urlIsGuest = /^\/join\//i.test(pathname) || (Boolean(params.get('join')) && !urlIsAudience);
+      urlIsTv = Boolean(params.get('tv'));
+    } catch (_) { /* ignore */ }
+    const isGuest = o.isGuest === true || liveMode === 'controller' || (st.connected && st.role === 'player') || (!st.connected && urlIsGuest);
+    const isAudience = o.isAudience === true || liveMode === 'audience' || (st.connected && st.role === 'audience') || urlIsAudience;
+    const isTv = o.isTv === true || liveMode === 'tv' || (st.connected && st.role === 'tv') || (!st.connected && urlIsTv);
+    const computedHost = !isGuest && !isAudience && !isTv && (
+      liveMode === 'host' ||
+      (st.connected && st.role === 'host') ||
+      (!st.connected && liveMode === 'local')
+    );
+    const isHost = typeof o.isHost === 'boolean' ? (o.isHost && !isGuest && !isAudience && !isTv) : computedHost;
+    const hasWeekendPass = typeof o.hasWeekendPass === 'boolean' ? o.hasWeekendPass : Boolean(
+      (live && typeof live.hasWeekendPass === 'function' && live.hasWeekendPass()) ||
+      (st && st.weekendActive) ||
+      (V10() && typeof V10().weekendActive === 'function' && V10().weekendActive())
+    );
+    const isDaily = Boolean((g && g.engine === 'E09') || o.isDaily);
+    const isPodium = o.isPodium !== false;
+    const isMidGame = o.isMidGame === true;
+    const alreadyShown = typeof o.alreadyShown === 'boolean' ? o.alreadyShown : hasSeenPostRound1Upgrade();
+    return {
+      eligible: Boolean(isPodium && !isMidGame && !isDaily && isHost && !isGuest && !isAudience && !isTv && !hasWeekendPass && !alreadyShown),
+      isHost, isGuest, isAudience, isTv, hasWeekendPass, isDaily, isPodium, isMidGame, alreadyShown
+    };
+  }
+  function buildPostRound1DualPreviewHtml(jokeText, roomCode) {
+    const clean = sanitizePreviewJoke(jokeText) || '4:58pm Friday call';
+    const quoted = `"${clean}"`;
+    const code = esc(roomCode || getActiveRoomCode() || 'PLAY');
+    return `
+      <div class="cl-r1-screen-tv" aria-label="TV screen live card preview">
+        <div class="cl-r1-screen-bar">
+          <span>TV STAGE · ROUND 2 CUSTOM DECK</span>
+          <span class="cl-r1-screen-code">${code}</span>
+        </div>
+        <p class="cl-r1-tv-prompt" data-r1-tv-joke="1">Order in the parlor: ${esc(quoted)} is officially on trial.</p>
+        <div class="cl-r1-tv-foot">Synced live to every phone · PG Lock ready</div>
+      </div>
+      <div class="cl-r1-screen-phone" aria-label="Guest phone live vote preview">
+        <div class="cl-r1-screen-bar">
+          <span>GUEST PHONE</span>
+          <span>0ms</span>
+        </div>
+        <p class="cl-r1-phone-q" data-r1-phone-joke="1">Who caused ${esc(quoted)}?</p>
+        <div class="cl-r1-phone-votes">
+          <span class="cl-r1-phone-pill">Guilty — pour the next round</span>
+          <span class="cl-r1-phone-pill is-alt">Innocent — blame the Wi-Fi</span>
+        </div>
+      </div>
+    `;
+  }
+  function mountPostRound1HostUpgradeCard(opts) {
+    const o = opts || {};
+    const g = o.game || ui.currentGame;
+    const check = resolvePostRound1Eligibility(g, o);
+    if (!check.eligible) return null;
+    const container = o.container;
+    if (!container || container.querySelector('.cl-r1-upgrade-card')) return null;
+
+    markPostRound1UpgradeSeen();
+    const roomCode = getActiveRoomCode();
+    let activeTab = 'jokes';
+    let collapsed = false;
+    let typedTracked = false;
+    let currentJoke = '4:58pm Friday call';
+
+    const card = document.createElement('section');
+    card.id = 'clPostRound1UpgradeCard';
+    card.className = 'cl-r1-upgrade-card';
+    card.setAttribute('data-surface', 'post_round1');
+    card.setAttribute('aria-labelledby', 'clR1UpgradeTitle');
+    card.innerHTML = `
+      <div class="cl-r1-head">
+        <div class="cl-r1-head-copy">
+          <div class="cl-r1-kicker"><span aria-hidden="true">✦</span><span>Host Round 2 Upgrade · Optional</span></div>
+          <h3 id="clR1UpgradeTitle" class="cl-r1-title">Round 1 landed — make Round 2 about YOUR crew.</h3>
+        </div>
+        <button type="button" class="cl-r1-collapse-btn" data-r1-collapse="1" aria-expanded="true" aria-controls="clR1UpgradeBody">Hide</button>
+      </div>
+      <div id="clR1UpgradeBody" class="cl-r1-body">
+        <div class="cl-r1-tabs" role="tablist" aria-label="Weekend Host Pass previews">
+          <button type="button" class="cl-r1-tab is-active" role="tab" aria-selected="true" data-r1-tab="jokes">1. Push Custom / AI Jokes to Phones</button>
+          <button type="button" class="cl-r1-tab" role="tab" aria-selected="false" data-r1-tab="deck">2. Host Control Deck</button>
+          <button type="button" class="cl-r1-tab" role="tab" aria-selected="false" data-r1-tab="crowd">3. 17–32 Crowd &amp; PG Lock</button>
+        </div>
+
+        <div class="cl-r1-pane" data-r1-pane="jokes" role="tabpanel">
+          <div class="cl-r1-joke-input-row">
+            <label class="cl-r1-joke-label" for="clR1JokeInput">Type 1 inside joke (e.g. '4:58pm Friday call') &rarr; Preview how it appears on every player's phone</label>
+            <input id="clR1JokeInput" class="cl-r1-joke-input" type="text" maxlength="60" value="" placeholder="4:58pm Friday call" autocomplete="off">
+            <div class="cl-r1-chips" role="group" aria-label="Sample inside jokes">
+              <button type="button" class="cl-r1-chip" data-r1-sample="4:58pm Friday call">4:58pm Friday call</button>
+              <button type="button" class="cl-r1-chip" data-r1-sample="burned lasagna">burned lasagna</button>
+              <button type="button" class="cl-r1-chip" data-r1-sample="Slack mute fail">Slack mute fail</button>
+            </div>
+          </div>
+          <div class="cl-r1-screens" data-r1-screens="1">
+            ${buildPostRound1DualPreviewHtml(currentJoke, roomCode)}
+          </div>
+        </div>
+
+        <div class="cl-r1-pane" data-r1-pane="deck" role="tabpanel" hidden>
+          <div class="cl-r1-feature-grid">
+            <div class="cl-r1-feature-tile">
+              <strong>3-Act Night Queue</strong>
+              <span>Line up Act 1 &rarr; Act 2 &rarr; Act 3 and switch games while keeping one 4-character room code.</span>
+            </div>
+            <div class="cl-r1-feature-tile">
+              <strong>Eyes-Up Bell &amp; Timer Boost</strong>
+              <span>Ring every phone back to the big screen, add +30s, pause, or skip rounds on cue.</span>
+            </div>
+            <div class="cl-r1-feature-tile">
+              <strong>1-Click Team Shuffler</strong>
+              <span>Split 6–32 players into 2–4 balanced teams with synced Gazette crests.</span>
+            </div>
+            <div class="cl-r1-feature-tile">
+              <strong>Ad-Free TV Stage</strong>
+              <span>Keep the living-room TV or Zoom share crisp with your custom host crest.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cl-r1-pane" data-r1-pane="crowd" role="tabpanel" hidden>
+          <div class="cl-r1-feature-grid">
+            <div class="cl-r1-feature-tile">
+              <strong>17–32 Active Players</strong>
+              <span>Start a Weekend room for up to 32 active players (including host) on supported games.</span>
+            </div>
+            <div class="cl-r1-feature-tile">
+              <strong>Office-Safe PG Lock</strong>
+              <span>Enforce PG-safe prompts and filtering across Zoom Fridays, classrooms, and family nights.</span>
+            </div>
+          </div>
+        </div>
+
+        <ul class="cl-r1-trust-list" aria-label="Honest pass terms">
+          <li><strong>Preview first:</strong> <a href="/#clAiPartyPackStudio">Try a free 15-card custom pack preview first</a>.</li>
+          <li><strong>Delivery:</strong> After payment confirms, Weekend Pass unlocks in this browser for 72 hours. Start a Weekend room to push custom decks live and open the Host Control Deck (up to 32 players on supported games).</li>
+          <li><strong>One-time buyout:</strong> One payment — $4.99 USD before tax for 72 hours. Only the host pays. No subscription or auto-renewal.</li>
+          <li><strong>Privacy:</strong> Use playful non-PII inside jokes. Keep host links private. Guests join with a 4-character code, zero signup.</li>
+        </ul>
+
+        <div class="cl-r1-actions">
+          <button type="button" class="cl-r1-cta-primary" data-r1-unlock="1">Unlock Weekend Host Pass — $4.99 once (72h)</button>
+          <button type="button" class="cl-r1-cta-free" data-r1-free="1">Next free game (up to 16 players)</button>
+        </div>
+      </div>
+    `;
+
+    if (o.insertAfter && o.insertAfter.parentNode === container) {
+      o.insertAfter.insertAdjacentElement('afterend', card);
+    } else {
+      container.appendChild(card);
+    }
+
+    window.CL_WEEKEND_FUNNEL?.track?.('post_round1_host_card_impression', 'post_round1');
+
+    const updateDualPreview = nextVal => {
+      currentJoke = nextVal;
+      const screens = card.querySelector('[data-r1-screens]');
+      if (screens) screens.innerHTML = buildPostRound1DualPreviewHtml(currentJoke, roomCode);
+    };
+
+    const jokeInput = card.querySelector('#clR1JokeInput');
+    if (jokeInput) {
+      jokeInput.addEventListener('keydown', ev => {
+        if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') ev.stopPropagation();
+      });
+      jokeInput.addEventListener('input', () => {
+        updateDualPreview(jokeInput.value);
+        if (!typedTracked && sanitizePreviewJoke(jokeInput.value).length >= 2) {
+          typedTracked = true;
+          window.CL_WEEKEND_FUNNEL?.track?.('joke_live_preview_typed', 'post_round1');
+        }
+      });
+    }
+
+    card.addEventListener('click', ev => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!btn || !card.contains(btn)) return;
+      if (btn.hasAttribute('data-r1-collapse')) {
+        ev.stopPropagation();
+        collapsed = !collapsed;
+        card.classList.toggle('is-collapsed', collapsed);
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.textContent = collapsed ? 'Expand' : 'Hide';
+        return;
+      }
+      if (btn.hasAttribute('data-r1-tab')) {
+        ev.stopPropagation();
+        activeTab = btn.getAttribute('data-r1-tab') || 'jokes';
+        card.querySelectorAll('[data-r1-tab]').forEach(tabEl => {
+          const isMatch = tabEl.getAttribute('data-r1-tab') === activeTab;
+          tabEl.classList.toggle('is-active', isMatch);
+          tabEl.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+        card.querySelectorAll('[data-r1-pane]').forEach(paneEl => {
+          paneEl.hidden = paneEl.getAttribute('data-r1-pane') !== activeTab;
+        });
+        return;
+      }
+      if (btn.hasAttribute('data-r1-sample')) {
+        ev.stopPropagation();
+        const sample = btn.getAttribute('data-r1-sample') || '4:58pm Friday call';
+        if (jokeInput) jokeInput.value = sample;
+        updateDualPreview(sample);
+        if (!typedTracked) {
+          typedTracked = true;
+          window.CL_WEEKEND_FUNNEL?.track?.('joke_live_preview_typed', 'post_round1');
+        }
+        return;
+      }
+      if (btn.hasAttribute('data-r1-unlock')) {
+        ev.stopPropagation();
+        window.CL_WEEKEND_FUNNEL?.trackClick?.(ev, 'post_round1', 'buy_cta_click');
+        openHostPassSafe();
+        return;
+      }
+      if (btn.hasAttribute('data-r1-free')) {
+        ev.stopPropagation();
+        window.CL_WEEKEND_FUNNEL?.trackClick?.(ev, 'post_round1', 'free_continue');
+        const backdrop = card.closest('.cl-story-backdrop, .cl-modal-backdrop');
+        if (backdrop) backdrop.remove();
+        if (typeof o.onNextFreeGame === 'function') o.onNextFreeGame();
+        else openVoteNextGame();
+      }
+    });
+
+    return card;
+  }
+
   function mountPlaybillCeremonyBar(g, nightSummary, nextGame, finalPlayers, finalScores) {
     setTimeout(() => {
       const card = document.querySelector('.cl-story-modal, .cl-victory-card, .cl-ceremony-card, [data-role="victory-ceremony"], .cl-modal-card');
@@ -4551,6 +4818,22 @@
           }, opts || {}));
           finishMeasuredRound(round);
           if (nightSummary) mountPlaybillCeremonyBar(g, nightSummary, nextPlGame, finalPlayers, finalScores);
+          setTimeout(() => {
+            const modal = document.querySelector('.cl-story-modal');
+            if (!modal) return;
+            const nextFn = nextGameForCeremony(g);
+            mountPostRound1HostUpgradeCard({
+              container: modal,
+              insertAfter: modal.querySelector('.cl-story-nav'),
+              game: g,
+              isPodium: true,
+              isMidGame: false,
+              onNextFreeGame: () => {
+                if (typeof nextFn === 'function') nextFn();
+                else openVoteNextGame();
+              }
+            });
+          }, 35);
           return res;
         }
         return null;
@@ -4564,6 +4847,25 @@
         if (g.engine === 'E09') markDailySolved(g.slug, 1, 0, '');
         finishMeasuredRound(round);
         if (summary && typeof summary === 'string') showToast(summary);
+        if (g.engine !== 'E09') {
+          setTimeout(() => {
+            if (document.querySelector('.cl-story-modal')) return;
+            const playArea = document.getElementById('playArea');
+            if (!playArea) return;
+            const target = playArea.querySelector('.cl-arena-main') || playArea;
+            const nextFn = nextGameForCeremony(g);
+            mountPostRound1HostUpgradeCard({
+              container: target,
+              game: g,
+              isPodium: true,
+              isMidGame: false,
+              onNextFreeGame: () => {
+                if (typeof nextFn === 'function') nextFn();
+                else openVoteNextGame();
+              }
+            });
+          }, 45);
+        }
       }
     };
   }
@@ -4989,6 +5291,12 @@
       const live = LIVE();
       if (live && typeof live.sendEyesUp === 'function') live.sendEyesUp('Eyes on the big screen!', '抬头看客厅大屏！');
       showEyesUpOverlay('Eyes on the big screen!', '抬头看客厅大屏！');
+    },
+    resolvePostRound1Eligibility: (game, opts) => resolvePostRound1Eligibility(game || ui.currentGame, opts),
+    mountPostRound1HostUpgradeCard: opts => mountPostRound1HostUpgradeCard(opts),
+    resetPostRound1UpgradeSession: () => {
+      ui.postRound1UpgradeShown = false;
+      try { if (window.sessionStorage) window.sessionStorage.removeItem(POST_R1_SEEN_KEY); } catch (_) { /* ignore */ }
     }
   };
   document.documentElement.dataset.theme = state.theme;

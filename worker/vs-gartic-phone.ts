@@ -232,13 +232,46 @@ export function renderGarticPhoneComparison(origin: string): {
       <p>Start with <a href="/sketch-relay">Sketch Relay</a> (4–12 players) or <a href="/quick-sketch">Quick Sketch</a> (2–12 players) for the classic write-and-draw laugh loop. When the friend who hates drawing asks for a break, open <a href="/word-mole">Word Mole</a> (3–12 players) or <a href="/mind-dial">Mind Dial</a> (2–16 players) in the same browser—no download, no new account. Sitting around a dinner table? Put extra phones away and browse our <a href="/collections/one-phone-pass-and-play">one-phone pass-and-play collection</a>. Switching games opens a fresh room, so it takes about ten seconds to share the next four-letter code.</p>
       <p>If everyone genuinely wants to keep drawing telephone chains all evening, stay on Gartic Phone and enjoy it—we built this guide for mixed-interest game nights.</p>
 
+      <section class="sk-cross-strip" aria-labelledby="gpSkribblStrip">
+        <div class="sk-cross-head">
+          <div>
+            <div class="kicker">Also comparing Skribbl.io?</div>
+            <h2 id="gpSkribblStrip">How Skribbl.io compares with Gartic Phone &amp; CouchLobby</h2>
+          </div>
+          <a class="sk-cross-link" href="/vs-skribbl/">Full CouchLobby vs Skribbl.io guide &rarr;</a>
+        </div>
+        <div class="sk-cross-grid">
+          <div class="sk-cross-item">
+            <strong>Drawing-only vs. 100-game pivot</strong>
+            <p>Gartic Phone excels at telephone drawing chains and Skribbl.io excels at classic speed Pictionary, while CouchLobby pairs drawing games (<a href="/quick-sketch">Quick Sketch</a>, <a href="/sketch-relay">Sketch Relay</a>) with 90+ word, bluff, and trivia games.</p>
+          </div>
+          <div class="sk-cross-item">
+            <strong>Ads &amp; living-room TV stage</strong>
+            <p>Skribbl.io and Gartic Phone are free ad-supported sites. CouchLobby keeps 100 games &amp; 16-player rooms free, with an optional $4.99 one-time 72h Weekend Pass for an ad-free TV stage and Host Control Deck.</p>
+          </div>
+          <div class="sk-cross-item">
+            <strong>Custom inside-joke packs</strong>
+            <p>Skip manually typing long comma-separated word lists like Skribbl.io: build a 15-card custom inside-joke pack free on one screen—or push it live to every guest phone with Weekend Pass.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="studio-anchor-card" aria-labelledby="gpStudioAnchor">
+        <div class="studio-anchor-copy">
+          <div class="kicker">Turn non-drawers into the loudest players</div>
+          <h2 id="gpStudioAnchor">Build a 15-card custom inside-joke pack in 10 seconds</h2>
+          <p>Drop up to five PG group moments into the AI Custom Party Pack Studio for free Trivia, Split Dilemma, and Hot-Take Court cards—ready to read aloud free or push live to phones with the optional $4.99 Weekend Pass (72h, no renewal).</p>
+        </div>
+        <a class="cta cta-gold-inline" href="/#clAiPartyPackStudio">Build Custom AI Pack &rarr;</a>
+      </section>
+
       <h2>Questions hosts ask</h2>
       ${faq.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('\n')}
 
       <h2>Start with the free room</h2>
       <p>Pick a lineup that includes every seat at the table. Comparing other options too? See <a href="/vs-skribbl/">CouchLobby vs Skribbl.io</a> or <a href="/vs-jackbox/">CouchLobby vs Jackbox</a>.</p>
       ${actions}
-      <p class="card-meta disclosure">CouchLobby publishes this independent comparison focused specifically on Gartic Phone (not other Gartic products). Gartic Phone and Gartic are trademarks of their respective owners (Onrizon), used here only to identify the product being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by, or endorsed by Gartic Phone or Onrizon.</p>
+      <p class="card-meta disclosure">CouchLobby publishes this independent comparison focused specifically on Gartic Phone (not other Gartic products). Gartic Phone and Gartic are trademarks of their respective owners (Onrizon), and skribbl.io is a trademark of its respective owner, used here only to identify the products being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by, or endorsed by Gartic Phone, Onrizon, or skribbl.io.</p>
     </article></main>`;
 
   return { title, description, canonical, schema, body };

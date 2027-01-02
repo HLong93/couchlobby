@@ -1,0 +1,458 @@
+/* ==========================================================================
+   CouchLobby — Post-Round-1 Host 5s Celebration Upgrade Card (Velvet & Brass)
+   Mounted strictly for hosts without an active Weekend Pass inside Round 1
+   podium/recap surfaces. Zero overflow at 390x844 and 1440x900; >= 44px hits.
+   ========================================================================== */
+
+.cl-r1-upgrade-card {
+  position: relative;
+  margin-top: 14px;
+  padding: 16px 18px 16px;
+  border-radius: 20px;
+  text-align: left;
+  background:
+    radial-gradient(ellipse 72% 58% at 96% 4%, rgba(244, 195, 92, 0.16) 0%, transparent 64%),
+    radial-gradient(ellipse 56% 58% at 4% 98%, rgba(22, 93, 69, 0.34) 0%, transparent 66%),
+    linear-gradient(166deg, #221534 0%, #140D22 100%);
+  border: 1.5px solid rgba(244, 195, 92, 0.52);
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 195, 92, 0.12),
+    0 18px 38px -18px rgba(4, 2, 10, 0.78);
+  color: #FAF4EA;
+  font-family: var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.cl-r1-upgrade-card *,
+.cl-r1-upgrade-card *::before,
+.cl-r1-upgrade-card *::after {
+  box-sizing: border-box;
+}
+
+.cl-r1-upgrade-card.is-collapsed {
+  padding: 10px 14px;
+}
+
+.cl-r1-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cl-r1-head-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cl-r1-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #F4C35C;
+  margin-bottom: 4px;
+}
+
+.cl-r1-title {
+  margin: 0;
+  font-family: var(--font-display, 'Fraunces', Georgia, serif);
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  font-size: clamp(1.12rem, 2.2vw, 1.32rem);
+  font-weight: 700;
+  line-height: 1.22;
+  color: #FFF9EE;
+}
+
+.cl-r1-collapse-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 195, 92, 0.34);
+  background: rgba(250, 244, 234, 0.06);
+  color: #FBE4A2;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.cl-r1-collapse-btn:hover {
+  background: rgba(244, 195, 92, 0.16);
+  border-color: #F4C35C;
+}
+
+.cl-r1-collapse-btn:focus-visible,
+.cl-r1-tab:focus-visible,
+.cl-r1-joke-input:focus-visible,
+.cl-r1-chip:focus-visible,
+.cl-r1-cta-primary:focus-visible,
+.cl-r1-cta-free:focus-visible {
+  outline: 2.5px solid #F4C35C;
+  outline-offset: 2px;
+}
+
+.cl-r1-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.cl-r1-upgrade-card.is-collapsed .cl-r1-body {
+  display: none;
+}
+
+/* 3 Micro-Preview Tabs */
+.cl-r1-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.cl-r1-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 44px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(249, 243, 234, 0.16);
+  background: rgba(13, 9, 20, 0.44);
+  color: rgba(249, 243, 234, 0.82);
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.24;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.cl-r1-tab:hover {
+  border-color: rgba(244, 195, 92, 0.65);
+  color: #FFF9EE;
+}
+
+.cl-r1-tab.is-active {
+  background: linear-gradient(180deg, rgba(244, 195, 92, 0.24) 0%, rgba(244, 195, 92, 0.11) 100%);
+  border-color: #F4C35C;
+  color: #FFF9EE;
+}
+
+/* Tab Panels */
+.cl-r1-pane {
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: rgba(10, 6, 18, 0.56);
+  border: 1px solid rgba(244, 195, 92, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cl-r1-pane[hidden] {
+  display: none;
+}
+
+.cl-r1-joke-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #FBE4A2;
+  line-height: 1.38;
+}
+
+.cl-r1-joke-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cl-r1-joke-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 13px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(244, 195, 92, 0.42);
+  background: #0D0914;
+  color: #FAF4EA;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.cl-r1-joke-input::placeholder {
+  color: rgba(249, 243, 234, 0.48);
+}
+
+.cl-r1-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cl-r1-chip {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 195, 92, 0.32);
+  background: rgba(244, 195, 92, 0.10);
+  color: #FBE4A2;
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cl-r1-chip:hover {
+  border-color: #F4C35C;
+  background: rgba(244, 195, 92, 0.20);
+}
+
+/* Dual-Screen TV + Phone Live Preview */
+.cl-r1-screens {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.cl-r1-screen-tv {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background:
+    radial-gradient(ellipse 85% 65% at 15% 0%, rgba(244, 195, 92, 0.16) 0%, transparent 65%),
+    linear-gradient(155deg, #165D45 0%, #0D392B 100%);
+  border: 1.5px solid rgba(244, 195, 92, 0.48);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cl-r1-screen-phone {
+  padding: 11px 11px;
+  border-radius: 16px;
+  background: linear-gradient(168deg, #27193C 0%, #160E24 100%);
+  border: 1.5px solid rgba(249, 243, 234, 0.24);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cl-r1-screen-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #F6CC6A;
+}
+
+.cl-r1-screen-code {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(13, 9, 20, 0.45);
+  color: #FFF9EE;
+}
+
+.cl-r1-tv-prompt {
+  margin: 0;
+  font-family: var(--font-display, 'Fraunces', Georgia, serif);
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #FFF9EE;
+}
+
+.cl-r1-tv-foot {
+  font-size: 0.72rem;
+  color: rgba(255, 249, 238, 0.80);
+}
+
+.cl-r1-phone-q {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #FAF4EA;
+}
+
+.cl-r1-phone-votes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cl-r1-phone-pill {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(244, 195, 92, 0.14);
+  border: 1px solid rgba(244, 195, 92, 0.36);
+  color: #FFF9EE;
+  font-size: 0.73rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.cl-r1-phone-pill.is-alt {
+  background: rgba(56, 201, 138, 0.14);
+  border-color: rgba(56, 201, 138, 0.36);
+}
+
+/* Feature preview grid for Tabs 2 & 3 */
+.cl-r1-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cl-r1-feature-tile {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: rgba(250, 244, 234, 0.05);
+  border: 1px solid rgba(244, 195, 92, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cl-r1-feature-tile strong {
+  font-size: 0.8rem;
+  color: #FBE4A2;
+}
+
+.cl-r1-feature-tile span {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: rgba(249, 243, 234, 0.84);
+}
+
+/* 4 Honest Trust Micro-Copy Rows */
+.cl-r1-trust-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(250, 244, 234, 0.04);
+  border: 1px solid rgba(249, 243, 234, 0.10);
+  display: grid;
+  gap: 5px;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: rgba(249, 243, 234, 0.84);
+}
+
+.cl-r1-trust-list li strong {
+  color: #F4C35C;
+  font-weight: 750;
+}
+
+.cl-r1-trust-list a {
+  color: #FBE4A2;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Primary CTA + Equal-Weight Free Escape */
+.cl-r1-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 9px;
+  align-items: stretch;
+}
+
+.cl-r1-cta-primary,
+.cl-r1-cta-free {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 750;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: transform 130ms ease, filter 130ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.cl-r1-cta-primary {
+  background: linear-gradient(180deg, #C73424 0%, #9A1E21 100%);
+  color: #FFFDF8;
+  border: 1px solid rgba(255, 226, 204, 0.30);
+  border-bottom: 3px solid #68130D;
+  box-shadow: 0 12px 24px -12px rgba(154, 30, 33, 0.65);
+}
+
+.cl-r1-cta-primary:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.cl-r1-cta-free {
+  background: rgba(250, 244, 234, 0.08);
+  color: #FFF9EE;
+  border: 1.5px solid rgba(244, 195, 92, 0.44);
+  border-bottom: 3px solid rgba(184, 134, 43, 0.44);
+}
+
+.cl-r1-cta-free:hover {
+  background: rgba(244, 195, 92, 0.16);
+  border-color: #F4C35C;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 600px) {
+  .cl-r1-upgrade-card {
+    padding: 14px 13px;
+    border-radius: 18px;
+  }
+  .cl-r1-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl-r1-screens,
+  .cl-r1-feature-grid,
+  .cl-r1-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-r1-collapse-btn,
+  .cl-r1-tab,
+  .cl-r1-cta-primary,
+  .cl-r1-cta-free {
+    transition: none;
+  }
+  .cl-r1-cta-primary:hover,
+  .cl-r1-cta-free:hover {
+    transform: none;
+  }
+}
