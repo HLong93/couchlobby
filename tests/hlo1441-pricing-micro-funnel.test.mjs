@@ -588,3 +588,17 @@ test('/pricing serves new assets cleanly and keeps pricing redline ($4.99) & wra
   assert.equal((await load('/css/pricing-exit-survey.css?v=1')).status, 200)
   assert.equal((await load('/js/pricing-exit-survey.js?v=1')).status, 200)
 })
+
+test('/ serves /js/site-measurement.js?v=3 (never stale ?v=2) and immutable versioned script', async () => {
+  const homeRes = await load('/')
+  assert.equal(homeRes.status, 200)
+  const homeHtml = await homeRes.text()
+  assert.match(homeHtml, /\/js\/site-measurement\.js\?v=3/)
+  assert.doesNotMatch(homeHtml, /site-measurement\.js\?v=2/)
+  assert.match(homeHtml, /\/css\/pricing-exit-survey\.css\?v=1/)
+  assert.match(homeHtml, /\/js\/pricing-exit-survey\.js\?v=1/)
+
+  const measurementRes = await load('/js/site-measurement.js?v=3')
+  assert.equal(measurementRes.status, 200)
+  assert.match(measurementRes.headers.get('cache-control') || '', /immutable/)
+})
