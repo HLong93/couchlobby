@@ -1,0 +1,343 @@
+/* ==========================================================================
+   CouchLobby — Host Control Deck (Velvet Grand Parlor Floating Console)
+   Host-only collapsible panel for 3-Act Night Queue, Eyes-Up & Timer Boost,
+   1-Click Team Shuffler, Office-Safe PG Lock, Ad-Free TV Stage & Gazette Crest.
+   Zero CLS on /: hidden until Room or Stage view is active.
+   ========================================================================== */
+
+.cl-hcd-root {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 860;
+  max-width: min(376px, calc(100vw - 24px));
+  font-family: var(--font-body, 'Plus Jakarta Sans', system-ui, sans-serif);
+  color: #F9F3EA;
+}
+
+.cl-hcd-root[hidden] {
+  display: none !important;
+}
+
+.cl-hcd-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(244, 195, 92, 0.72);
+  background: linear-gradient(160deg, #2B1C3F 0%, #170F24 100%);
+  color: #FCE08B;
+  font-size: 0.88rem;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 14px 32px rgba(4, 2, 10, 0.56);
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.cl-hcd-fab:hover {
+  transform: translateY(-1px);
+  border-color: #FCE08B;
+}
+
+.cl-hcd-fab:focus-visible,
+.cl-hcd-btn:focus-visible,
+.cl-hcd-select:focus-visible,
+.cl-hcd-pill:focus-visible,
+.cl-hcd-close:focus-visible {
+  outline: 2.5px solid #F4C35C;
+  outline-offset: 2px;
+}
+
+.cl-hcd-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(244, 195, 92, 0.18);
+  color: #F4C35C;
+}
+
+.cl-hcd-panel {
+  width: min(376px, calc(100vw - 24px));
+  max-height: min(76vh, 660px);
+  overflow-y: auto;
+  border-radius: 20px;
+  border: 1.5px solid rgba(244, 195, 92, 0.54);
+  background:
+    radial-gradient(ellipse 75% 45% at 100% 0%, rgba(244, 195, 92, 0.12) 0%, transparent 60%),
+    linear-gradient(170deg, #241836 0%, #140D20 100%);
+  box-shadow: 0 24px 56px rgba(4, 2, 10, 0.72);
+  padding: 14px 16px 16px;
+}
+
+.cl-hcd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(249, 243, 234, 0.14);
+}
+
+.cl-hcd-title {
+  margin: 0;
+  font-family: var(--font-display, 'Fraunces', Georgia, serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #FCE08B;
+}
+
+.cl-hcd-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: rgba(249, 243, 234, 0.72);
+}
+
+.cl-hcd-close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(249, 243, 234, 0.22);
+  background: rgba(249, 243, 234, 0.08);
+  color: #F9F3EA;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.cl-hcd-note {
+  margin: 0 0 10px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(244, 195, 92, 0.1);
+  border: 1px solid rgba(244, 195, 92, 0.34);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #FBE4A2;
+}
+
+.cl-hcd-status {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: #8CEAC0;
+}
+
+.cl-hcd-status.is-error {
+  color: #FDA4AF;
+}
+
+.cl-hcd-section {
+  padding: 10px 0;
+  border-top: 1px solid rgba(249, 243, 234, 0.1);
+}
+
+.cl-hcd-section:first-of-type {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.cl-hcd-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cl-hcd-sec-title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #FBE4A2;
+}
+
+.cl-hcd-queue-grid {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cl-hcd-act-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.cl-hcd-act-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(249, 243, 234, 0.78);
+}
+
+.cl-hcd-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(249, 243, 234, 0.22);
+  background: #100A1A;
+  color: #F9F3EA;
+  font-size: 0.8rem;
+}
+
+.cl-hcd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+
+.cl-hcd-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(249, 243, 234, 0.22);
+  background: rgba(249, 243, 234, 0.08);
+  color: #F9F3EA;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cl-hcd-btn:hover:not(:disabled) {
+  border-color: #F4C35C;
+  background: rgba(244, 195, 92, 0.16);
+}
+
+.cl-hcd-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cl-hcd-btn--gold {
+  border-color: #F4C35C;
+  background: linear-gradient(180deg, #F9D77F 0%, #E0A83C 100%);
+  color: #181123;
+}
+
+.cl-hcd-btn--active {
+  border-color: #38C98A;
+  background: rgba(56, 201, 138, 0.22);
+  color: #A7F3D0;
+}
+
+.cl-hcd-pill {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(249, 243, 234, 0.22);
+  background: rgba(249, 243, 234, 0.06);
+  color: #F9F3EA;
+  font-size: 0.86rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.cl-hcd-pill.is-active {
+  border-color: #F4C35C;
+  background: rgba(244, 195, 92, 0.22);
+  color: #FCE08B;
+}
+
+.cl-hcd-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cl-hcd-team-card {
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(249, 243, 234, 0.14);
+  background: rgba(16, 10, 26, 0.72);
+  font-size: 0.75rem;
+}
+
+.cl-hcd-team-card strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.cl-hcd-team-card span {
+  display: block;
+  color: rgba(249, 243, 234, 0.78);
+  overflow-wrap: anywhere;
+}
+
+/* Read-only synced team banner for guests & TV */
+.cl-synced-team-banner {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 820;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(20, 13, 32, 0.88);
+  border: 1px solid rgba(244, 195, 92, 0.44);
+  color: #F9F3EA;
+  font-size: 0.76rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.cl-synced-team-banner[hidden] {
+  display: none !important;
+}
+
+.cl-synced-team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(249, 243, 234, 0.08);
+}
+
+/* Ad-Free TV Stage cosmetic refinement when enabled by host */
+body.cl-stage-ad-free .cl-email-guide-wrap,
+body.cl-stage-ad-free .cl-bracket-banner,
+body.cl-stage-ad-free #clBottomDock {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  .cl-hcd-root {
+    right: 12px;
+    left: 12px;
+    bottom: 74px;
+    max-width: calc(100vw - 24px);
+  }
+  .cl-hcd-root .cl-hcd-fab {
+    margin-left: auto;
+    display: flex;
+  }
+  .cl-hcd-panel {
+    width: 100%;
+    max-height: 68vh;
+  }
+  .cl-hcd-teams {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl-synced-team-banner {
+    bottom: 74px;
+  }
+}

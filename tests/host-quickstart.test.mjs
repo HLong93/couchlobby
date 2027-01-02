@@ -176,7 +176,7 @@ test('index.html loads host-quickstart.js before lobby.js and Worker serves /tv 
     assert.match(html, /host-quickstart\.js/)
     assert.match(html, /id="roomView"/)
   }
-  assert.match(indexHtml, /\/js\/ui-engines-social-rounds\.js\?v=3/, 'index.html must cache-bust ui-engines-social-rounds.js')
+  assert.match(indexHtml, /\/js\/ui-engines-social-rounds\.js\?v=4/, 'index.html must cache-bust ui-engines-social-rounds.js')
 })
 
 test('Majority Mind live E04: round increment unlocks all 8 phones on Next Category, stays locked on same-round broadcasts, preserves host draft & blocks duplicates', () => {

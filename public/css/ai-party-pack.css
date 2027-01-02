@@ -1239,6 +1239,24 @@
   gap: 8px;
 }
 
+.cl-ai-push-btn {
+  border-color: rgba(244, 195, 92, 0.56);
+  background: rgba(244, 195, 92, 0.14);
+  color: var(--cl-gold-ink, #FBE4A2);
+}
+
+.cl-ai-push-btn:hover {
+  background: rgba(244, 195, 92, 0.24);
+  border-color: #F4C35C;
+}
+
+[data-theme="paper"] .cl-ai-push-btn,
+[data-theme="day"] .cl-ai-push-btn {
+  background: #FDF1D6;
+  border-color: rgba(184, 121, 20, 0.52);
+  color: #6B4204;
+}
+
 /* TV Big-Type 10-Foot Living-Room Mode */
 .cl-ai-studio.is-tv-mode .cl-ai-deck-card {
   padding: 32px 34px;

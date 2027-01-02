@@ -573,7 +573,21 @@
     audience: [],
     tvCount: 0,
     activeGameSlug: '',
-    voteState: null
+    voteState: null,
+    weekendActive: false,
+    weekendUntil: 0,
+    customDeck: null,
+    hostQueue: null,
+    hostControls: {
+      pgLock: false,
+      adFreeStage: false,
+      gazetteCrest: '',
+      timerPaused: false,
+      timerBoostSeq: 0,
+      timerBoostDeltaSec: 0,
+      teams: null,
+      updatedAt: 0
+    }
   };
 
   function makeSelfId(role) {
@@ -616,7 +630,12 @@
       audience: state.audience.slice(),
       tvCount: state.tvCount,
       activeGameSlug: state.activeGameSlug,
-      voteState: state.voteState
+      voteState: state.voteState,
+      weekendActive: Boolean(state.weekendActive && state.weekendUntil > Date.now()),
+      weekendUntil: state.weekendUntil || 0,
+      customDeck: state.customDeck || null,
+      hostQueue: state.hostQueue || null,
+      hostControls: state.hostControls
     };
   }
 
@@ -679,6 +698,11 @@
       if (msg.selfId) state.selfId = msg.selfId;
       if (msg.role) state.role = msg.role;
       if (msg.roomCode) state.roomCode = msg.roomCode;
+      if (typeof msg.weekendUntil === 'number') state.weekendUntil = msg.weekendUntil;
+      if (typeof msg.weekendActive === 'boolean') state.weekendActive = msg.weekendActive;
+      if (msg.customDeck !== undefined) state.customDeck = msg.customDeck || null;
+      if (msg.hostQueue !== undefined) state.hostQueue = msg.hostQueue || null;
+      if (isPlainObject(msg.hostControls)) state.hostControls = Object.assign({}, state.hostControls, msg.hostControls);
       if (msg.reconnectToken) {
         state.reconnectToken = msg.reconnectToken;
         saveSession(state.roomCode, state.selfId, msg.reconnectToken);
@@ -712,7 +736,33 @@
       if (Array.isArray(msg.audience)) state.audience = msg.audience;
       if (typeof msg.tvCount === 'number') state.tvCount = msg.tvCount;
       if (msg.voteState !== undefined) state.voteState = msg.voteState;
+      if (typeof msg.weekendUntil === 'number') state.weekendUntil = msg.weekendUntil;
+      if (typeof msg.weekendActive === 'boolean') state.weekendActive = msg.weekendActive;
+      if (msg.customDeck !== undefined) state.customDeck = msg.customDeck || null;
+      if (msg.hostQueue !== undefined) state.hostQueue = msg.hostQueue || null;
+      if (isPlainObject(msg.hostControls)) state.hostControls = Object.assign({}, state.hostControls, msg.hostControls);
       emitRoster();
+      emitStatus();
+      return;
+    }
+
+    if (type === 'custom_deck_sync') {
+      state.customDeck = msg.customDeck || null;
+      emit('custom_deck_sync', { customDeck: state.customDeck, ts: msg.ts || Date.now() });
+      emitStatus();
+      return;
+    }
+
+    if (type === 'host_queue_sync') {
+      state.hostQueue = msg.hostQueue || null;
+      emit('host_queue_sync', { hostQueue: state.hostQueue, ts: msg.ts || Date.now() });
+      emitStatus();
+      return;
+    }
+
+    if (type === 'host_control') {
+      if (isPlainObject(msg.hostControls)) state.hostControls = Object.assign({}, state.hostControls, msg.hostControls);
+      emit('host_control', msg);
       emitStatus();
       return;
     }
@@ -1184,6 +1234,20 @@
     state.audience = [];
     state.tvCount = 0;
     state.voteState = null;
+    state.weekendActive = false;
+    state.weekendUntil = 0;
+    state.customDeck = null;
+    state.hostQueue = null;
+    state.hostControls = {
+      pgLock: false,
+      adFreeStage: false,
+      gazetteCrest: '',
+      timerPaused: false,
+      timerBoostSeq: 0,
+      timerBoostDeltaSec: 0,
+      teams: null,
+      updatedAt: 0
+    };
     lastStageByGame = {};
     bcLastStage = null;
     emitStatus();
@@ -1640,6 +1704,136 @@
     );
   }
 
+  function hasWeekendPass() {
+    if (state.transport === 'ws') {
+      return Boolean(state.weekendActive && state.weekendUntil > Date.now());
+    }
+    return Boolean(global.CL_V10 && typeof global.CL_V10.weekendActive === 'function' && global.CL_V10.weekendActive());
+  }
+
+  function getCustomDeck() {
+    return state.customDeck || null;
+  }
+
+  function getHostQueue() {
+    return state.hostQueue || null;
+  }
+
+  function getHostControls() {
+    return state.hostControls;
+  }
+
+  function injectCustomDeck(deckObj) {
+    if (state.transport === 'ws') {
+      return sendRaw({ type: 'inject_custom_deck', deck: deckObj });
+    }
+    if (!hasWeekendPass()) {
+      emit('error', { code: 'weekend_pass_required', message: 'An active Weekend Pass is required to push custom decks live.' });
+      return false;
+    }
+    var pkt = { type: 'custom_deck_sync', customDeck: deckObj || null, ts: Date.now() };
+    handleServerMsg(pkt);
+    return sendRaw(pkt);
+  }
+
+  function clearCustomDeck() {
+    if (state.transport === 'ws') {
+      return sendRaw({ type: 'inject_custom_deck', clear: true });
+    }
+    if (!hasWeekendPass()) return false;
+    var pkt = { type: 'custom_deck_sync', customDeck: null, ts: Date.now() };
+    handleServerMsg(pkt);
+    return sendRaw(pkt);
+  }
+
+  function setNightQueue(acts, launchNow) {
+    if (state.transport === 'ws') {
+      return sendRaw({ type: 'host_queue_advance', action: 'set', acts: acts, launchNow: Boolean(launchNow) });
+    }
+    if (!hasWeekendPass()) {
+      emit('error', { code: 'weekend_pass_required', message: 'An active Weekend Pass is required for the 3-Act night queue.' });
+      return false;
+    }
+    var q = { acts: Array.isArray(acts) ? acts.slice(0, 3) : [], currentIndex: 0, updatedAt: Date.now() };
+    var pkt = { type: 'host_queue_sync', hostQueue: q, ts: Date.now() };
+    handleServerMsg(pkt);
+    sendRaw(pkt);
+    if (launchNow && q.acts[0] && q.acts[0].slug) switchGame(q.acts[0].slug);
+    return true;
+  }
+
+  function advanceNightQueue(index) {
+    if (state.transport === 'ws') {
+      var payload = typeof index === 'number'
+        ? { type: 'host_queue_advance', action: 'jump', index: index }
+        : { type: 'host_queue_advance', action: 'next' };
+      return sendRaw(payload);
+    }
+    if (!hasWeekendPass() || !state.hostQueue || !state.hostQueue.acts.length) return false;
+    var nextIdx = typeof index === 'number'
+      ? Math.max(0, Math.min(state.hostQueue.acts.length - 1, index))
+      : (state.hostQueue.currentIndex + 1) % state.hostQueue.acts.length;
+    var nextQ = Object.assign({}, state.hostQueue, { currentIndex: nextIdx, updatedAt: Date.now() });
+    var pkt = { type: 'host_queue_sync', hostQueue: nextQ, ts: Date.now() };
+    handleServerMsg(pkt);
+    sendRaw(pkt);
+    switchGame(nextQ.acts[nextIdx].slug);
+    return true;
+  }
+
+  function clearNightQueue() {
+    if (state.transport === 'ws') {
+      return sendRaw({ type: 'host_queue_advance', action: 'clear' });
+    }
+    if (!hasWeekendPass()) return false;
+    var pkt = { type: 'host_queue_sync', hostQueue: null, ts: Date.now() };
+    handleServerMsg(pkt);
+    return sendRaw(pkt);
+  }
+
+  function sendHostControl(action, payload) {
+    var body = Object.assign({ type: 'host_control', action: String(action || '') }, isPlainObject(payload) ? payload : {});
+    if (state.transport === 'ws') {
+      return sendRaw(body);
+    }
+    if (!hasWeekendPass()) {
+      emit('error', { code: 'weekend_pass_required', message: 'An active Weekend Pass is required for Host Control Deck actions.' });
+      return false;
+    }
+    var nextCtrl = Object.assign({}, state.hostControls, { updatedAt: Date.now() });
+    if (action === 'timer_boost') {
+      nextCtrl.timerBoostSeq += 1;
+      nextCtrl.timerBoostDeltaSec = Number(body.deltaSec) || 0;
+      if (typeof body.paused === 'boolean') nextCtrl.timerPaused = body.paused;
+    } else if (action === 'pg_lock') {
+      nextCtrl.pgLock = Boolean(body.enabled);
+    } else if (action === 'stage_style') {
+      nextCtrl.adFreeStage = Boolean(body.adFreeStage);
+      if (typeof body.gazetteCrest === 'string') nextCtrl.gazetteCrest = body.gazetteCrest;
+    } else if (action === 'clear_teams') {
+      nextCtrl.teams = null;
+    } else if (action === 'shuffle_teams') {
+      var presets = [
+        { id: 'owls', name: 'Amber Owls', crest: '🦉', color: '#F4C35C' },
+        { id: 'foxes', name: 'Crimson Foxes', crest: '🦊', color: '#E06C5A' },
+        { id: 'stags', name: 'Emerald Stags', crest: '🦌', color: '#4AD69B' },
+        { id: 'lynxes', name: 'Cobalt Lynxes', crest: '🐾', color: '#6EB2F7' }
+      ];
+      var tc = Math.max(2, Math.min(4, parseInt(body.teamCount, 10) || 2));
+      var teams = presets.slice(0, tc).map(function (p) { return Object.assign({}, p, { members: [] }); });
+      var pool = state.players.slice();
+      for (var i = pool.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      for (var k = 0; k < pool.length; k++) teams[k % tc].members.push({ id: pool[k].id, name: pool[k].name });
+      nextCtrl.teams = teams;
+    }
+    var pkt = Object.assign({}, body, { type: 'host_control', hostControls: nextCtrl, teams: nextCtrl.teams, ts: Date.now() });
+    handleServerMsg(pkt);
+    return sendRaw(pkt);
+  }
+
   global.CL_LIVE = {
     LIVE_SYNC_SLUGS: LIVE_SYNC_SLUGS,
     isSlugLiveSynced: isSlugLiveSynced,
@@ -1660,6 +1854,16 @@
     sendSoundboard: sendSoundboard,
     sendEyesUp: sendEyesUp,
     castAudienceVote: castAudienceVote,
+    hasWeekendPass: hasWeekendPass,
+    getCustomDeck: getCustomDeck,
+    getHostQueue: getHostQueue,
+    getHostControls: getHostControls,
+    injectCustomDeck: injectCustomDeck,
+    clearCustomDeck: clearCustomDeck,
+    setNightQueue: setNightQueue,
+    advanceNightQueue: advanceNightQueue,
+    clearNightQueue: clearNightQueue,
+    sendHostControl: sendHostControl,
     isHost: isHost,
     isController: isController,
     isTv: isTv,

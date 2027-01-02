@@ -493,10 +493,27 @@
   }
   function getMergedDecks() {
     const api = V10();
+    let merged = DECKS;
     if (api && api.decks && typeof api.decks.getActiveMerged === 'function') {
-      try { return api.decks.getActiveMerged(DECKS); } catch (_) { /* ignore */ }
+      try { merged = api.decks.getActiveMerged(DECKS); } catch (_) { /* ignore */ }
     }
-    return DECKS;
+    const live = LIVE();
+    const injected = live && typeof live.getCustomDeck === 'function' ? live.getCustomDeck() : null;
+    if (injected && typeof injected === 'object') {
+      const out = Object.assign({}, merged);
+      const prio = Object.assign({}, merged._customPriority || {});
+      const keys = ['witPrompts', 'dilemmas', 'hotTakes', 'mostLikely', 'wordPairs', 'drawWords', 'categories'];
+      keys.forEach(k => {
+        if (Array.isArray(injected[k]) && injected[k].length > 0) {
+          prio[k] = injected[k].concat(Array.isArray(prio[k]) ? prio[k] : []);
+          out[k] = injected[k].concat(Array.isArray(out[k]) ? out[k] : []);
+        }
+      });
+      out._customPriority = prio;
+      out._liveInjectedDeckName = injected.deckName || '';
+      return out;
+    }
+    return merged;
   }
 
   function markDailySolved(slug, day, seconds, shareText) {
@@ -1213,7 +1230,9 @@
       const invite = getInviteBundle(activeCode);
       const joinUrl = (live && live.buildJoinUrl) ? live.buildJoinUrl(activeCode, 'player') : invite.localJoinUrl;
       const qrSvg = (live && live.renderQrSvg) ? live.renderQrSvg(joinUrl, 64) : '';
-      badge.innerHTML = `${qrSvg ? `<span class="cl-tv-qr-wrap" aria-hidden="true">${qrSvg}</span>` : ''}<span class="cl-tv-badge-meta"><small>${esc(invite.displayUrl)}</small><strong>${esc(t('ROOM','房间'))} ${esc(activeCode)}</strong></span>`;
+      const ctrl = live && typeof live.getHostControls === 'function' ? live.getHostControls() : null;
+      const crest = (ctrl && ctrl.gazetteCrest) ? `${ctrl.gazetteCrest} ` : '';
+      badge.innerHTML = `${qrSvg ? `<span class="cl-tv-qr-wrap" aria-hidden="true">${qrSvg}</span>` : ''}<span class="cl-tv-badge-meta"><small>${esc(crest + invite.displayUrl)}</small><strong>${esc(t('ROOM','房间'))} ${esc(activeCode)}</strong></span>`;
       badge.style.display = 'inline-flex';
     } else {
       badge.style.display = 'none';
@@ -3310,6 +3329,30 @@
       showToast(t(`Switching to ${g.name}…`, `正在切换至 ${gameTitle(g)}…`));
       launchGame(g, state.playMode === 'bots', { fromLive: true, skipCurtain: true });
     });
+    live.on('custom_deck_sync', ev => {
+      const dk = ev && ev.customDeck;
+      if (dk && dk.deckName) showToast(t(`Live custom deck loaded: ${dk.deckName}`, `已加载自定义题库：${dk.deckName}`));
+      try { window.dispatchEvent(new CustomEvent('cl:custom-deck-sync', { detail: ev || {} })); } catch (_) {}
+    });
+    live.on('host_queue_sync', ev => {
+      try { window.dispatchEvent(new CustomEvent('cl:host-queue-sync', { detail: ev || {} })); } catch (_) {}
+    });
+    live.on('host_control', ev => {
+      const ctrl = (ev && ev.hostControls) || (live.getHostControls && live.getHostControls()) || null;
+      if (ctrl && document.body) {
+        document.body.classList.toggle('cl-stage-ad-free', Boolean(ctrl.adFreeStage));
+        document.body.classList.toggle('cl-pg-locked', Boolean(ctrl.pgLock));
+        syncTvCornerBadge();
+      }
+      try { window.dispatchEvent(new CustomEvent('cl:host-control', { detail: ev || {} })); } catch (_) {}
+    });
+    live.on('status', st => {
+      const ctrl = st && st.hostControls;
+      if (ctrl && document.body) {
+        document.body.classList.toggle('cl-stage-ad-free', Boolean(ctrl.adFreeStage));
+        document.body.classList.toggle('cl-pg-locked', Boolean(ctrl.pgLock));
+      }
+    });
     live.on('eyes_up', ev => {
       showEyesUpOverlay(ev && ev.headlineEn, ev && ev.headlineZh);
     });
@@ -4930,6 +4973,24 @@
   }
   window.addEventListener('hashchange', () => handleDeepLinkHash(location.hash));
 
+  window.CL_HOST_BRIDGE = {
+    getGames: () => GAMES.slice(),
+    getActiveGame: () => ui.currentGame || null,
+    getActiveRoomCode: () => getActiveRoomCode(),
+    getLiveMode: () => getLiveMode(),
+    isRoomOrStageVisible: () => Boolean(ui.currentGame || ui.activeTab === 'room'),
+    openRoomTab: () => switchTab('room'),
+    launchGameBySlug: slug => {
+      const g = GAMES.find(x => x.slug === resolveSlug(slug));
+      if (g) launchGame(g, state.playMode === 'bots');
+    },
+    showToast: msg => showToast(String(msg || '')),
+    triggerEyesUp: () => {
+      const live = LIVE();
+      if (live && typeof live.sendEyesUp === 'function') live.sendEyesUp('Eyes on the big screen!', '抬头看客厅大屏！');
+      showEyesUpOverlay('Eyes on the big screen!', '抬头看客厅大屏！');
+    }
+  };
   document.documentElement.dataset.theme = state.theme;
   ensureA11yNodes();
   injectLayoutCss();

@@ -658,20 +658,85 @@ test('reset invalidates pending deals and enables the next submission', async ()
   assert.doesNotMatch(reset.studio.innerHTML, /Dealing 15 Custom Cards/)
 })
 
-test('homepage links AI Custom Party Pack assets, Worker serves them immutably, and client fallback covers all 3 presets', async () => {
-  assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=1/)
-  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=4/)
+test('homepage links AI Custom Party Pack assets, Worker serves them immutably, and client fallback covers all 4 presets', async () => {
+  assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=2/)
+  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=5/)
 
-  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=4']) {
+  for (const assetPath of ['/css/ai-party-pack.css?v=2', '/js/ai-party-pack.js?v=5']) {
     const res = await load(assetPath)
     assert.equal(res.status, 200, assetPath)
     assert.match(res.headers.get('cache-control') || '', /immutable/, assetPath)
   }
 
   const api = loadClient()
-  assert.ok(api && Array.isArray(api.PRESETS) && api.PRESETS.length === 3)
+  assert.ok(api && Array.isArray(api.PRESETS) && api.PRESETS.length === 4)
   for (const preset of api.PRESETS) {
+    assert.equal(preset.insideJokes.length, 3, `${preset.id} must include 3 non-PII inside jokes`)
     const pack = api.buildLocalPartyPack(preset)
     assertValidPackShape(pack)
+    for (const card of pack.rounds.hotTakeCourt) {
+      assert.match(card.verdictScale, /↔|vs\./, `${preset.id} verdictScale must keep separator`)
+      assert.doesNotMatch(card.verdictScale, /<->/)
+    }
+    const cards = api.buildLiveRoomCards(pack, preset)
+    assert.equal(cards.witPrompts.length, 5)
+    assert.equal(cards.dilemmas.length, 5)
+    assert.equal(cards.hotTakes.length, 5)
+    assert.equal(cards.mostLikely.length, 5)
+    assert.equal(cards.wordPairs.length, 5)
   }
+})
+
+test('preserves verdictScale separator in deterministic & LLM packs and rejects banned AI cliches', async () => {
+  const input = {
+    occasion: 'New-Hire Welcome Icebreaker',
+    groupVibe: 'Engineering Crew',
+    insideJokes: ['first-week acronym overload', 'mystery desk coffee mug', 'calendar invite bingo'],
+    playerCount: 10,
+    tone: 'cozy-pg',
+  }
+  const res = await postPack(input)
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assertValidPackShape(data.pack)
+  for (const card of data.pack.rounds.hotTakeCourt) {
+    assert.match(card.verdictScale, /↔/, 'deterministic verdictScale must show ↔ separator')
+  }
+  // Ensure liveRoomCards is top-level and under 16KB
+  assert.ok(data.liveRoomCards && typeof data.liveRoomCards === 'object')
+  assert.ok(new TextEncoder().encode(JSON.stringify(data.liveRoomCards)).byteLength <= 16384)
+  assert.equal(data.liveRoomCards.witPrompts.length, 5)
+  assert.equal(data.liveRoomCards.dilemmas.length, 5)
+  assert.equal(data.liveRoomCards.hotTakes.length, 5)
+  assert.equal(data.liveRoomCards.mostLikely.length, 5)
+  assert.equal(data.liveRoomCards.wordPairs.length, 5)
+  assert.ok(data.liveRoomCards.drawWords.length >= 5)
+  assert.equal(data.liveRoomCards.categories.length, 5)
+
+  // LLM returning raw '<->' must be normalized to ' ↔ ' instead of fusing labels
+  const rawArrowPack = generateDeterministicPartyPack(input)
+  rawArrowPack.rounds.hotTakeCourt[0].verdictScale = 'Dismissed With a Smirk <-> Guilty as Charged'
+  const normalized = validatePartyPack(rawArrowPack)
+  assert.ok(normalized)
+  assert.equal(normalized.rounds.hotTakeCourt[0].verdictScale, 'Dismissed With a Smirk ↔ Guilty as Charged')
+
+  // LLM returning banned AI cliches must be rejected cleanly
+  for (const badWord of ['seamless', 'delve', 'tapestry', 'game-changer', 'streamline']) {
+    const clichePack = generateDeterministicPartyPack(input)
+    clichePack.barnabyToast = `Welcome to a truly ${badWord} evening at CouchLobby!`
+    assert.equal(validatePartyPack(clichePack), null, `expected banned word rejection: ${badWord}`)
+  }
+
+  // LLM prompt v2 uses a 100% static KV-Cache system prefix across tones
+  const capturedSystems = []
+  const captureFetch = async (_url, init) => {
+    const body = JSON.parse(init.body)
+    capturedSystems.push(body.messages[0].content)
+    assert.equal(body.max_tokens, 1800)
+    return Response.json({ choices: [{ message: { content: JSON.stringify(generateDeterministicPartyPack(input)) } }] })
+  }
+  await postPack({ ...input, tone: 'cozy-pg' }, {}, mockEnv, captureFetch)
+  await postPack({ ...input, tone: 'roast-pg' }, {}, mockEnv, captureFetch)
+  assert.equal(capturedSystems.length, 2)
+  assert.equal(capturedSystems[0], capturedSystems[1], 'system prompt prefix must stay static for KV-Cache')
 })

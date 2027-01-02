@@ -13,33 +13,43 @@
   var PRESETS = [
     {
       id: 'rooftop-30th',
-      label: 'Rooftop 30th Birthday',
-      meta: '10 players · Playful',
+      label: 'Birthday Roast PG',
+      meta: '10 players · Roast PG',
       occasion: "Maya's Rooftop 30th Birthday",
       groupVibe: 'Old College Friends',
-      insideJokes: ['burned lasagna', 'always late to airport', '2am karaoke duet', 'lost Airbnb keys'],
+      insideJokes: ['burned lasagna', 'always late to airport', '2am karaoke duet'],
       playerCount: 10,
-      tone: 'playful'
+      tone: 'roast-pg'
     },
     {
       id: 'design-friday',
-      label: 'Remote Design Team Friday',
+      label: 'Remote Friday Zoom',
       meta: '8 players · Cozy PG',
       occasion: 'Remote Design Team Friday',
       groupVibe: 'Distributed Design Crew',
-      insideJokes: ['Slack mute fail', 'Figma cursor traffic jam', 'one tiny pixel tweak', '4:58pm quick call'],
+      insideJokes: ['Slack mute fail', 'Figma cursor traffic jam', '4:58pm quick call'],
       playerCount: 8,
       tone: 'cozy-pg'
     },
     {
       id: 'holiday-siblings',
       label: 'Holiday Sibling Table',
-      meta: '12 players · Friendly Roast',
+      meta: '12 players · Roast PG',
       occasion: 'Holiday Sibling Table',
       groupVibe: 'Siblings & Cousins',
-      insideJokes: ['thermostat treaty', 'last warm dinner roll', 'board-game rules coup', 'disappearing before dishes'],
+      insideJokes: ['thermostat treaty', 'last warm dinner roll', 'board-game rules coup'],
       playerCount: 12,
       tone: 'roast-pg'
+    },
+    {
+      id: 'new-hire-icebreaker',
+      label: 'New-Hire Icebreaker',
+      meta: '10 players · Cozy PG',
+      occasion: 'New-Hire Welcome Icebreaker',
+      groupVibe: 'Cross-Functional Team',
+      insideJokes: ['first-week acronym overload', 'mystery desk coffee mug', 'calendar invite bingo'],
+      playerCount: 10,
+      tone: 'cozy-pg'
     }
   ];
 
@@ -83,6 +93,7 @@
   function cleanPhrase(raw, maxLen) {
     return String(raw == null ? '' : raw)
       .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+      .replace(/\s*<[-=]>\s*/g, ' ↔ ')
       .replace(/<[^>]*>/g, ' ')
       .replace(/[`{}<>]/g, '')
       .replace(/\s+/g, ' ')
@@ -128,6 +139,9 @@
 
   function defaultMoments(occasion, vibe) {
     var c = (occasion + ' ' + vibe).toLowerCase();
+    if (/new[- ]?hire|onboarding|welcome|icebreaker|orientation/.test(c)) {
+      return ['first-week acronym overload', 'mystery desk coffee mug', 'calendar invite bingo', 'remembering everyone\'s Slack emoji', 'finding the right Zoom link'];
+    }
     if (/birthday|30th|21st|40th|rooftop|cake/.test(c)) {
       return ['the surprise cake rescue', 'arriving fashionably late', 'the midnight playlist takeover', 'the over-ambitious group photo', 'claiming it is still early'];
     }
@@ -167,7 +181,7 @@
         prefix: 'Golden-Hour Salon:',
         toast: 'Glasses raised for ' + occasion + '. Barnaby has lit the brass lamps for ' + players + ' favorite people — warm laughs, zero sharp elbows, and full fondness for ' + m0 + '.',
         flavor: 'gentle affection',
-        gavel: 'Warm Applause <-> Friendly Brass Chime',
+        gavel: 'Warm Applause ↔ Friendly Brass Chime',
         stakes: 'cozy bragging rights',
         vLow: 'Officially Forgiven Over Dessert',
         vHigh: 'Immortalized in the Group Scrapbook'
@@ -176,7 +190,7 @@
         prefix: "Tonight's Special Bill:",
         toast: 'Welcome to the parlor for ' + occasion + '. With ' + players + ' sharp minds in the room and ' + m0 + ' still on the record, Barnaby predicts joyful chaos by card three.',
         flavor: 'spirited mischief',
-        gavel: 'Table Chuckle <-> Standing Ovation',
+        gavel: 'Table Chuckle ↔ Standing Ovation',
         stakes: 'uncontested living-room glory',
         vLow: 'Dismissed With a Smirk',
         vHigh: 'Guilty as Charged — Encore Required'
@@ -185,7 +199,7 @@
         prefix: "Barnaby's Friendly Roast:",
         toast: 'Take your seats for ' + occasion + '. Barnaby checked the archives on ' + m0 + ' and ' + m1 + ' — tonight\'s ' + players + '-seat tribunal is strictly PG and sworn to tell the funny truth.',
         flavor: 'friendly courtroom heat',
-        gavel: 'Mild Eyebrow Raise <-> Maximum Brass Gavel',
+        gavel: 'Mild Eyebrow Raise ↔ Maximum Brass Gavel',
         stakes: 'undisputed roast-night immunity',
         vLow: 'Case Dismissed on Charm Alone',
         vHigh: 'Guilty — Must Pour the Next Round'
@@ -283,34 +297,34 @@
 
     var hotTakeCourt = [
       {
-        motion: 'The Court moves that ' + m0 + ' was actually the highlight that made ' + occasion + ' unforgettable.',
+        motion: 'Order in the parlor: ' + m0 + ' was actually the highlight that made ' + occasion + ' unforgettable.',
         defenseBrief: 'Without ' + m0 + ', tonight would have been politely forgettable. Chaos is the spice of great hospitality.',
         prosecutionCurveball: 'Counter-exhibit: at least half the room aged three years during the first five minutes of ' + m0 + '.',
-        verdictScale: 'Gavel Scale: ' + p.vLow + ' <-> ' + p.vHigh
+        verdictScale: 'Gavel Scale: ' + p.vLow + ' ↔ ' + p.vHigh
       },
       {
-        motion: 'The Court moves that anyone in ' + groupVibe + ' who brings up ' + m1 + ' after midnight owes the table a snack run.',
+        motion: 'Snack-law proposal: anyone in ' + groupVibe + ' who brings up ' + m1 + ' after midnight owes the table pretzels.',
         defenseBrief: 'A fair statute of limitations keeps morale high and guarantees fresh pretzels before the finale.',
         prosecutionCurveball: 'Objection: ' + m1 + ' is public-domain folklore now and cannot be silenced by snack diplomacy.',
         verdictScale: 'Gavel Scale: ' + p.gavel
       },
       {
-        motion: 'The Court moves that the mastermind behind ' + m2 + ' deserves automatic VIP seating for the rest of ' + occasion + '.',
+        motion: 'Should the mastermind behind ' + m2 + ' get automatic VIP seating for the rest of ' + occasion + '?',
         defenseBrief: 'Bold improvisation under pressure deserves the best cushion and prime control of the playlist.',
         prosecutionCurveball: 'Wait — was ' + m2 + ' truly "bold improvisation," or just confident bluffing that somehow worked?',
-        verdictScale: 'Gavel Scale: Polite Nod <-> Crowned Parlor Royalty'
+        verdictScale: 'Gavel Scale: Polite Nod ↔ Crowned Parlor Royalty'
       },
       {
-        motion: 'The Court moves that ' + m3 + ' should be retired as an excuse starting tomorrow morning at 9:00 AM.',
+        motion: 'Hear ye: ' + m3 + ' must be retired as an excuse starting tomorrow morning at 9:00 AM.',
         defenseBrief: 'New season, fresh material! Every great crew needs room for brand-new legendary blunders.',
         prosecutionCurveball: 'Exhibit B: if we retire ' + m3 + ', half of our best inside jokes instantly lose their punchline.',
-        verdictScale: 'Gavel Scale: Probation Only <-> Permanently Framed on the Wall'
+        verdictScale: 'Gavel Scale: Probation Only ↔ Permanently Framed on the Wall'
       },
       {
-        motion: 'Grand Finale Motion: This ' + players + '-person jury rules that tonight\'s ' + occasion + ' tops the infamous ' + m4 + ' chapter.',
+        motion: 'Grand Finale Ruling: This ' + players + '-person jury agrees tonight\'s ' + occasion + ' tops the infamous ' + m4 + ' chapter.',
         defenseBrief: 'Look around the room — peak company, sharp wit, and zero disastrous detours so far.',
         prosecutionCurveball: 'Final question for the jury: the night isn\'t over yet — what are the odds a new legend happens before midnight?',
-        verdictScale: 'Gavel Scale: Recount Demanded <-> Unanimous Hall-of-Fame Night'
+        verdictScale: 'Gavel Scale: Recount Demanded ↔ Unanimous Hall-of-Fame Night'
       }
     ];
 
@@ -335,9 +349,78 @@
     );
   }
 
+  function shortWordLabel(raw, fallback, maxLen) {
+    var cleaned = cleanPhrase(String(raw || '').replace(/^["'“”]+|["'“”]+$/g, ''), maxLen || 40);
+    return cleaned.length >= 2 ? cleaned : fallback;
+  }
+
+  function buildLiveRoomCards(pack, brief) {
+    var pk = pack || (state && state.deal && state.deal.pack);
+    var br = brief || {};
+    if (!pk || !pk.rounds) return null;
+    var occ = cleanPhrase(br.occasion || 'Game Night', 90) || 'Game Night';
+    var vibe = cleanPhrase(br.groupVibe || 'The Crew', 80) || 'The Crew';
+    var jokes = Array.isArray(br.insideJokes) ? br.insideJokes.map(function (t) { return cleanPhrase(t, 60); }).filter(Boolean).slice(0, 5) : [];
+    var defaults = defaultMoments(occ, vibe);
+    var moments = [];
+    for (var i = 0; i < 5; i++) moments.push(jokes.length ? jokes[i % jokes.length] : defaults[i]);
+    var occShort = shortWordLabel(occ, 'Game Night', 32);
+    var vibeShort = shortWordLabel(vibe, 'The Crew', 28);
+    var witPrompts = (pk.rounds.trivia || []).slice(0, 5).map(function (c, idx) {
+      return cleanPhrase(c.question, 110) || ('Write the funniest excuse for ' + quoteMoment(moments[idx]) + '.');
+    });
+    var dilemmas = (pk.rounds.splitDilemma || []).slice(0, 5).map(function (c) {
+      return { a: cleanPhrase(c.optionA, 96), b: cleanPhrase(c.optionB, 96), prompt: cleanPhrase(c.prompt, 120) };
+    });
+    var hotTakes = (pk.rounds.hotTakeCourt || []).slice(0, 5).map(function (c) {
+      return cleanPhrase(c.motion, 140);
+    });
+    var mostLikely = [
+      'Most likely to bring up ' + quoteMoment(moments[0]) + ' before the appetizers arrive',
+      'Most likely to turn ' + occShort + ' into a friendly championship rematch',
+      'Most likely to defend ' + quoteMoment(moments[1]) + ' like a courtroom lawyer',
+      'Most likely to arrive late to ' + occShort + ' holding iced coffee',
+      'Most likely to accidentally start ' + quoteMoment(moments[2]) + ' all over again'
+    ].map(function (s) { return cleanPhrase(s, 120); });
+    var wordPairs = [
+      { category: occShort, majority: shortWordLabel(moments[0], 'Party Legend', 36), decoy: shortWordLabel(moments[1], 'Plot Twist', 36), majClues: ['A classic ' + occShort + ' callback', 'Everyone remembers it differently', 'Guaranteed table laugh'], decClues: ['Happens twice as fast', 'Slightly more chaotic cousin', 'Usually starts after 9 PM'] },
+      { category: vibeShort, majority: shortWordLabel(moments[2], 'Inside Joke', 36), decoy: shortWordLabel(moments[3], 'Wild Card', 36), majClues: ['Peak ' + vibeShort + ' energy', 'Still discussed in group chat', 'Zero context needed'], decClues: ['Always sparks a debate', 'Happens right on cue', 'Hard to keep a straight face'] },
+      { category: 'Parlor Night', majority: 'Victory Speech', decoy: 'Tiebreaker Round', majClues: ['Dramatic pause included', 'Best held with snacks', 'Bragging rights locked'], decClues: ['One sudden showdown', 'Changes the scoreboard', 'Hands start shaking'] },
+      { category: 'Table Habits', majority: 'Snack Raid', decoy: 'Playlist Hijack', majClues: ['Happens between rounds', 'Quiet kitchen mission', 'Empty bowl culprit'], decClues: ['Who changed the song', 'Sudden throwback chorus', 'Aux cord politics'] },
+      { category: 'Guest Roles', majority: 'Rule Lawyer', decoy: 'Smooth Bluffer', majClues: ['Reads the fine print', 'Loves technicalities', 'Defends every point'], decClues: ['Zero hesitation', 'Poker face master', 'Wild claims sound real'] }
+    ];
+    var drawWords = moments.map(function (m) { return shortWordLabel(m, 'Party Trophy', 32); }).concat(['Brass Gavel', 'Couch Crown', 'Midnight Snack']).slice(0, 8);
+    var categories = [
+      'Things heard at ' + occShort,
+      'Excuses for ' + shortWordLabel(moments[0], 'running late', 28),
+      'Snacks worthy of ' + vibeShort,
+      'Awards Barnaby would hand out',
+      'Songs that save a quiet room'
+    ].map(function (c) { return cleanPhrase(c, 64); });
+    return {
+      deckName: cleanPhrase(pk.packTitle, 64),
+      tone: br.tone === 'cozy-pg' || br.tone === 'roast-pg' ? br.tone : 'playful',
+      witPrompts: witPrompts,
+      dilemmas: dilemmas,
+      hotTakes: hotTakes,
+      mostLikely: mostLikely,
+      wordPairs: wordPairs,
+      drawWords: drawWords,
+      categories: categories
+    };
+  }
+
   // Snapshot the validated header with its cards, never with subsequent form edits.
-  function createDeal(brief, pack = buildLocalPartyPack(brief)) {
-    return { pack: pack, occasion: brief.occasion, groupVibe: brief.groupVibe, playerCount: brief.playerCount };
+  function createDeal(brief, pack = buildLocalPartyPack(brief), liveRoomCards) {
+    var resolvedPack = pack;
+    var resolvedCards = liveRoomCards || (resolvedPack ? buildLiveRoomCards(resolvedPack, brief) : null);
+    return {
+      pack: resolvedPack,
+      liveRoomCards: resolvedCards,
+      occasion: brief.occasion,
+      groupVibe: brief.groupVibe,
+      playerCount: brief.playerCount
+    };
   }
 
   var initialPreset = PRESETS[0];
@@ -512,7 +595,7 @@
           var note = mode === 'ai'
             ? 'Fresh 15-card AI custom deck dealt for ' + payload.occasion + '.'
             : '15-card custom parlor deck dealt for ' + payload.occasion + '.';
-          applyPackResult(seq, createDeal(payload, result.data.pack), mode, note);
+          applyPackResult(seq, createDeal(payload, result.data.pack, result.data.liveRoomCards), mode, note);
           return;
         }
         if (result.status >= 400 && result.status < 500) {
@@ -928,6 +1011,7 @@
               '<button type="button" class="cl-ai-nav-btn" data-ai-nav="next">Next</button>' +
             '</div>' +
             '<div class="cl-ai-deck-utils">' +
+              '<button type="button" class="cl-ai-tool-btn cl-ai-push-btn" data-ai-push-live="1">Push Pack to Live Room</button>' +
               '<button type="button" class="cl-ai-tool-btn" data-ai-copy-pack="1">Copy Printable Host Pack</button>' +
               '<button type="button" class="cl-ai-tool-btn" data-ai-reset-all="1">Reset / Clear</button>' +
             '</div>' +
@@ -1097,6 +1181,10 @@
         }
         return;
       }
+      if (btn.dataset.aiPushLive) {
+        pushPackToLiveRoom();
+        return;
+      }
       if (btn.dataset.aiCopyPack) {
         copyPackToClipboard();
         return;
@@ -1185,9 +1273,40 @@
     }
   }
 
+  function pushPackToLiveRoom() {
+    var cards = state.deal && state.deal.liveRoomCards ? state.deal.liveRoomCards : buildLiveRoomCards(state.deal && state.deal.pack, state.deal);
+    if (!cards) {
+      state.statusText = 'Deal a deck first before pushing to a live room.';
+      state.statusTone = 'is-error';
+      renderStudio();
+      return;
+    }
+    var live = global.CL_LIVE;
+    var st = live && typeof live.getStatus === 'function' ? live.getStatus() : null;
+    var isHostConnected = Boolean(st && st.connected && st.role === 'host');
+    var hasPass = Boolean(live && typeof live.hasWeekendPass === 'function' && live.hasWeekendPass());
+    if (isHostConnected && hasPass && typeof live.injectCustomDeck === 'function') {
+      live.injectCustomDeck(cards);
+      state.statusText = 'Pushed 3-round deck to live room ' + (st.roomCode || '') + '.';
+      state.statusTone = 'is-ok';
+      renderStudio();
+      return;
+    }
+    global.__CL_PENDING_LIVE_DECK__ = cards;
+    state.statusText = 'Open a Weekend Pass room to push this deck live to every phone, or keep playing free on one screen.';
+    state.statusTone = '';
+    renderStudio();
+  }
+
+  function getLastLiveRoomCards() {
+    return (state.deal && state.deal.liveRoomCards) || null;
+  }
+
   global.CL_AI_PARTY_PACK = {
     PRESETS: PRESETS,
     buildLocalPartyPack: buildLocalPartyPack,
+    buildLiveRoomCards: buildLiveRoomCards,
+    getLastLiveRoomCards: getLastLiveRoomCards,
     formatPrintablePack: formatPrintablePack,
     mount: mountStudio
   };

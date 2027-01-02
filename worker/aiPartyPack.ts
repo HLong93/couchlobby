@@ -52,12 +52,39 @@ export interface PartyPack {
   };
 }
 
+export interface LiveRoomWordPair {
+  category: string;
+  majority: string;
+  decoy: string;
+  majClues: string[];
+  decClues: string[];
+}
+
+export interface LiveRoomDilemma {
+  a: string;
+  b: string;
+  prompt: string;
+}
+
+export interface LiveRoomCards {
+  deckName: string;
+  tone: PartyTone;
+  witPrompts: string[];
+  dilemmas: LiveRoomDilemma[];
+  hotTakes: string[];
+  mostLikely: string[];
+  wordPairs: LiveRoomWordPair[];
+  drawWords: string[];
+  categories: string[];
+}
+
 export interface AiPartyPackSuccess {
   ok: true;
   mode: "ai" | "deterministic";
   generatedAt: string;
   inputEcho: PartyPackInput;
   pack: PartyPack;
+  liveRoomCards: LiveRoomCards;
 }
 
 const MAX_BODY_BYTES = 8192;
@@ -96,8 +123,13 @@ const UNSAFE_WORDS_PATTERN =
   /\b(?:(?:mother)?fuck(?:ing|ed|er|s)?|(?:bull|dip|horse)?shit(?:ty|ting|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:head|s)?|cock(?:sucker)?|pussy|whore(?:s)?|slut(?:s)?|porn(?:o|ography)?|nude(?:s)?|nsfw|fetish|bdsm|hentai|cocaine|heroin|methamphetamine|fentanyl|suicide|kill\s+yourself|self[\s-]?harm|rape|molest|nazi|hitler|faggot|retard(?:ed)?|nigger|chink|kike|spic)\b/i;
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g;
+const VERDICT_ARROW_RE = /\s*<[-=]>\s*/g;
 const HTML_TAG_RE = /<[^>]*>/g;
 const MULTI_SPACE_RE = /\s+/g;
+
+// Anti-cliché guard: reject LLM packs containing generic AI filler words
+const BANNED_AI_CLICHES_RE =
+  /\b(?:delve|tapestry|vibrant|embark|elevate|seamless(?:ly)?|unlock\s+the\s+power|revolutionize|game-changer|testament|symphony|unleash|streamline|synergy|in\s+today'?s\s+fast-paced)\b/i;
 
 const BASE_HEADERS: Record<string, string> = {
   "content-type": "application/json; charset=utf-8",
@@ -192,6 +224,7 @@ async function readBoundedBody(request: Request, limit = MAX_BODY_BYTES): Promis
 function cleanText(raw: string, maxLen: number): string {
   return raw
     .replace(CONTROL_CHARS_RE, " ")
+    .replace(VERDICT_ARROW_RE, " ↔ ")
     .replace(HTML_TAG_RE, " ")
     .replace(/[`{}<>]/g, "")
     .replace(MULTI_SPACE_RE, " ")
@@ -412,6 +445,15 @@ function rotateOptions(
 
 function defaultMomentsForOccasion(occasion: string, groupVibe: string): string[] {
   const combined = `${occasion} ${groupVibe}`.toLowerCase();
+  if (/new[- ]?hire|onboarding|welcome|icebreaker|orientation/.test(combined)) {
+    return [
+      "first-week acronym overload",
+      "finding the mystery coffee mug",
+      "calendar invite bingo",
+      "remembering everyone's Slack emoji",
+      "pretending to know which door is the exit",
+    ];
+  }
   if (/birthday|30th|21st|40th|50th|bday|rooftop|cake/.test(combined)) {
     return [
       "the surprise cake rescue",
@@ -487,7 +529,7 @@ export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack
       titlePrefix: pick(["The Velvet Edition:", "Golden-Hour Salon:", "Parlor Chronicle:"], seed, 1),
       toastOpen: `Glasses raised for ${input.occasion}. Barnaby has polished the brass lamps for ${input.playerCount} favorite people — warm laughs, zero sharp elbows, and full fondness for ${m0}.`,
       roastFlavor: "gentle affection",
-      gavelLabel: "Warm Applause <-> Friendly Brass Chime",
+      gavelLabel: "Warm Applause ↔ Friendly Brass Chime",
       stakesWord: "cozy bragging rights",
       verdictLow: "Officially Forgiven Over Dessert",
       verdictHigh: "Immortalized in the Group Scrapbook",
@@ -496,7 +538,7 @@ export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack
       titlePrefix: pick(["Tonight's Special Bill:", "The Parlor Remix:", "Live Salon Edition:"], seed, 2),
       toastOpen: `Welcome to the parlor for ${input.occasion}. With ${input.playerCount} sharp minds in the room and ${m0} still on the record, Barnaby predicts joyful chaos by card three.`,
       roastFlavor: "spirited mischief",
-      gavelLabel: "Table Chuckle <-> Standing Ovation",
+      gavelLabel: "Table Chuckle ↔ Standing Ovation",
       stakesWord: "uncontested living-room glory",
       verdictLow: "Dismissed With a Smirk",
       verdictHigh: "Guilty as Charged — Encore Required",
@@ -505,7 +547,7 @@ export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack
       titlePrefix: pick(["The Comedy Docket:", "Barnaby's Friendly Roast:", "Velvet Tribunal:"], seed, 3),
       toastOpen: `Take your seats for ${input.occasion}. Barnaby checked the archives on ${m0} and ${m1} — tonight's ${input.playerCount}-seat tribunal is strictly PG, mercilessly witty, and sworn to tell the funny truth.`,
       roastFlavor: "friendly courtroom heat",
-      gavelLabel: "Mild Eyebrow Raise <-> Maximum Brass Gavel",
+      gavelLabel: "Mild Eyebrow Raise ↔ Maximum Brass Gavel",
       stakesWord: "undisputed roast-night immunity",
       verdictLow: "Case Dismissed on Charm Alone",
       verdictHigh: "Guilty — Must Pour the Next Round",
@@ -637,37 +679,37 @@ export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack
     tableTwist: cleanText(card.tableTwist, 200),
   }));
 
-  // Round 3: 5 Hot-Take Court cards (courtroom verdicts)
+  // Round 3: 5 Hot-Take Court cards (varied openings, clear ↔ verdict scale)
   const hotTakeCourt: HotTakeCourtCard[] = [
     {
-      motion: `The Court moves that ${m0} was actually the highlight that made ${input.occasion} unforgettable.`,
+      motion: `Order in the parlor: ${m0} was actually the highlight that made ${input.occasion} unforgettable.`,
       defenseBrief: `Without ${m0}, tonight would have been politely forgettable. Chaos is the spice of great hospitality.`,
       prosecutionCurveball: `Counter-exhibit: at least half the room aged three years during the first five minutes of ${m0}.`,
-      verdictScale: `Gavel Scale: ${toneProfile.verdictLow} <-> ${toneProfile.verdictHigh}`,
+      verdictScale: `Gavel Scale: ${toneProfile.verdictLow} ↔ ${toneProfile.verdictHigh}`,
     },
     {
-      motion: `The Court moves that anyone in ${input.groupVibe} who brings up ${m1} after midnight owes the table a snack run.`,
+      motion: `Snack-law proposal: anyone in ${input.groupVibe} who brings up ${m1} after midnight owes the table pretzels.`,
       defenseBrief: `A fair statute of limitations keeps morale high and guarantees fresh pretzels before the finale.`,
       prosecutionCurveball: `Objection: ${m1} is public-domain folklore now and cannot be silenced by snack diplomacy.`,
       verdictScale: `Gavel Scale: ${toneProfile.gavelLabel}`,
     },
     {
-      motion: `The Court moves that the mastermind behind ${m2} deserves automatic VIP seating for the rest of ${input.occasion}.`,
+      motion: `Should the mastermind behind ${m2} get automatic VIP seating for the rest of ${input.occasion}?`,
       defenseBrief: `Bold improvisation under pressure deserves the best cushion and prime control of the playlist.`,
       prosecutionCurveball: `Wait — was ${m2} truly "bold improvisation," or just confident bluffing that somehow worked?`,
-      verdictScale: `Gavel Scale: Polite Nod <-> Crowned Parlor Royalty`,
+      verdictScale: `Gavel Scale: Polite Nod ↔ Crowned Parlor Royalty`,
     },
     {
-      motion: `The Court moves that ${m3} should be retired as an excuse starting tomorrow morning at 9:00 AM.`,
+      motion: `Hear ye: ${m3} must be retired as an excuse starting tomorrow morning at 9:00 AM.`,
       defenseBrief: `New season, fresh material! Every great crew needs room for brand-new legendary blunders.`,
       prosecutionCurveball: `Exhibit B: if we retire ${m3}, half of our best inside jokes instantly lose their punchline.`,
-      verdictScale: `Gavel Scale: Probation Only <-> Permanently Framed on the Wall`,
+      verdictScale: `Gavel Scale: Probation Only ↔ Permanently Framed on the Wall`,
     },
     {
-      motion: `Grand Finale Motion: This ${input.playerCount}-person jury rules that tonight's ${input.occasion} tops the infamous ${m4} chapter.`,
+      motion: `Grand Finale Ruling: This ${input.playerCount}-person jury agrees tonight's ${input.occasion} tops the infamous ${m4} chapter.`,
       defenseBrief: `Look around the room — peak company, sharp wit, and zero disastrous detours so far.`,
       prosecutionCurveball: `Final question for the jury: the night isn't over yet — what are the odds a new legend happens before midnight?`,
-      verdictScale: `Gavel Scale: Recount Demanded <-> Unanimous Hall-of-Fame Night`,
+      verdictScale: `Gavel Scale: Recount Demanded ↔ Unanimous Hall-of-Fame Night`,
     },
   ].map((card) => ({
     motion: cleanText(card.motion, 220),
@@ -694,7 +736,109 @@ function isSafeString(val: unknown, minLen: number, maxLen: number): string | nu
   if (cleaned.length < minLen) return null;
   // Cleaning or clipping can expose a new match. Discard the whole model pack if so.
   if (containsPii(cleaned) || containsUnsafeContent(cleaned)) return null;
+  if (BANNED_AI_CLICHES_RE.test(cleaned)) return null;
   return cleaned;
+}
+
+function shortWordLabel(raw: string, fallback: string, maxLen = 40): string {
+  const cleaned = cleanText(String(raw || "").replace(/^["'“”]+|["'“”]+$/g, ""), maxLen);
+  return cleaned.length >= 2 ? cleaned : fallback;
+}
+
+export function buildLiveRoomCards(pack: PartyPack, input: PartyPackInput): LiveRoomCards {
+  const fallbackMoments = defaultMomentsForOccasion(input.occasion, input.groupVibe);
+  const moments: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    moments.push(input.insideJokes.length > 0 ? input.insideJokes[i % input.insideJokes.length] : fallbackMoments[i]);
+  }
+  const occShort = shortWordLabel(input.occasion, "Game Night", 32);
+  const vibeShort = shortWordLabel(input.groupVibe, "The Crew", 28);
+
+  const witPrompts = pack.rounds.trivia.slice(0, 5).map((card, i) => {
+    const q = cleanText(card.question, 110);
+    return q || `Write the funniest excuse for ${quoteMoment(moments[i])} at ${occShort}.`;
+  });
+
+  const dilemmas: LiveRoomDilemma[] = pack.rounds.splitDilemma.slice(0, 5).map((card) => ({
+    a: cleanText(card.optionA, 96),
+    b: cleanText(card.optionB, 96),
+    prompt: cleanText(card.prompt, 120),
+  }));
+
+  const hotTakes = pack.rounds.hotTakeCourt.slice(0, 5).map((card) => cleanText(card.motion, 140));
+
+  const mostLikely = [
+    `Most likely to bring up ${quoteMoment(moments[0])} before the appetizers arrive`,
+    `Most likely to turn ${occShort} into a friendly championship rematch`,
+    `Most likely to defend ${quoteMoment(moments[1])} like a courtroom lawyer`,
+    `Most likely to arrive late to ${occShort} holding iced coffee`,
+    `Most likely to accidentally start ${quoteMoment(moments[2])} all over again`,
+  ].map((s) => cleanText(s, 120));
+
+  const wordPairs: LiveRoomWordPair[] = [
+    {
+      category: occShort,
+      majority: shortWordLabel(moments[0], "Party Legend", 36),
+      decoy: shortWordLabel(moments[1], "Plot Twist", 36),
+      majClues: [`A classic ${occShort} callback`, `Everyone has a different version`, `Guaranteed table laugh`],
+      decClues: [`Happens twice as fast`, `Slightly more chaotic cousin`, `Usually starts after 9 PM`],
+    },
+    {
+      category: vibeShort,
+      majority: shortWordLabel(moments[2], "Inside Joke", 36),
+      decoy: shortWordLabel(moments[3], "Wild Card", 36),
+      majClues: [`Peak ${vibeShort} energy`, `Still discussed in group chat`, `Needs zero context for vets`],
+      decClues: [`Always sparks a debate`, `Happens right on cue`, `Impossible to keep a straight face`],
+    },
+    {
+      category: "Parlor Night",
+      majority: "Victory Speech",
+      decoy: "Tiebreaker Round",
+      majClues: [`Dramatic pause included`, `Best held with snacks`, `Bragging rights locked`],
+      decClues: [`One sudden showdown`, `Changes the scoreboard`, `Hands start shaking`],
+    },
+    {
+      category: "Table Habits",
+      majority: "Snack Raid",
+      decoy: "Playlist Hijack",
+      majClues: [`Happens between rounds`, `Quiet kitchen mission`, `Empty bowl culprit`],
+      decClues: [`Wait who changed the song`, `Sudden throwback chorus`, `Aux cord politics`],
+    },
+    {
+      category: "Guest Roles",
+      majority: "Rule Lawyer",
+      decoy: "Smooth Bluffer",
+      majClues: [`Reads the fine print`, `Loves technicalities`, `Defends every point`],
+      decClues: [`Zero hesitation`, `Poker face master`, `Makes wild claims sound real`],
+    },
+  ];
+
+  const drawWords = [
+    ...moments.map((m) => shortWordLabel(m, "Party Trophy", 32)),
+    "Brass Gavel",
+    "Couch Crown",
+    "Midnight Snack",
+  ].slice(0, 8);
+
+  const categories = [
+    `Things heard at ${occShort}`,
+    `Excuses for ${shortWordLabel(moments[0], "running late", 28)}`,
+    `Snacks worthy of ${vibeShort}`,
+    `Awards barnaby would hand out`,
+    `Songs that save a quiet room`,
+  ].map((c) => cleanText(c, 64));
+
+  return {
+    deckName: cleanText(pack.packTitle, 64),
+    tone: input.tone,
+    witPrompts,
+    dilemmas,
+    hotTakes,
+    mostLikely,
+    wordPairs,
+    drawWords,
+    categories,
+  };
 }
 
 export function validatePartyPack(raw: unknown): PartyPack | null {
@@ -801,16 +945,23 @@ function buildLlmPrompts(input: PartyPackInput): { system: string; user: string 
         ? "Friendly Roast (PG): sharp comedic banter, theatrical parlor courtroom flair, witty teasing — strictly PG and kind-hearted."
         : "Playful Chaos: lively living-room mischief, unexpected twists, high-laugh debate prompts, PG-safe.";
 
+  // KV-Cache friendly 100% static system prefix (anti-template comedy direction v2)
   const system = [
-    "You are Barnaby, the witty brass-owl showrunner of CouchLobby's Grand Game Salon.",
-    "Write a bespoke, non-generic 15-card party pack strictly in valid JSON matching the exact schema requested.",
-    "Rules: 100% PG-safe, zero PII (never invent emails, phone numbers, URLs, or private addresses), zero markdown fences.",
-    "Weave the exact occasion, group vibe, player count, and EVERY inside-joke tag organically into witty, playable cards.",
-    `Tone direction: ${toneGuide}`,
-    'Return ONLY JSON with shape: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
-  ].join(" ");
+    "You are Barnaby, the sharp live-comedy writer and brass-owl host of CouchLobby's Grand Game Salon.",
+    "Write a bespoke, genuinely funny 15-card party pack strictly as ONE valid minified JSON object matching the exact schema requested.",
+    "COMEDY CRAFT v2 (ANTI-TEMPLATE):",
+    "- Twist every concrete inside-joke tag into a specific comedic contrast or absurd escalation. Never drop a joke into a generic fill-in-the-blank stem.",
+    "- Vary sentence openings across all 5 cards in EVERY round — never repeat the same opening phrase twice in one round (for example, do not start multiple Round 3 motions with 'The Court moves that').",
+    "- Keep punchlines crisp, read-aloud friendly, and specific to the player count (intimate sofa vs big crowd).",
+    "- For Round 3 verdictScale, separate the two poles clearly using ' ↔ ' or ' vs. ' (never '<->').",
+    "SAFETY & ANTI-CLICHE RULES:",
+    "- 100% PG-safe and zero PII (never invent emails, phone numbers, URLs, or street addresses). Zero markdown fences.",
+    "- BANNED AI CLICHES (never use): delve, tapestry, vibrant, embark, elevate, seamless, seamlessly, unlock the power, revolutionize, game-changer, testament, symphony, unleash, streamline, synergy, in today's fast-paced.",
+    'EXACT JSON SHAPE: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
+  ].join("\n");
 
   const user = JSON.stringify({
+    toneDirection: toneGuide,
     occasion: input.occasion,
     groupVibe: input.groupVibe,
     insideJokes: input.insideJokes,
@@ -941,6 +1092,7 @@ export async function handleAiPartyPack(
   const aiPack = await tryGenerateWithLlm(validated.input, env, fetchImpl);
   const mode: "ai" | "deterministic" = aiPack ? "ai" : "deterministic";
   const pack = aiPack ?? generateDeterministicPartyPack(validated.input);
+  const liveRoomCards = buildLiveRoomCards(pack, validated.input);
 
   const responsePayload: AiPartyPackSuccess = {
     ok: true,
@@ -948,6 +1100,7 @@ export async function handleAiPartyPack(
     generatedAt: new Date().toISOString(),
     inputEcho: validated.input,
     pack,
+    liveRoomCards,
   };
 
   return apiJson(responsePayload, 200);
