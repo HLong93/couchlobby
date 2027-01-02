@@ -360,8 +360,7 @@
     loading: false,
     statusText: '',
     statusTone: '',
-    requestSeq: 0,
-    initialFetchDone: false
+    requestSeq: 0
   };
 
   var studioEl = null;
@@ -459,25 +458,21 @@
     }
   }
 
-  function dealPartyPack(silentBackground) {
+  function dealPartyPack() {
     var occasion = cleanPhrase(state.occasion, 90);
     var groupVibe = cleanPhrase(state.groupVibe, 80) || 'Lively Living Room';
     if (occasion.length < 2) {
-      if (!silentBackground) {
-        state.statusText = 'Add an occasion (at least 2 characters) before dealing.';
-        state.statusTone = 'is-error';
-        renderStudio();
-      }
+      state.statusText = 'Add an occasion (at least 2 characters) before dealing.';
+      state.statusTone = 'is-error';
+      renderStudio();
       return;
     }
 
     var safetyErr = checkBrief(state);
     if (safetyErr) {
-      if (!silentBackground) {
-        state.statusText = safetyErr;
-        state.statusTone = 'is-error';
-        renderStudio();
-      }
+      state.statusText = safetyErr;
+      state.statusTone = 'is-error';
+      renderStudio();
       return;
     }
 
@@ -490,15 +485,13 @@
     };
 
     var seq = ++state.requestSeq;
-    if (!silentBackground) {
-      state.loading = true;
-      state.statusText = 'Dealing your 15-card custom salon deck…';
-      state.statusTone = '';
-      renderStudio();
-    }
+    state.loading = true;
+    state.statusText = 'Dealing your 15-card custom salon deck…';
+    state.statusTone = '';
+    renderStudio();
 
     if (typeof global.fetch !== 'function') {
-      applyPackResult(seq, createDeal(payload), 'deterministic', silentBackground, 'Ready with instant parlor deck.');
+      applyPackResult(seq, createDeal(payload), 'deterministic', 'Ready with instant parlor deck.');
       return;
     }
 
@@ -519,36 +512,32 @@
           var note = mode === 'ai'
             ? 'Fresh 15-card AI custom deck dealt for ' + payload.occasion + '.'
             : '15-card custom parlor deck dealt for ' + payload.occasion + '.';
-          applyPackResult(seq, createDeal(payload, result.data.pack), mode, silentBackground, note);
+          applyPackResult(seq, createDeal(payload, result.data.pack), mode, note);
           return;
         }
-        if (result.status === 400 || result.status === 429) {
-          if (!silentBackground) {
-            state.loading = false;
-            state.statusText = (result.data && result.data.error) || 'Please adjust your party brief and try again.';
-            state.statusTone = 'is-error';
-            renderStudio();
-          }
+        if (result.status >= 400 && result.status < 500) {
+          state.loading = false;
+          state.statusText = (result.data && result.data.error) || 'Please adjust your party brief and try again.';
+          state.statusTone = 'is-error';
+          renderStudio();
           return;
         }
-        applyPackResult(seq, createDeal(payload), 'deterministic', silentBackground, 'Dealt locally — ready to play right now.');
+        applyPackResult(seq, createDeal(payload), 'deterministic', 'Dealt locally — ready to play right now.');
       })
       .catch(function () {
         if (seq !== state.requestSeq) return;
-        applyPackResult(seq, createDeal(payload), 'deterministic', silentBackground, 'Dealt locally — ready to play right now.');
+        applyPackResult(seq, createDeal(payload), 'deterministic', 'Dealt locally — ready to play right now.');
       });
   }
 
-  function applyPackResult(seq, deal, mode, silentBackground, note) {
+  function applyPackResult(seq, deal, mode, note) {
     if (seq !== state.requestSeq) return;
     state.loading = false;
     state.mode = mode;
     state.deal = deal;
-    if (!silentBackground) {
-      resetDeckInteraction();
-      state.statusText = note;
-      state.statusTone = 'is-ok';
-    }
+    resetDeckInteraction();
+    state.statusText = note;
+    state.statusTone = 'is-ok';
     renderStudio();
   }
 
@@ -610,7 +599,7 @@
     state.deal = createDeal(found);
     state.mode = 'deterministic';
     renderStudio();
-    dealPartyPack(false);
+    dealPartyPack();
   }
 
   function resetAll() {
@@ -975,7 +964,7 @@
             state.jokeDraft = '';
           }
         }
-        dealPartyPack(false);
+        dealPartyPack();
       }
     });
 
@@ -1173,10 +1162,6 @@
         }
       }
 
-      if (!state.initialFetchDone && lobbyView.style.display !== 'none' && !document.body.classList.contains('is-in-stage')) {
-        state.initialFetchDone = true;
-        dealPartyPack(true);
-      }
       if (!state.hashScrolled && studioEl && !studioEl.hidden && global.location && global.location.hash === '#' + STUDIO_ID) {
         state.hashScrolled = true;
         var reducedHash = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;

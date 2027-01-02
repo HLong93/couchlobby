@@ -288,6 +288,7 @@ test('uses pluggable OpenAI-compatible LLM when configured and falls back cleanl
   assert.equal(calls[0].url, 'https://llm.example/v1/chat/completions')
   assert.equal(calls[0].auth, 'Bearer sk-test-deepseek')
   assert.equal(calls[0].body.model, 'custom-party-model')
+  assert.equal(calls[0].body.max_tokens, 1800)
 
   // Malformed LLM JSON -> graceful deterministic fallback
   const badJsonRes = await postPack(
@@ -333,8 +334,99 @@ test('enforces in-memory rate limiting per IP and returns 429 on burst overflow'
   }
   const limited = await postPack(payload, { 'cf-connecting-ip': '198.51.100.77' })
   assert.equal(limited.status, 429)
+  const retryAfter = Number(limited.headers.get('retry-after'))
+  assert.ok(Number.isFinite(retryAfter) && retryAfter >= 1, '429 must include Retry-After header')
   const limitedJson = await limited.json()
   assert.equal(limitedJson.code, 'RATE_LIMITED')
+})
+
+test('hardens POST /api/ai-party-pack against missing origin, non-JSON Content-Type, and oversized fields', async () => {
+  const validBody = JSON.stringify({
+    occasion: 'Friday Couch Night',
+    groupVibe: 'Roommates',
+    insideJokes: ['burned popcorn'],
+    playerCount: 5,
+    tone: 'playful',
+  })
+
+  // Missing both Origin and Referer -> 403 FORBIDDEN_ORIGIN
+  const noOriginRes = await worker.fetch(
+    new Request(origin + '/api/ai-party-pack', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'cf-connecting-ip': '198.51.100.88',
+      },
+      body: validBody,
+    }),
+    {}
+  )
+  assert.equal(noOriginRes.status, 403)
+  assert.equal((await noOriginRes.json()).code, 'FORBIDDEN_ORIGIN')
+
+  // Cross-origin Referer with no Origin -> 403 FORBIDDEN_ORIGIN
+  const badRefererRes = await worker.fetch(
+    new Request(origin + '/api/ai-party-pack', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        referer: 'https://evil.example/page',
+        'cf-connecting-ip': '198.51.100.88',
+      },
+      body: validBody,
+    }),
+    {}
+  )
+  assert.equal(badRefererRes.status, 403)
+  assert.equal((await badRefererRes.json()).code, 'FORBIDDEN_ORIGIN')
+
+  // Invalid Referer URL with no Origin -> 403 FORBIDDEN_ORIGIN
+  const malformedRefererRes = await worker.fetch(
+    new Request(origin + '/api/ai-party-pack', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        referer: 'not-a-valid-url',
+        'cf-connecting-ip': '198.51.100.88',
+      },
+      body: validBody,
+    }),
+    {}
+  )
+  assert.equal(malformedRefererRes.status, 403)
+  assert.equal((await malformedRefererRes.json()).code, 'FORBIDDEN_ORIGIN')
+
+  // Same-origin Referer with no Origin -> 200 OK
+  const sameRefererRes = await worker.fetch(
+    new Request(origin + '/api/ai-party-pack', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        referer: origin + '/word-mole',
+        'cf-connecting-ip': '198.51.100.88',
+      },
+      body: validBody,
+    }),
+    {}
+  )
+  assert.equal(sameRefererRes.status, 200)
+
+  // Non-JSON Content-Type -> 415 UNSUPPORTED_MEDIA_TYPE
+  const textPlainRes = await postPack(validBody, { 'content-type': 'text/plain' })
+  assert.equal(textPlainRes.status, 415)
+  assert.equal((await textPlainRes.json()).code, 'UNSUPPORTED_MEDIA_TYPE')
+
+  // Oversized individual fields -> 400 FIELD_TOO_LONG
+  const longCases = [
+    { occasion: 'A'.repeat(300), groupVibe: 'Friends', insideJokes: [], playerCount: 6, tone: 'playful' },
+    { occasion: 'Game Night', groupVibe: 'B'.repeat(250), insideJokes: [], playerCount: 6, tone: 'playful' },
+    { occasion: 'Game Night', groupVibe: 'Friends', insideJokes: ['C'.repeat(150)], playerCount: 6, tone: 'playful' },
+  ]
+  for (const body of longCases) {
+    const res = await postPack(body)
+    assert.equal(res.status, 400, `expected 400 FIELD_TOO_LONG for ${JSON.stringify(body)}`)
+    assert.equal((await res.json()).code, 'FIELD_TOO_LONG')
+  }
 })
 
 function loadClient(overrides = {}) {
@@ -359,22 +451,32 @@ const flush = () => new Promise(resolve => setImmediate(resolve))
 
 function mountStudio(copyMode = 'write', respond = async () => { throw new Error('offline') }) {
   const events = {}
-  const requests = [], writes = [], selections = [], copies = []
+  const requests = [], fetchCalls = [], writes = [], selections = [], copies = []
   const studio = {
     addEventListener: (type, fn) => { events[type] = fn }, contains: () => true,
     setAttribute() {}, classList: { toggle() {} }, querySelector: () => null,
+    parentNode: null, previousElementSibling: null, hidden: false,
   }
+  const lobbyBody = {}
+  const quickGameWizard = {
+    parentNode: lobbyBody,
+    insertAdjacentElement(_pos, node) {
+      node.parentNode = lobbyBody
+      node.previousElementSibling = quickGameWizard
+    },
+  }
+  const lobbyView = { style: { display: '' } }
   let attached, selected
   const api = loadClient({
     document: {
       readyState: 'complete', querySelector: () => null,
-      // Suppress the initial preset fetch so only explicit deals are counted.
-      getElementById: key => ({ lobbyView: { style: { display: 'none' } }, lobbyBody: {} })[key],
+      getElementById: key => ({ lobbyView, lobbyBody, quickGameWizard })[key] || null,
       createElement: tag => tag === 'section' ? studio : {
         tag, style: {}, setAttribute() {},
         select() { selected = this; selections.push(this.value) },
       },
       body: {
+        classList: { contains: () => false },
         appendChild(el) { attached = el },
         removeChild(el) { if (attached === el) attached = null },
       },
@@ -388,11 +490,15 @@ function mountStudio(copyMode = 'write', respond = async () => { throw new Error
       writes.push(text)
       if (copyMode === 'denied') throw new Error('clipboard denied')
     } } },
-    fetch(url, init) { requests.push(JSON.parse(init.body)); return respond() },
+    fetch(url, init) {
+      fetchCalls.push({ url, method: init?.method || 'GET' })
+      requests.push(JSON.parse(init.body))
+      return respond()
+    },
   })
   const click = dataset => events.click({ target: { closest: () => ({ dataset }) } })
   return {
-    studio, requests, click, print: api.formatPrintablePack,
+    studio, requests, fetchCalls, click, mount: api.mount, print: api.formatPrintablePack,
     input: (id, value) => events.input({ target: { id, value } }),
     submit: () => events.submit({ target: { id: 'clAiPackForm' }, preventDefault() {} }),
     async checkCopy(expected) {
@@ -406,6 +512,68 @@ function mountStudio(copyMode = 'write', respond = async () => { throw new Error
     },
   }
 }
+
+test('cold load on / and re-mounts (e.g. /word-mole) perform 0 POST /api/ai-party-pack requests and render static preview', async () => {
+  const ui = mountStudio()
+  await flush()
+  // Simulate MutationObserver re-mounts during SPA navigation /word-mole
+  ui.mount()
+  ui.mount()
+  await flush()
+
+  assert.equal(ui.fetchCalls.length, 0, 'cold load must never auto-POST /api/ai-party-pack')
+  assert.equal(ui.requests.length, 0)
+  assert.match(ui.studio.innerHTML, /Instant Parlor Deck/)
+  checkPrintable(ui.print(), "Occasion: Maya's Rooftop 30th Birthday | Crew: Old College Friends | Players: 10")
+
+  // Non-generate UI interactions must also make 0 API requests
+  ui.click({ aiRound: 'splitDilemma' })
+  ui.click({ aiVote: 'A' })
+  ui.click({ aiNav: 'next' })
+  ui.click({ aiRound: 'hotTakeCourt' })
+  ui.click({ aiRound: 'trivia' })
+  ui.click({ aiRevealTrivia: '1' })
+  ui.click({ aiTvToggle: '1' })
+  ui.click({ aiResetAll: '1' })
+  await flush()
+  assert.equal(ui.fetchCalls.length, 0, 'local preview interactions must never call fetch')
+})
+
+test('explicit preset click and form submit trigger POST /api/ai-party-pack', async () => {
+  const ui = mountStudio('write', async () => Response.json({
+    ok: true,
+    mode: 'deterministic',
+    pack: generateDeterministicPartyPack(brief),
+  }))
+  assert.equal(ui.fetchCalls.length, 0)
+
+  ui.click({ aiPreset: 'design-friday' })
+  await flush()
+  assert.equal(ui.fetchCalls.length, 1)
+  assert.deepEqual(ui.fetchCalls[0], { url: '/api/ai-party-pack', method: 'POST' })
+  assert.equal(ui.requests[0].occasion, 'Remote Design Team Friday')
+
+  ui.input('clAiOccasion', brief.occasion)
+  ui.input('clAiVibe', brief.groupVibe)
+  ui.input('clAiJokeInput', brief.insideJokes[0])
+  ui.submit()
+  await flush()
+  assert.equal(ui.fetchCalls.length, 2)
+  assert.deepEqual(ui.fetchCalls[1], { url: '/api/ai-party-pack', method: 'POST' })
+  assert.equal(ui.requests[1].occasion, brief.occasion)
+})
+
+test('client displays server 4xx error message instead of silently substituting local deck', async () => {
+  const ui = mountStudio('write', async () => Response.json(
+    { ok: false, code: 'FORBIDDEN_ORIGIN', error: 'Cross-origin requests are not allowed.' },
+    { status: 403 }
+  ))
+  const before = ui.print()
+  ui.submit()
+  await flush()
+  assert.match(ui.studio.innerHTML, /Cross-origin requests are not allowed\./)
+  assert.equal(ui.print(), before)
+})
 
 function checkPrintable(text, header) {
   assert.equal(text.split('\n')[1], header)
@@ -492,9 +660,9 @@ test('reset invalidates pending deals and enables the next submission', async ()
 
 test('homepage links AI Custom Party Pack assets, Worker serves them immutably, and client fallback covers all 3 presets', async () => {
   assert.match(indexHtml, /\/css\/ai-party-pack\.css\?v=1/)
-  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=3/)
+  assert.match(indexHtml, /\/js\/ai-party-pack\.js\?v=4/)
 
-  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=3']) {
+  for (const assetPath of ['/css/ai-party-pack.css?v=1', '/js/ai-party-pack.js?v=4']) {
     const res = await load(assetPath)
     assert.equal(res.status, 200, assetPath)
     assert.match(res.headers.get('cache-control') || '', /immutable/, assetPath)

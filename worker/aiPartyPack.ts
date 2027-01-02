@@ -61,6 +61,10 @@ export interface AiPartyPackSuccess {
 }
 
 const MAX_BODY_BYTES = 8192;
+const MAX_RAW_OCCASION_CHARS = 240;
+const MAX_RAW_VIBE_CHARS = 200;
+const MAX_RAW_JOKE_CHARS = 120;
+const LLM_MAX_TOKENS = 1800;
 const LLM_TIMEOUT_MS = 12_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
@@ -114,37 +118,49 @@ export function resetAiPartyPackRateLimit(): void {
   rateBuckets.clear();
 }
 
-function withinRateLimit(headers: Headers): boolean {
+function withinRateLimit(headers: Headers): { allowed: true } | { allowed: false; retryAfterSec: number } {
   const now = Date.now();
   const rawIp = headers.get("cf-connecting-ip") || headers.get("x-forwarded-for") || "local";
   const key = "ai-pack:" + rawIp.split(",")[0].trim().slice(0, 64);
   const current = rateBuckets.get(key);
   if (current && current.until > now) {
-    if (current.count >= RATE_LIMIT_MAX_REQUESTS) return false;
+    if (current.count >= RATE_LIMIT_MAX_REQUESTS) {
+      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((current.until - now) / 1000)) };
+    }
     current.count++;
-    return true;
+    return { allowed: true };
   }
   if (rateBuckets.size >= MAX_BUCKETS) {
     for (const [bucketKey, bucket] of rateBuckets) {
       if (bucket.until <= now) rateBuckets.delete(bucketKey);
     }
-    if (rateBuckets.size >= MAX_BUCKETS && !rateBuckets.has(key)) return false;
+    if (rateBuckets.size >= MAX_BUCKETS && !rateBuckets.has(key)) {
+      return { allowed: false, retryAfterSec: Math.ceil(RATE_LIMIT_WINDOW_MS / 1000) };
+    }
   }
   rateBuckets.set(key, { until: now + RATE_LIMIT_WINDOW_MS, count: 1 });
-  return true;
+  return { allowed: true };
 }
 
 function isSameOriginAllowed(request: Request): boolean {
-  const reqOrigin = new URL(request.url).origin;
-  const originHeader = request.headers.get("origin");
-  if (originHeader && originHeader !== reqOrigin) {
-    return false;
-  }
   const fetchSite = (request.headers.get("sec-fetch-site") || "").trim().toLowerCase();
   if (fetchSite === "cross-site") {
     return false;
   }
-  return true;
+  const reqOrigin = new URL(request.url).origin;
+  const originHeader = request.headers.get("origin");
+  if (originHeader) {
+    return originHeader === reqOrigin;
+  }
+  const refererHeader = request.headers.get("referer");
+  if (refererHeader) {
+    try {
+      return new URL(refererHeader).origin === reqOrigin;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 async function readBoundedBody(request: Request, limit = MAX_BODY_BYTES): Promise<string> {
@@ -227,6 +243,14 @@ export function sanitizeAndValidateInput(
       error: "Keep your party brief PG-safe and salon-friendly.",
     };
   }
+  if (rawOccasion.length > MAX_RAW_OCCASION_CHARS) {
+    return {
+      ok: false,
+      status: 400,
+      code: "FIELD_TOO_LONG",
+      error: "Occasion must be 240 characters or fewer.",
+    };
+  }
   if (occasion.length < 2) {
     return {
       ok: false,
@@ -257,6 +281,14 @@ export function sanitizeAndValidateInput(
         status: 400,
         code: "UNSAFE_CONTENT",
         error: "Keep your party brief PG-safe and salon-friendly.",
+      };
+    }
+    if (rawVibe.length > MAX_RAW_VIBE_CHARS) {
+      return {
+        ok: false,
+        status: 400,
+        code: "FIELD_TOO_LONG",
+        error: "Group vibe must be 200 characters or fewer.",
       };
     }
     if (cleanedVibe.length >= 2) {
@@ -294,6 +326,14 @@ export function sanitizeAndValidateInput(
           status: 400,
           code: "UNSAFE_CONTENT",
           error: "Keep inside-joke tags PG-safe and party-friendly.",
+        };
+      }
+      if (rawTag.length > MAX_RAW_JOKE_CHARS) {
+        return {
+          ok: false,
+          status: 400,
+          code: "FIELD_TOO_LONG",
+          error: "Each inside-joke tag must be 120 characters or fewer.",
         };
       }
       if (cleaned.length < 2 || insideJokes.length >= 5) continue;
@@ -813,6 +853,7 @@ async function tryGenerateWithLlm(
       body: JSON.stringify({
         model: cfg.model,
         temperature: 0.85,
+        max_tokens: LLM_MAX_TOKENS,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: system },
@@ -853,10 +894,20 @@ export async function handleAiPartyPack(
     return apiJson({ ok: false, code: "FORBIDDEN_ORIGIN", error: "Cross-origin requests are not allowed." }, 403);
   }
 
-  if (!withinRateLimit(request.headers)) {
+  const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return apiJson(
+      { ok: false, code: "UNSUPPORTED_MEDIA_TYPE", error: "Content-Type must be application/json." },
+      415
+    );
+  }
+
+  const rateCheck = withinRateLimit(request.headers);
+  if (!rateCheck.allowed) {
     return apiJson(
       { ok: false, code: "RATE_LIMITED", error: "Too many packs dealt in a minute. Wait a moment and deal again." },
-      429
+      429,
+      { "retry-after": String(rateCheck.retryAfterSec) }
     );
   }
 
