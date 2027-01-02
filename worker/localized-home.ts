@@ -1,9 +1,9 @@
 import { homeCopy } from '../src/content/home-locales.ts';
 import { analyticsConsent, escapeHtml as esc, safeJsonLd } from './markup.ts';
+import { ogLocaleMeta, renderAiPartyPackWidget, renderHomeSubpageCards } from './wave1b-pages.ts';
 
 export const siteOrigin = 'https://couchlobby.com';
-// The only translated equivalence group. Do not derive translated deep links
-// from a game path, query, user preference or the request Host header.
+// The home equivalence group (6 pages, with pt-BR + pt regional/language hreflang signals pointing to /pt/).
 export const homes = [
   { lang: 'en', path: '/', name: 'English', label: 'Language', close: 'Close' },
   { lang: 'es', path: '/es/', name: 'Español', label: 'Idioma', close: 'Cerrar' },
@@ -14,10 +14,21 @@ export const homes = [
 ] as const;
 export type HomeLanguage = typeof homes[number]['lang'];
 
+export const HOME_ALTERNATE_ENTRIES = [
+  { hreflang: 'en', path: '/' },
+  { hreflang: 'es', path: '/es/' },
+  { hreflang: 'de', path: '/de/' },
+  { hreflang: 'fr', path: '/fr/' },
+  { hreflang: 'ja', path: '/ja/' },
+  { hreflang: 'pt-BR', path: '/pt/' },
+  { hreflang: 'pt', path: '/pt/' },
+  { hreflang: 'x-default', path: '/' },
+] as const;
+
 export function homeAlternates(xml = false, origin = siteOrigin): string {
   const tag = xml ? 'xhtml:link' : 'link';
-  return [...homes, { lang: 'x-default', path: '/' }].map(({ lang, path }) =>
-    `<${tag} rel="alternate" hreflang="${lang}" href="${esc(origin + path)}" />`
+  return HOME_ALTERNATE_ENTRIES.map(({ hreflang, path }) =>
+    `<${tag} rel="alternate" hreflang="${hreflang}" href="${esc(origin + path)}" />`
   ).join('\n');
 }
 
@@ -37,7 +48,8 @@ function switcher(lang: HomeLanguage): string {
 // The English shell also serves games, room invites and payment returns.
 // Only decorate the lobby, outside the regions re-rendered by lobby.js.
 export function withHomeLanguages(html: string): string {
-  return html.replace('</head>', `${homeAlternates()}\n${localeAssets}\n</head>`)
+  const homeOg = ogLocaleMeta('en_US', ['es_419', 'pt_BR', 'de_DE', 'fr_FR', 'ja_JP']);
+  return html.replace('</head>', `${homeAlternates()}\n${homeOg}\n${localeAssets}\n</head>`)
     .replace('<body>', '<body>\n<div id="clLocaleHint"></div>')
     .replace('</body>', `<div class="cl-lobby-languages">${switcher('en')}</div>\n</body>`);
 }
@@ -56,6 +68,17 @@ export function localizedHome(lang: keyof typeof homeCopy): string {
   const [features, instructions, pricing, questions] = copy.h2.map(esc);
   const [lobby, onePhone, daily] = copy.games.map(esc);
   const english = `<small>${esc(copy.englishHint)}</small>`;
+  const isEs = lang === 'es';
+  const ogLocale = isEs
+    ? ogLocaleMeta('es_419', ['es_ES', 'en_US', 'pt_BR'])
+    : ogLocaleMeta('de_DE', ['en_US']);
+  const wave1bAssets = isEs
+    ? `<link rel="stylesheet" href="/css/wave1b-i18n.css?v=1">\n<script defer src="/js/localized-ai-pack.js?v=1"></script>`
+    : '';
+  const esAiCta = isEs ? `\n        <a href="#ai-party-pack">Probar generador de rondas en español</a>` : '';
+  const esWave1bSections = isEs
+    ? `\n    ${renderHomeSubpageCards('es')}\n    ${renderAiPartyPackWidget('es', 'fiesta-casa')}`
+    : '';
   return `<!doctype html>
 <html lang="${lang}" data-theme="plum">
 <head>
@@ -66,6 +89,7 @@ export function localizedHome(lang: keyof typeof homeCopy): string {
 <link rel="canonical" href="${canonical}" />
 ${homeAlternates()}
 <meta property="og:type" content="website">
+${ogLocale}
 <meta property="og:title" content="${esc(copy.title)}">
 <meta property="og:description" content="${esc(copy.metaDescription)}">
 <meta property="og:url" content="${canonical}">
@@ -79,6 +103,7 @@ ${homeAlternates()}
 <link rel="stylesheet" href="/css/fonts.css?v=15">
 <link rel="stylesheet" href="/css/design-system.css?v=18">
 <link rel="stylesheet" href="/css/localized-home.css?v=1">
+${wave1bAssets}
 ${localeAssets}
 ${analyticsConsent}
 <script type="application/ld+json">${safeJsonLd(faq)}</script>
@@ -96,7 +121,7 @@ ${analyticsConsent}
       <p>${esc(copy.subhead)}</p>
       <div class="local-actions">
         <a class="local-cta" href="/?tab=room" hreflang="en">${esc(copy.primary)} ${english}</a>
-        <a href="/collections/tv-couch-party-games" hreflang="en">${esc(copy.secondary)} ${english}</a>
+        <a href="/collections/tv-couch-party-games" hreflang="en">${esc(copy.secondary)} ${english}</a>${esAiCta}
       </div>
     </div>
   </section>
@@ -122,7 +147,7 @@ ${analyticsConsent}
         <p>${esc(copy.checkout.trust)}</p>
         <a class="local-cta" href="/?pass=weekend" hreflang="en">${esc(copy.checkout.cta)} ${english}</a>
       </section>
-    </div>
+    </div>${esWave1bSections}
     <section id="faq">
       <h2>${questions}</h2>
       ${faq.mainEntity.map(({ name, acceptedAnswer }) => `<article><h3>${esc(name)}</h3><p>${esc(acceptedAnswer.text)}</p></article>`).join('\n')}
