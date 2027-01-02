@@ -54,7 +54,7 @@ const link = (g: GameDefinition) => `<a href="/${encodeURIComponent(g.slug)}">${
 // Preserve direct paths to the titles previously linked from the no-script lobby.
 const moreSlugs = new Set([
   ...GAMES_REGISTRY.slice(0, 20).map(g => g.slug),
-  'lucky-seven', 'bluff-deck', 'climb-rank', 'quick-ten', 'bracket-board',
+  'lucky-seven', 'bluff-deck', 'climb-rank', 'quick-ten', 'bracket-board', 'daily-mini',
 ]);
 const moreGames = [...moreSlugs].map(slug => getGameBySlug(slug)).filter(
   (g): g is GameDefinition => !!g && !featuredGames.some(pick => pick.slug === g.slug),
@@ -65,12 +65,12 @@ export function lobbyIndex(): string {
     <h1>CouchLobby — ${GAMES_REGISTRY.length} Free Browser Party Games</h1>
     <p>Choose a game for the people and devices you have. Pass one phone around the table, invite friends to a live room, or play a daily puzzle on your own. You can play in a browser without installing an app. Turn on JavaScript to start a round.</p>
     <h2>How to set up game night</h2>
-    <p>Sharing a phone? Start with a <a href="/collections/one-phone-pass-and-play">pass-and-play game</a>. Let each person read their card in private and cover it before passing the phone. Keep the device off the big screen when it shows a secret.</p>
+    <p>Sharing a phone? Start with a <a href="/collections/one-phone-pass-and-play">pass-and-play game</a> or read our <a href="/guides/pass-and-play-phone-games">pass-and-play phone games guide</a>. Let each person read their card in private and cover it before passing the phone. Keep the device off the big screen when it shows a secret.</p>
     <p>On a call, choose a <a href="/collections/live-multiplayer-games">live room game</a>. Have one person host and send the room code to the group. Keep your call open for conversation. If you share a screen, show the public board rather than a player’s hand.</p>
     <h2>Six games to try first</h2>
     ${featuredGames.map(({ game, summary }) => `<section><h3>${link(game)}</h3><p>${escapeHtml(summary)} <a href="/${game.slug}/rules">${escapeHtml(game.name)} rules</a></p></section>`).join('\n')}
     <h2>More ways to play</h2>
-    <p>Browse <a href="/collections">collections</a> by group size, read the <a href="/guides">party guides</a> or choose from <a href="/collections/free-daily-puzzles">eight daily puzzles</a>. Plan splits with the <a href="/game-night-room-planner/">room capacity planner</a>, organize a playoff with the <a href="/bracket-generator/">tournament bracket generator</a>, settle close finishes with <a href="/tie-breaker-games-for-adults/">60-second adult tie-breaker games</a> or warm up with the <a href="/icebreaker-wheel/">90-second icebreaker wheel</a>. For a work call, see the <a href="/for-remote-teams/">remote team guide</a>.</p>
+    <p>Browse <a href="/collections">collections</a> by group size (including <a href="/collections/two-player-games">2-player games</a>), read our <a href="/guides">party guides</a> — such as <a href="/guides/two-player-browser-games">two-player browser games</a>, <a href="/guides/icebreaker-games-for-adults">icebreaker games for adults</a>, and <a href="/guides/5-minute-team-building-games">5-minute team building games</a> — or choose from <a href="/collections/free-daily-puzzles">eight daily puzzles</a> including today’s 5×5 <a href="/daily-mini">Daily Mini crossword</a>. Plan splits with the <a href="/game-night-room-planner/">room capacity planner</a>, organize a playoff with the <a href="/bracket-generator/">tournament bracket generator</a>, settle close finishes with <a href="/tie-breaker-games-for-adults/">60-second adult tie-breaker games</a> or warm up with the <a href="/icebreaker-wheel/">90-second icebreaker wheel</a>. For a work call, see the <a href="/for-remote-teams/">remote team guide</a>.</p>
     <div class="cl-lobby-links">
     <nav aria-label="Party guides by group">${partyGuides.map(guide => `<a href="${guide.path}">${escapeHtml(guide.title)}</a>`).join(' · ')}</nav>
     <nav aria-label="More party games">${moreGames.map(link).join(' · ')}</nav>

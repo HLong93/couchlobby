@@ -5725,8 +5725,8 @@ export default {
       "durationLabel": "2–5分",
       "batch": "P1",
       "seoKeyword": "daily mini crossword free",
-      "seoTitle": "Daily Mini — Free Online Daily Mini Crossword Free | CouchLobby",
-      "seoDescription": "Play Daily Mini free in your browser with no download. Solve a crisp handcrafted five-by-five mini crossword designed for breezy three-minute coffee breaks. Built for 1 player (2–5 min).",
+      "seoTitle": "Daily Mini — Free 5×5 Daily Mini Crossword Puzzle | CouchLobby",
+      "seoDescription": "Play today's free 5×5 Daily Mini crossword right in your browser with no download or sign-in. Crisp clues, instant keyboard and touch controls, local streaks, and spoiler-free sharing.",
       "tagline": "Solve a crisp handcrafted five-by-five mini crossword designed for breezy three-minute coffee breaks.",
       "howToPlay": [
         "Visit Daily Mini each day for a fresh deterministic puzzle verified to have a clean solution.",
@@ -6100,8 +6100,8 @@ export default {
       "durationLabel": "全程",
       "batch": "P1",
       "seoKeyword": "tournament bracket maker",
-      "seoTitle": "Bracket Board — Free Online Tournament Bracket Maker | CouchLobby",
-      "seoDescription": "Play Bracket Board free in your browser with no download. Generate instant single-elimination brackets for up to thirty-two entrants with tap-to-advance match updates. Built for 4–32 players (full session).",
+      "seoTitle": "Bracket Board — Quick In-Lobby Matchup Board | CouchLobby",
+      "seoDescription": "Run a fast 4- or 8-player matchup tree right inside your CouchLobby party room, or launch our full 4–32 team browser bracket website for custom rosters, share links, and PNG export.",
       "tagline": "Generate instant single-elimination brackets for up to thirty-two entrants with tap-to-advance match updates.",
       "howToPlay": [
         "Open Bracket Board right in the browser—zero signup, zero ads cluttering the controls.",

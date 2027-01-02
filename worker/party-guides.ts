@@ -123,6 +123,19 @@ export const partyGuides = [
   },
 ];
 
+const relatedResources: Record<string, Array<[string, string]>> = {
+  '/party-games-for-4-players/': [['/collections/social-deduction-games', 'Social deduction games collection'], ['/guides/best-browser-party-games', '25 best browser party games guide']],
+  '/party-games-for-6-to-10-players/': [['/collections/social-deduction-games', 'Social deduction games collection'], ['/guides/party-games-without-tv', 'Party games without a TV guide']],
+  '/remote-team-icebreaker-games/': [['/guides/5-minute-team-building-games', '5-minute virtual team building games'], ['/guides/icebreaker-games-for-adults', 'Icebreaker games for adults']],
+  '/zoom-party-games/': [['/guides/games-to-play-on-zoom', '12 quick games to play on Zoom'], ['/collections/zoom-office-icebreakers', 'Video-call icebreakers collection']],
+  '/discord-voice-call-games/': [['/collections/discord-games', 'Discord voice-call games collection'], ['/guides/games-to-play-on-discord-call', 'Best games for a Discord call']],
+  '/icebreaker-games-for-work/': [['/guides/5-minute-team-building-games', '5-minute virtual team building games'], ['/collections/quick-5-minute-games', 'Quick 5-minute spark games']],
+  '/party-games-for-large-groups/': [['/collections/large-group-games', 'Large group party games (8–16+)'], ['/guides/virtual-game-night-guide', 'Virtual game night hosting guide']],
+  '/online-games-for-couples/': [['/collections/couples-games', 'Couples night games collection'], ['/collections/two-player-games', 'Best 2-player browser games'], ['/guides/two-player-browser-games', 'Two-player browser games guide']],
+  '/family-game-night-online/': [['/collections/family-game-night', 'Family-safe game night collection'], ['/guides/family-game-night-online', 'Wholesome family game night guide']],
+  '/college-dorm-party-games/': [['/guides/pass-and-play-phone-games', 'Pass-and-play phone games guide'], ['/guides/icebreaker-games-for-adults', 'Icebreaker games for adults']],
+};
+
 export function partyPage(guide: typeof partyGuides[number], origin: string, requested: string | null) {
   const sizes = Array.from({ length: (guide.maxCount ?? 16) - 1 }, (_, i) => i + 2);
   const count = sizes.find(size => String(size) === requested) ?? guide.count;
@@ -154,6 +167,7 @@ export function partyPage(guide: typeof partyGuides[number], origin: string, req
         <a href="/${game.slug}/rules">Read the rules</a></article>`).join('')}</div></section>
     <section class="party-plan"><h2>${guide.heading}</h2>${guide.steps.map(([title, text]) => `<h3>${title}</h3><p>${text}</p>`).join('')}</section>
     ${guide.path === '/party-games-for-large-groups/' ? '<p><a href="/game-night-room-planner/">Need exact room splits for 17–32 players? Use the Party Game Room Capacity Planner →</a></p>' : ''}
+    ${relatedResources[guide.path] ? `<p class="party-related">Related playbooks: ${relatedResources[guide.path].map(([href, label]) => `<a href="${href}">${label}</a>`).join(' · ')}</p>` : ''}
     <p><a href="/pricing">Weekend Party Pass</a> · $4.99 for 72 hours · No auto-renewal.</p>
     <nav aria-label="More party guides">${partyGuides.filter(other => other !== guide).map(other => `<a href="${other.path}">${other.label} →</a>`).join(' ')}</nav>
   </main>`;

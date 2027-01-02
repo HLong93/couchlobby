@@ -19,6 +19,7 @@ function sitemap(xml) {
   const paths = new Set()
   const stack = []
   let loc
+  let lastmod
   const parser = new SaxesParser()
   parser.on('opentag', ({ name, attributes }) => {
     if (!stack.length) {
@@ -27,19 +28,27 @@ function sitemap(xml) {
     } else if (stack.length === 1) {
       assert.equal(name, 'url')
       loc = undefined
+      lastmod = undefined
     } else {
       assert.equal(stack.length, 2, `Unexpected nested ${name}`)
       if (name === 'loc') {
         assert.equal(loc, undefined, 'Duplicate loc in one url')
         loc = ''
+      } else if (name === 'lastmod') {
+        assert.equal(lastmod, undefined, 'Duplicate lastmod in one url')
+        lastmod = ''
       }
     }
     stack.push(name)
   })
-  parser.on('text', text => { if (stack.at(-1) === 'loc') loc += text })
+  parser.on('text', text => {
+    if (stack.at(-1) === 'loc') loc += text
+    else if (stack.at(-1) === 'lastmod') lastmod += text
+  })
   parser.on('closetag', () => {
     if (stack.pop() !== 'url') return
     assert.ok(loc, 'Missing sitemap loc')
+    assert.match(lastmod || '', /^\d{4}-\d{2}-\d{2}$/, `Missing or invalid sitemap lastmod for ${loc}: ${lastmod}`)
     const path = new URL(loc).pathname
     assert.equal(loc, origin + path, `Wrong origin, query or fragment: ${loc}`)
     assert.doesNotMatch(path, /^\/(?:api|room|join|tv|metrics)(?:\/|$)/i)
@@ -150,8 +159,13 @@ function inspect(path, html) {
     assert.equal(schema('Article')?.headline, h1, 'Guide headline does not match H1')
   } else if (games.has(path)) {
     assert.equal(h1, games.get(path).name, 'Game heading does not match registry')
-    assert.equal(schema('VideoGame')?.name, h1)
-    assert.equal(schema('VideoGame').url, origin + path)
+    const gameSchema = blocks.find(b => Array.isArray(b['@type']) && b['@type'].includes('VideoGame') && b['@type'].includes('WebApplication'))
+    assert.ok(gameSchema, 'Missing co-typed ["VideoGame", "WebApplication"] game schema')
+    assert.equal(gameSchema.name, h1)
+    assert.equal(gameSchema.url, origin + path)
+    assert.equal(gameSchema.applicationCategory, 'GameApplication')
+    assert.equal(gameSchema.offers?.price, '0')
+    assert.equal('aggregateRating' in gameSchema, false, 'Must not emit fake aggregateRating')
   } else if (path.endsWith('/rules')) {
     assert.ok(schema('HowTo')?.step?.length, 'Missing rule steps')
     assert.equal(schema('HowTo').url, origin + path)
@@ -239,7 +253,13 @@ for (const [from, depth] of depths) {
 }
 const tooDeep = [...paths].filter(path => !depths.has(path) || depths.get(path) > 2)
 assert.deepEqual(tooDeep, [], 'Sitemap pages missing or over two clicks from home')
-console.log(`Static reach: ${depths.size}/${paths.size}, maximum depth ${Math.max(...depths.values())}`)
+const inboundCounts = new Map([...paths].map(p => [p, 0]))
+for (const [from, targets] of graph) {
+  for (const to of targets) if (to !== from && inboundCounts.has(to)) inboundCounts.set(to, inboundCounts.get(to) + 1)
+}
+const singleInbound = [...paths].filter(p => (p.startsWith('/collections/') || p.startsWith('/guides/')) && inboundCounts.get(p) < 2)
+assert.deepEqual(singleInbound, [], 'Collection/Guide pages with fewer than 2 static inbound links')
+console.log(`Static reach: ${depths.size}/${paths.size}, maximum depth ${Math.max(...depths.values())}, single-inlink collection/guide pages: ${singleInbound.length}`)
 for (const [path, from] of links) {
   if (!paths.has(path)) assert.equal((await load(path)).status, 200, `Broken link from ${from} to ${path}`)
 }

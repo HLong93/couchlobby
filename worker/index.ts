@@ -774,15 +774,16 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
     : [
         {
           "@context": "https://schema.org",
-          "@type": "VideoGame",
+          "@type": ["VideoGame", "WebApplication"],
           name: game.name,
           description,
           url: canonical,
           image: ogImage,
           gamePlatform: "Web Browser",
           gameTip: { "@type": "CreativeWork", url: `${canonical}/rules` },
-          applicationCategory: "Game",
+          applicationCategory: "GameApplication",
           operatingSystem: "Any",
+          browserRequirements: "Requires JavaScript",
           offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
           numberOfPlayers: { "@type": "QuantitativeValue", minValue: game.minPlayers, maxValue: game.maxPlayers },
         },
@@ -825,9 +826,17 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
     ? GAMES_REGISTRY.filter((g) => g.engine === game.engine && g.slug !== game.slug).slice(0, 8)
     : [];
 
+  const ssrSpotlightHtml = !game || pick
+    ? ""
+    : game.slug === "bracket-board"
+      ? `<section class="cl-bracket-banner" aria-label="Full tournament bracket website"><div class="cl-bracket-banner-copy"><span class="cl-bracket-banner-kicker">Full Bracket Website &middot; 4&ndash;32 Teams</span><p><strong>Need a full tournament bracket website?</strong> Build 4, 8, 16, or 32-team single-elimination brackets with custom rosters, shuffle seeds, share links, and PNG export &mdash; 100% free, no sign-in.</p></div><a class="cl-bracket-banner-cta" href="${bracketPath}">Open Tournament Bracket Generator</a></section>`
+      : game.slug === "daily-mini"
+        ? `<section class="cl-daily-ssr-card" aria-label="Play Daily Mini 5x5 crossword"><p><strong>Play today&rsquo;s free 5&times;5 Daily Mini crossword</strong> directly in your browser with keyboard or touch controls, local streak tracking, and spoiler-free result cards.</p><p><a href="/daily-mini/rules">Read Daily Mini rules &amp; solving tips</a> &middot; <a href="/collections/free-daily-puzzles">Browse all 8 free daily puzzles</a> &middot; <a href="/guides/daily-brain-puzzles-hub">Daily brain puzzles guide</a></p></section>`
+        : "";
+
   const noscriptHtml = !game || pick
     ? ""
-    : `<noscript class="cl-seo-noscript"><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p><h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</noscript>`;
+    : `<noscript class="cl-seo-noscript"><p>${escapeHtml(game.tagline)}</p><p>${escapeHtml(formatPlayersEn(game))} &middot; ${escapeHtml(formatDurationEn(game))}</p>${game.slug === "bracket-board" ? `<p><a href="${bracketPath}">Open the full 4&ndash;32 team Tournament Bracket Generator (share URLs &amp; export PNG)</a></p>` : ""}<h2>How to Play</h2><ol>${(game.howToPlay ?? []).map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>${game.tips?.length ? `<h2>Tips</h2><ul>${game.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}${game.exampleRound ? `<h2>Example Round</h2><p>${escapeHtml(game.exampleRound.setup)}</p><p>${escapeHtml(game.exampleRound.outcome)}</p>` : ""}${game.faqs?.length ? `<h2>FAQ</h2>${game.faqs.map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`).join("")}` : ""}<p><a href="/${encodeURIComponent(game.slug)}/rules">Read Full Printable Rulebook</a></p>${related.length ? `<h2>Related Games</h2><ul>${related.map((r) => `<li><a href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)}</a></li>`).join("")}</ul>` : ""}</noscript>`;
 
   let out = html;
   // Remove existing canonical / OG / Twitter / static home JSON-LD tags we are replacing to avoid dupes
@@ -869,7 +878,7 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
     );
   const content = pick
     ? gameIndex(pick, metaText, related)
-    : noscriptHtml;
+    : `${ssrSpotlightHtml}${noscriptHtml}`;
   return out.replace('<div id="playArea"></div>', () => `<div id="playArea">${content}</div>`);
 }
 
@@ -921,6 +930,28 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
       : []),
   ];
 
+  const rulesActionsHtml = game.slug === "bracket-board"
+    ? `<p style="display:flex;gap:12px;flex-wrap:wrap;">
+      <a class="cta" href="${bracketPath}">Open Full 4&ndash;32 Team Bracket Generator &rarr;</a>
+      <a class="cta cta-ghost" href="/bracket-board">Quick In-Lobby Bracket Board</a>
+    </p>`
+    : game.slug === "daily-mini"
+      ? `<p>Looking to solve today&rsquo;s 5&times;5 grid right now? Launch the live <a class="cl-inline-link" href="/daily-mini">Daily Mini crossword puzzle</a> directly in your browser (free, no sign-in) &mdash; this page covers controls, streaks, and solving rules.</p>
+    <p style="display:flex;gap:12px;flex-wrap:wrap;">
+      <a class="cta" href="/daily-mini">Play Today&rsquo;s Daily Mini Crossword &rarr;</a>
+      <a class="cta cta-ghost" href="/collections/free-daily-puzzles">All 8 Daily Puzzles</a>
+    </p>`
+      : `<p style="display:flex;gap:12px;flex-wrap:wrap;">
+      <a class="cta" href="/${encodeURIComponent(game.slug)}">Play ${escapeHtml(game.name)} Free Now &rarr;</a>
+      <a class="cta cta-ghost" href="/${encodeURIComponent(game.slug)}">Open &amp; Print Tabletop Kit</a>
+    </p>`;
+
+  const rulesContextNote = game.slug === "daily-mini"
+    ? `<p>Building a morning streak? Read our <a class="cl-inline-link" href="/guides/daily-brain-puzzles-hub">Daily Brain Puzzles Hub guide</a> or jump straight back to <a class="cl-inline-link" href="/daily-mini">play Daily Mini</a>.</p>`
+    : game.slug === "music-bingo-host"
+      ? `<p>Hosting a full music bingo night? Read our <a class="cl-inline-link" href="/guides/music-bingo-hosting-guide">Music Bingo Hosting Guide</a> for printable card tips and playlist pacing.</p>`
+      : "";
+
   const body = `
     <div class="crumb"><a href="/">CouchLobby</a> &rsaquo; <a href="/${encodeURIComponent(game.slug)}">${escapeHtml(game.name)}</a> &rsaquo; Official Rules</div>
     <div class="kicker">${escapeHtml(meta.kicker)}</div>
@@ -933,10 +964,8 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
       <span>&middot;</span>
       <span>Family-safe PG deck</span>
     </div>
-    <p style="display:flex;gap:12px;flex-wrap:wrap;">
-      <a class="cta" href="/${encodeURIComponent(game.slug)}">Play ${escapeHtml(game.name)} Free Now &rarr;</a>
-      <a class="cta cta-ghost" href="/${encodeURIComponent(game.slug)}">Open &amp; Print Tabletop Kit</a>
-    </p>
+    ${rulesActionsHtml}
+    ${rulesContextNote}
     <h2>Step-by-Step Rules</h2>
     <ol>${(game.howToPlay ?? []).map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
     ${game.exampleRound ? `<h2>Example Round</h2><p><strong>Setup:</strong> ${escapeHtml(game.exampleRound.setup)}</p><ul>${(game.exampleRound.samplePrompts ?? []).map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul><p><strong>Outcome:</strong> ${escapeHtml(game.exampleRound.outcome)}</p>` : ""}
@@ -944,10 +973,15 @@ function renderGameRulesPage(origin: string, game: GameDefinition): string {
     ${game.faqs?.length ? `<h2>Frequently Asked Questions</h2>${game.faqs.map((f) => `<p><strong>${escapeHtml(f.q)}</strong><br/>${escapeHtml(f.a)}</p>`).join("")}` : ""}
     ${related.length ? `<h2>Related ${escapeHtml(meta.kicker.toLowerCase())} games</h2><div class="game-chips">${related.map((r) => `<a class="chip" href="/${encodeURIComponent(r.slug)}">${escapeHtml(r.name)} &rarr;</a>`).join("")}</div>` : ""}`;
 
+  const rulesTitle = game.slug === "daily-mini"
+    ? "How to Play Daily Mini: 5×5 Grid Rules, Controls & Scoring | CouchLobby"
+    : `${game.name} Rules & How to Play | CouchLobby`;
   const rulesDescription = game.slug === "category-sprint"
     ? "Learn the Category Sprint rules for a 90-second round. See how to use one letter across five categories and compare duplicate answers with a worked example."
-    : describeRules(game);
-  return pageLayout(`${game.name} Rules & How to Play | CouchLobby`, rulesDescription, canonical, ogImage, jsonLd, body);
+    : game.slug === "daily-mini"
+      ? "Step-by-step rules, arrow-key shortcuts, streak tracking, and solving tips for the 5×5 Daily Mini crossword. Ready to play today's grid? Launch the live Daily Mini puzzle."
+      : describeRules(game);
+  return pageLayout(rulesTitle, rulesDescription, canonical, ogImage, jsonLd, body);
 }
 
 function renderCollectionsIndex(origin: string): string {
@@ -990,6 +1024,57 @@ function renderCollectionsIndex(origin: string): string {
   );
 }
 
+const COLLECTION_CONTEXT_LINKS: Record<string, { guides: string[]; collections: string[] }> = {
+  "two-player-games": { guides: ["two-player-browser-games", "pass-and-play-phone-games"], collections: ["couples-games", "quick-5-minute-games"] },
+  "discord-games": { guides: ["games-to-play-on-discord-call", "virtual-game-night-guide"], collections: ["live-multiplayer-games", "social-deduction-games"] },
+  "zoom-office-icebreakers": { guides: ["games-to-play-on-zoom", "5-minute-team-building-games", "icebreaker-games-for-adults"], collections: ["quick-5-minute-games", "word-association-games"] },
+  "one-phone-pass-and-play": { guides: ["pass-and-play-phone-games", "party-games-without-tv", "road-trip-car-games"], collections: ["road-trip-games", "two-player-games"] },
+  "tv-couch-party-games": { guides: ["best-browser-party-games", "holiday-party-games-online", "music-bingo-hosting-guide"], collections: ["large-group-games", "family-game-night"] },
+  "large-group-games": { guides: ["virtual-game-night-guide", "icebreaker-games-for-adults", "holiday-party-games-online"], collections: ["tv-couch-party-games", "discord-games"] },
+  "free-daily-puzzles": { guides: ["daily-brain-puzzles-hub"], collections: ["quick-5-minute-games", "classroom-games"] },
+  "social-deduction-games": { guides: ["best-browser-party-games", "games-to-play-on-discord-call", "party-games-without-tv"], collections: ["discord-games", "large-group-games"] },
+  "word-association-games": { guides: ["classroom-review-games", "best-browser-party-games"], collections: ["classroom-games", "social-deduction-games"] },
+  "family-game-night": { guides: ["family-game-night-online", "holiday-party-games-online"], collections: ["holiday-party-games", "one-phone-pass-and-play"] },
+  "couples-games": { guides: ["two-player-browser-games", "pass-and-play-phone-games"], collections: ["two-player-games", "quick-5-minute-games"] },
+  "classroom-games": { guides: ["classroom-review-games", "5-minute-team-building-games"], collections: ["word-association-games", "free-daily-puzzles"] },
+  "holiday-party-games": { guides: ["holiday-party-games-online", "music-bingo-hosting-guide", "family-game-night-online"], collections: ["family-game-night", "large-group-games"] },
+  "road-trip-games": { guides: ["road-trip-car-games", "pass-and-play-phone-games", "party-games-without-tv"], collections: ["one-phone-pass-and-play", "family-game-night"] },
+  "quick-5-minute-games": { guides: ["5-minute-team-building-games", "daily-brain-puzzles-hub"], collections: ["zoom-office-icebreakers", "two-player-games"] },
+  "live-multiplayer-games": { guides: ["virtual-game-night-guide", "games-to-play-on-zoom", "games-to-play-on-discord-call"], collections: ["discord-games", "tv-couch-party-games"] },
+};
+
+const GUIDE_CONTEXT_LINKS: Record<string, { collections: string[]; guides: string[] }> = {
+  "best-browser-party-games": { collections: ["tv-couch-party-games", "social-deduction-games", "word-association-games"], guides: ["party-games-without-tv", "virtual-game-night-guide"] },
+  "games-to-play-on-zoom": { collections: ["zoom-office-icebreakers", "live-multiplayer-games"], guides: ["5-minute-team-building-games", "virtual-game-night-guide"] },
+  "games-to-play-on-discord-call": { collections: ["discord-games", "social-deduction-games"], guides: ["best-browser-party-games", "virtual-game-night-guide"] },
+  "5-minute-team-building-games": { collections: ["zoom-office-icebreakers", "quick-5-minute-games"], guides: ["games-to-play-on-zoom", "icebreaker-games-for-adults"] },
+  "party-games-without-tv": { collections: ["one-phone-pass-and-play", "social-deduction-games"], guides: ["pass-and-play-phone-games", "best-browser-party-games"] },
+  "pass-and-play-phone-games": { collections: ["one-phone-pass-and-play", "road-trip-games"], guides: ["party-games-without-tv", "road-trip-car-games", "two-player-browser-games"] },
+  "two-player-browser-games": { collections: ["two-player-games", "couples-games"], guides: ["pass-and-play-phone-games", "best-browser-party-games"] },
+  "classroom-review-games": { collections: ["classroom-games", "word-association-games"], guides: ["5-minute-team-building-games", "daily-brain-puzzles-hub"] },
+  "family-game-night-online": { collections: ["family-game-night", "holiday-party-games"], guides: ["holiday-party-games-online", "pass-and-play-phone-games"] },
+  "icebreaker-games-for-adults": { collections: ["large-group-games", "zoom-office-icebreakers"], guides: ["5-minute-team-building-games", "virtual-game-night-guide"] },
+  "road-trip-car-games": { collections: ["road-trip-games", "one-phone-pass-and-play"], guides: ["pass-and-play-phone-games", "party-games-without-tv"] },
+  "virtual-game-night-guide": { collections: ["large-group-games", "discord-games", "live-multiplayer-games"], guides: ["games-to-play-on-zoom", "music-bingo-hosting-guide"] },
+  "music-bingo-hosting-guide": { collections: ["holiday-party-games", "tv-couch-party-games"], guides: ["virtual-game-night-guide", "holiday-party-games-online"] },
+  "daily-brain-puzzles-hub": { collections: ["free-daily-puzzles", "quick-5-minute-games"], guides: ["two-player-browser-games", "classroom-review-games"] },
+  "holiday-party-games-online": { collections: ["holiday-party-games", "family-game-night"], guides: ["family-game-night-online", "music-bingo-hosting-guide"] },
+};
+
+function renderContextualChips(collectionSlugs: string[], guideSlugs: string[]): string {
+  const chips: string[] = [];
+  for (const slug of collectionSlugs) {
+    const col = COLLECTIONS.find((c) => c.slug === slug);
+    if (col) chips.push(`<a class="chip" href="/collections/${encodeURIComponent(col.slug)}">${escapeHtml(col.title)} &rarr;</a>`);
+  }
+  for (const slug of guideSlugs) {
+    const g = GUIDES.find((entry) => entry.slug === slug);
+    if (g) chips.push(`<a class="chip" href="/guides/${encodeURIComponent(g.slug)}">${escapeHtml(g.title)} &rarr;</a>`);
+  }
+  if (!chips.length) return "";
+  return `<section aria-label="Hosting playbooks and related collections"><h2>Hosting Playbooks &amp; Related Lineups</h2><div class="game-chips">${chips.join("\n")}</div></section>`;
+}
+
 function renderCollectionDetail(origin: string, col: CollectionDef): string {
   const canonical = `${origin}/collections/${col.slug}`;
   const games = GAMES_REGISTRY.filter(col.filter).slice(0, 32);
@@ -1027,6 +1112,8 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
       ],
     },
   ];
+  const ctxLinks = COLLECTION_CONTEXT_LINKS[col.slug];
+  const relatedHtml = ctxLinks ? renderContextualChips(ctxLinks.collections, ctxLinks.guides) : "";
 
   return pageLayout(
     `${col.title} | CouchLobby`,
@@ -1039,6 +1126,7 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
      <h1>${escapeHtml(col.title)}</h1>
      <p class="lead">${escapeHtml(col.description)}</p>
      ${col.slug === "quick-5-minute-games" ? `<p>Have 5–10 minutes? Try <a class="cl-inline-link" href="/lucky-seven">Lucky Seven</a>, a card game for 2–8 players.</p>` : ""}
+     ${col.slug === "free-daily-puzzles" ? `<p>Short on time? Jump straight into today&rsquo;s 5&times;5 <a class="cl-inline-link" href="/daily-mini">Daily Mini crossword</a> or check the <a class="cl-inline-link" href="/guides/daily-brain-puzzles-hub">daily brain puzzles guide</a>.</p>` : ""}
      ${col.slug === "tv-couch-party-games" ? `<section aria-labelledby="host-device">
        <h2 id="host-device">Which device hosts the game?</h2>
        <p>Open CouchLobby on a laptop or tablet and connect it to the TV. Keep the host controls on that device. The TV is the shared display for prompts, scores and the room code.</p>
@@ -1050,7 +1138,8 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
        <p>Sharing just one device? Open <a class="cl-inline-link" href="/flash-buzzer">Flash Buzzer</a> directly and use the keys shown under the players. Games with private roles need separate views or a phone passed out of sight.</p>
        <p>Only mirror the shared host screen. Stop casting before a private word or role appears, and never mirror a player's phone.</p>
      </section>` : ""}
-     <div class="card-grid">${cards}</div>`
+     <div class="card-grid">${cards}</div>
+     ${relatedHtml}`
   );
 }
 
@@ -1113,6 +1202,9 @@ function renderGuideDetail(origin: string, guide: GuideEntry): string {
     },
   ];
 
+  const ctxLinks = GUIDE_CONTEXT_LINKS[guide.slug];
+  const relatedHtml = ctxLinks ? renderContextualChips(ctxLinks.collections, ctxLinks.guides) : "";
+
   return pageLayout(
     `${guide.title} | CouchLobby`,
     guide.metaDescription,
@@ -1124,6 +1216,7 @@ function renderGuideDetail(origin: string, guide: GuideEntry): string {
      <p class="lead">${escapeHtml(guide.intro)}</p>
      ${gameChips ? `<div class="game-chips">${gameChips}</div>` : ""}
      ${sectionsHtml}
+     ${relatedHtml}
      <div class="cta-box"><div><strong>Host this lineup in 10 seconds</strong><div class="card-meta">Zero downloads, no accounts, live room sync across phones and TV screens.</div></div><a class="cta" href="${launchHref}">Play in CouchLobby &rarr;</a></div>`
   );
 }
@@ -1362,43 +1455,42 @@ function renderRobots(origin: string): string {
 }
 
 function renderSitemap(origin: string): string {
-  // Only publish dates we can verify. A sitemap read is not a content change.
-  const updated = new Set(["/category-sprint", "/category-sprint/rules", "/collections/tv-couch-party-games"]);
-  const urls: Array<{ loc: string; priority: string; freq: string }> = [
-    ...homes.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly" })),
-    { loc: `${origin}/collections`, priority: "0.9", freq: "weekly" },
-    { loc: `${origin}/guides`, priority: "0.8", freq: "weekly" },
-    ...partyGuides.map(({ path }) => ({ loc: origin + path, priority: '0.8', freq: 'monthly' })),
-    { loc: origin + wheelPath, priority: "0.8", freq: "monthly" },
-    { loc: origin + bracketPath, priority: "0.8", freq: "monthly" },
-    { loc: origin + roomPlannerPath, priority: "0.8", freq: "monthly" },
-    { loc: origin + tieBreakerPath, priority: "0.8", freq: "monthly" },
-    { loc: `${origin}/about`, priority: "0.5", freq: "monthly" },
-    { loc: `${origin}/help/`, priority: "0.7", freq: "monthly" },
-    { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly" },
-    { loc: origin + METHODOLOGY_PATH, priority: "0.5", freq: "monthly" },
-    { loc: origin + ICEBREAKER_PATH, priority: "0.6", freq: "daily" },
-    { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly" },
-    { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly" },
-    { loc: `${origin}${vsGarticPhonePath}`, priority: "0.7", freq: "monthly" },
-    { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly" },
-    { loc: `${origin}/terms`, priority: "0.3", freq: "yearly" },
+  // Only publish dates verified against real repository changes. Never emit dynamic read-time timestamps.
+  const urls: Array<{ loc: string; priority: string; freq: string; lastmod: string }> = [
+    ...homes.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly", lastmod: path === "/" ? "2027-01-02" : "2026-12-30" })),
+    { loc: `${origin}/collections`, priority: "0.9", freq: "weekly", lastmod: "2027-01-01" },
+    { loc: `${origin}/guides`, priority: "0.8", freq: "weekly", lastmod: "2027-01-02" },
+    ...partyGuides.map(({ path }) => ({ loc: origin + path, priority: '0.8', freq: 'monthly', lastmod: "2027-01-02" })),
+    { loc: origin + wheelPath, priority: "0.8", freq: "monthly", lastmod: "2027-01-02" },
+    { loc: origin + bracketPath, priority: "0.8", freq: "monthly", lastmod: "2027-01-02" },
+    { loc: origin + roomPlannerPath, priority: "0.8", freq: "monthly", lastmod: "2027-01-01" },
+    { loc: origin + tieBreakerPath, priority: "0.8", freq: "monthly", lastmod: "2027-01-02" },
+    { loc: `${origin}/about`, priority: "0.5", freq: "monthly", lastmod: "2026-12-30" },
+    { loc: `${origin}/help/`, priority: "0.7", freq: "monthly", lastmod: "2026-12-30" },
+    { loc: `${origin}/for-remote-teams/`, priority: "0.7", freq: "monthly", lastmod: "2027-01-02" },
+    { loc: origin + METHODOLOGY_PATH, priority: "0.5", freq: "monthly", lastmod: "2026-12-30" },
+    { loc: origin + ICEBREAKER_PATH, priority: "0.6", freq: "daily", lastmod: "2026-12-30" },
+    { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly", lastmod: "2027-01-01" },
+    { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly", lastmod: "2027-01-01" },
+    { loc: `${origin}${vsGarticPhonePath}`, priority: "0.7", freq: "monthly", lastmod: "2027-01-01" },
+    { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly", lastmod: "2026-12-30" },
+    { loc: `${origin}/terms`, priority: "0.3", freq: "yearly", lastmod: "2026-12-30" },
   ];
   for (const c of COLLECTIONS) {
-    urls.push({ loc: `${origin}/collections/${encodeURIComponent(c.slug)}`, priority: "0.8", freq: "weekly" });
+    urls.push({ loc: `${origin}/collections/${encodeURIComponent(c.slug)}`, priority: "0.8", freq: "weekly", lastmod: "2027-01-02" });
   }
   for (const g of GUIDES) {
-    urls.push({ loc: `${origin}/guides/${encodeURIComponent(g.slug)}`, priority: "0.7", freq: "monthly" });
+    urls.push({ loc: `${origin}/guides/${encodeURIComponent(g.slug)}`, priority: "0.7", freq: "monthly", lastmod: "2027-01-02" });
   }
+  const updatedRules = new Set(["daily-mini", "bracket-board", "music-bingo-host"]);
   for (const game of GAMES_REGISTRY) {
-    urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}`, priority: game.batch === "P0" ? "0.9" : "0.7", freq: "weekly" });
-    urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}/rules`, priority: "0.6", freq: "monthly" });
+    urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}`, priority: game.batch === "P0" ? "0.9" : "0.7", freq: "weekly", lastmod: "2027-01-02" });
+    urls.push({ loc: `${origin}/${encodeURIComponent(game.slug)}/rules`, priority: "0.6", freq: "monthly", lastmod: updatedRules.has(game.slug) ? "2027-01-02" : "2026-12-29" });
   }
-  const items = urls.map(({ loc, freq, priority }) => {
+  const items = urls.map(({ loc, freq, priority, lastmod }) => {
     const path = new URL(loc).pathname;
     const links = homes.some(home => home.path === path) ? `\n${homeAlternates(true)}` : '';
-    const lastmod = updated.has(path) ? '\n    <lastmod>2026-12-29</lastmod>' : '';
-    return `  <url>\n    <loc>${escapeHtml(loc)}</loc>${lastmod}\n    <changefreq>${freq}</changefreq>\n    <priority>${priority}</priority>${links}\n  </url>`;
+    return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${freq}</changefreq>\n    <priority>${priority}</priority>${links}\n  </url>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${items}\n</urlset>\n`;
 }
@@ -1505,19 +1597,39 @@ function isVersionedStatic(pathname: string, url: URL): boolean {
   return /^\/(js|css|fonts|icons|stage-art)\//i.test(pathname);
 }
 
+function normalizeRequestHost(raw: string | null): string {
+  if (!raw) return "";
+  return raw.trim().toLowerCase().replace(/:\d+$/, "");
+}
+
+function resolveCanonicalOrigin(url: URL, request?: Request): string {
+  const urlHost = url.hostname.toLowerCase();
+  const headerHost = normalizeRequestHost(request?.headers.get("host") ?? null);
+  if (
+    urlHost === "couchlobby.com" ||
+    urlHost === "www.couchlobby.com" ||
+    headerHost === "couchlobby.com" ||
+    headerHost === "www.couchlobby.com"
+  ) {
+    return siteOrigin;
+  }
+  return url.origin;
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     if (new URL(request.url).pathname.startsWith('/metrics/')) return googleGateway(request);
     if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
     const url = new URL(request.url);
+    const canonicalOrigin = resolveCanonicalOrigin(url, request);
     // Standalone pages have their own CSP. Never add the lobby's analytics allowlist.
     for (const path of [ICEBREAKER_PATH, METHODOLOGY_PATH]) {
       if (url.pathname !== path && url.pathname !== path.slice(0, -1)) continue;
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
       }
-      if (url.pathname !== path) return Response.redirect(url.origin + path + url.search, 308);
-      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(url.origin, request.method === "HEAD", env);
+      if (url.pathname !== path) return Response.redirect(canonicalOrigin + path + url.search, 308);
+      return path === ICEBREAKER_PATH ? icebreakerResponse(request.method === "HEAD") : methodologyResponse(canonicalOrigin, request.method === "HEAD", env);
     }
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if (url.pathname === "/_funnel") {
@@ -1532,7 +1644,7 @@ export default {
     }
     const served = await serveSite(request, env, url, pathname);
     const response = await withSiteVersion(served, env, request.method === "HEAD");
-    if (url.origin !== siteOrigin || pathname.startsWith("/api/") || response.status === 101) {
+    if (canonicalOrigin !== siteOrigin || pathname.startsWith("/api/") || response.status === 101) {
       return response;
     }
     return withProductionCsp(response);
@@ -1540,7 +1652,8 @@ export default {
 };
 
 async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: string): Promise<Response> {
-    const origin = url.origin;
+    const requestOrigin = url.origin;
+    const origin = resolveCanonicalOrigin(url, request);
 
     // Match the untrimmed path. Never pass locale variants or missing translations
     // to the English SPA or to an asset binding that might return index.html.
@@ -1613,8 +1726,8 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       const doUrl = new URL(request.url);
       doUrl.searchParams.set("code", code);
       doUrl.searchParams.delete("weekendUntil");
-      if (request.headers.get("Origin") === origin && request.headers.has("Cookie")) {
-        const plan = await payment(new Request(origin + "/api/pay/plan", {headers: {cookie: request.headers.get("Cookie")!}}), env);
+      if (request.headers.get("Origin") === requestOrigin && request.headers.has("Cookie")) {
+        const plan = await payment(new Request(requestOrigin + "/api/pay/plan", {headers: {cookie: request.headers.get("Cookie")!}}), env);
         const access = await plan.json() as {weekendUntil?: number};
         if (access.weekendUntil && access.weekendUntil > Date.now()) doUrl.searchParams.set("weekendUntil", String(access.weekendUntil));
       }
@@ -1625,7 +1738,7 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     if (roomInfoMatch) {
       const code = roomInfoMatch[1].toUpperCase();
       if (!validateRoomRoute(code)) return jsonResponse({ ok: false, error: "Invalid room code." }, 400);
-      return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(`${origin}/info?code=${code}`, { method: "GET" }));
+      return env.PARTY_ROOM.get(env.PARTY_ROOM.idFromName(code)).fetch(new Request(`${requestOrigin}/info?code=${code}`, { method: "GET" }));
     }
 
     if (pathname === "/api" || pathname.startsWith("/api/")) {
@@ -1861,12 +1974,12 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return notFound(request);
     }
     if (env.ASSETS) {
-      let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", origin).toString(), { method: "GET" }));
+      let appResp = await env.ASSETS.fetch(new Request(new URL("/play-100.html", requestOrigin).toString(), { method: "GET" }));
       if (!appResp.ok) {
-        appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", origin).toString(), { method: "GET" }));
+        appResp = await env.ASSETS.fetch(new Request(new URL("/index.html", requestOrigin).toString(), { method: "GET" }));
       }
       if (!appResp.ok) {
-        appResp = await env.ASSETS.fetch(new Request(new URL("/", origin).toString(), { method: "GET" }));
+        appResp = await env.ASSETS.fetch(new Request(new URL("/", requestOrigin).toString(), { method: "GET" }));
       }
       if (appResp.ok) {
         const privateRoom = isRoom || ["host", "join", "tv", "room"].some(key => url.searchParams.has(key));
