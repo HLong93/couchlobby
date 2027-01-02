@@ -89,7 +89,7 @@ test('/refund and /refund/ return 308 to /terms#refunds and /terms carries id="r
 test('/pricing and /host-pass unify Weekend Pass disclosures and collapse planned tiers', async () => {
   for (const path of ['/pricing', '/host-pass']) {
     const html = await (await load(path)).text()
-    assert.match(html, /\/css\/weekend-pass\.css\?v=3/)
+    assert.match(html, /\/css\/weekend-pass\.css\?v=4/)
     assert.match(html, /up to 16 active players \(including the host\) stay free/i)
     const section = html.match(/<section class="card card-popular" id="weekend-pass"[\s\S]*?<\/section>/)?.[0]
     assert.ok(section, `${path}: missing #weekend-pass`)

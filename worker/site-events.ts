@@ -100,7 +100,43 @@ async function readEvent(request: Request, limit = MAX_BYTES): Promise<unknown> 
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, length)));
 }
 
-// HLO-379 steps 4–5 only. A login or JSON checkout URL is not evidence of
+const FUNNEL_SURFACE_VARIANTS: Record<string, string> = {
+  page: 'weekend_card_v1',
+  panel: 'weekend_lobby_v1',
+  post_round1: 'weekend_post_round1_v1',
+  ai_pack: 'weekend_ai_pack_v1',
+  pricing: 'weekend_pricing_v1',
+};
+
+const FUNNEL_EVENT_RULES: Record<string, {
+  surfaces: Set<string>;
+  ctaKinds?: Record<string, Set<string>>;
+}> = {
+  paywall_impression: {
+    surfaces: new Set(['page', 'panel']),
+  },
+  paywall_cta_click: {
+    surfaces: new Set(['page', 'panel', 'post_round1', 'ai_pack', 'pricing']),
+    ctaKinds: {
+      page: new Set(['nav_pricing_click']),
+      panel: new Set(['buy_cta_click']),
+      post_round1: new Set(['buy_cta_click', 'free_continue']),
+      ai_pack: new Set(['buy_cta_click', 'free_continue']),
+      pricing: new Set(['nav_pricing_click', 'buy_cta_click', 'free_continue']),
+    },
+  },
+  post_round1_host_card_impression: {
+    surfaces: new Set(['post_round1']),
+  },
+  joke_live_preview_typed: {
+    surfaces: new Set(['post_round1']),
+  },
+  ai_pack_push_prompt_impression: {
+    surfaces: new Set(['ai_pack']),
+  },
+};
+
+// HLO-379 / Wave 3 Weekend Pass funnel milestones. A login or JSON checkout URL is not evidence of
 // checkout_redirect; that and purchase_confirmed are server-only milestones.
 export async function handleFunnel(request: Request, env: SiteEventEnv): Promise<Response> {
   if (request.method !== 'POST') return reply(405);
@@ -125,12 +161,15 @@ export async function handleFunnel(request: Request, env: SiteEventEnv): Promise
   } catch (error) {
     return reply(error instanceof RangeError ? 413 : 400);
   }
-  if (!isRecord(hit) || hit.v !== 1 || (hit.surface !== 'page' && hit.surface !== 'panel')) return reply(400);
+  if (!isRecord(hit) || hit.v !== 1 || typeof hit.event !== 'string' || typeof hit.surface !== 'string') return reply(400);
   const { surface, event } = hit;
-  if (event !== 'paywall_cta_click' && event !== 'paywall_impression') return reply(400);
-  const click = event === 'paywall_cta_click';
-  const kind = click ? (surface === 'page' ? 'nav_pricing_click' : 'buy_cta_click') : '';
-  if (click && hit.cta_kind !== kind) return reply(400);
+  const rule = FUNNEL_EVENT_RULES[event];
+  const variant = FUNNEL_SURFACE_VARIANTS[surface];
+  if (!rule || !variant || !rule.surfaces.has(surface)) return reply(400);
+  const allowedKinds = rule.ctaKinds?.[surface];
+  const click = Boolean(allowedKinds);
+  const kind = click ? (typeof hit.cta_kind === 'string' ? hit.cta_kind : '') : '';
+  if (click && !allowedKinds!.has(kind)) return reply(400);
   if (Object.keys(hit).length !== (click ? 4 : 3)) return reply(400);
   if (!env.DB) return reply(503);
   try {
@@ -140,7 +179,7 @@ export async function handleFunnel(request: Request, env: SiteEventEnv): Promise
       INSERT INTO weekend_funnel_daily (day, release, variant, event, surface, cta_kind, hits)
       VALUES (date('now', '+8 hours'), 'weekend_v1', ?, ?, ?, ?, 1)
       ON CONFLICT(day, release, variant, event, surface, cta_kind) DO UPDATE SET hits = hits + 1
-    `).bind(surface === 'page' ? 'weekend_card_v1' : 'weekend_lobby_v1', event, surface, kind).run();
+    `).bind(variant, event, surface, kind).run();
     return reply(result.success === false ? 503 : 204);
   } catch { return reply(503); }
 }

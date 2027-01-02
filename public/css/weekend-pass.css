@@ -320,8 +320,219 @@ header .nav-links a.cta:hover {
 .planned-footnote-body strong { color: var(--ink); font-weight: 700; }
 
 .pricing-footer-note {
-  margin-top: 20px;
+  margin-top: 22px;
   font-size: 0.92rem;
+  color: var(--muted);
+}
+
+/* Extended Free Forever vs. Weekend Host Pass + 4-Way Competitor Ledger */
+.pricing-extended {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.tier-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.tier-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 14px 32px -22px rgba(24, 19, 31, 0.22);
+}
+
+.tier-panel-pass {
+  border-color: var(--brass-edge);
+  background:
+    radial-gradient(ellipse 80% 60% at 95% 0%, rgba(244, 195, 92, 0.12) 0%, transparent 62%),
+    var(--card);
+}
+
+.tier-kicker {
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: var(--gold);
+}
+
+.tier-panel h2,
+.pricing-comp-block h2 {
+  margin: 0;
+  font-size: clamp(1.28rem, 2.2vw, 1.56rem);
+  line-height: 1.18;
+  color: var(--ink);
+}
+
+.tier-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.tier-list {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 0.9rem;
+  line-height: 1.48;
+  color: var(--ink);
+}
+
+.tier-list li {
+  position: relative;
+  padding-left: 18px;
+}
+
+.tier-list li::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  top: 0.08em;
+  color: var(--gold);
+  font-size: 0.74rem;
+}
+
+.tier-trust-notes {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--planned-bg);
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+  line-height: 1.46;
+  color: var(--muted);
+}
+
+.tier-trust-notes strong {
+  color: var(--ink);
+}
+
+.tier-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 6px;
+}
+
+.tier-free-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  border: 1.5px solid var(--brass-edge);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 750;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.tier-free-cta:hover {
+  border-color: var(--gold);
+  background: rgba(184, 134, 43, 0.10);
+  text-decoration: none;
+}
+
+.tier-preview-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pricing-comp-block {
+  padding: 22px 24px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1.5px solid var(--brass-edge);
+  box-shadow: 0 18px 40px -24px rgba(24, 19, 31, 0.22);
+}
+
+.pricing-comp-lead {
+  margin: 8px 0 16px;
+  font-size: 0.92rem;
+  color: var(--muted);
+  max-width: 68ch;
+}
+
+.pricing-comp-table-wrap {
+  width: 100%;
+}
+
+.pricing-comp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  text-align: left;
+  font-size: 0.86rem;
+  line-height: 1.48;
+}
+
+.pricing-comp-table thead th {
+  background: #1B132A;
+  color: #FFF9EE;
+  padding: 12px 13px;
+  font-weight: 750;
+  font-size: 0.84rem;
+}
+
+.pricing-comp-table tbody th,
+.pricing-comp-table tbody td {
+  padding: 12px 13px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.pricing-comp-table tbody th {
+  font-weight: 750;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.pricing-comp-table tbody th a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--brass-edge);
+  text-underline-offset: 0.18em;
+}
+
+.pricing-comp-table tbody tr.is-couchlobby th,
+.pricing-comp-table tbody tr.is-couchlobby td {
+  background: rgba(22, 93, 69, 0.10);
+  font-weight: 600;
+}
+
+.pricing-trademark-note {
+  margin: 14px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -354,9 +565,9 @@ header .nav-links a.cta:hover {
   header .nav-links a.purchase-nav { min-height: 30px; padding: 0 9px; font-size: 0.76rem; }
 
   .pass-pricing .lead {
-    font-size: 0.92rem;
-    line-height: 1.4;
-    margin: 12px 0 12px;
+    font-size: 0.88rem;
+    line-height: 1.36;
+    margin: 10px 0 10px;
   }
 
   .pass-pricing .card-grid,
@@ -367,18 +578,18 @@ header .nav-links a.cta:hover {
 
   #weekend-pass { gap: 0; border-radius: 20px; }
 
-  #weekend-pass > div:first-child { padding: 18px 18px 16px; }
-  #weekend-title { font-size: 1.55rem; }
-  #weekend-pass .price { font-size: 2.35rem; margin: 6px 0 8px; }
-  #weekend-pass > div:first-child > p:not(.price) { margin-bottom: 10px; font-size: 0.9rem; }
-  #weekend-pass ul { gap: 5px; }
-  #weekend-pass li { font-size: 0.88rem; }
+  #weekend-pass > div:first-child { padding: 15px 16px 13px; }
+  #weekend-title { font-size: 1.48rem; }
+  #weekend-pass .price { font-size: 2.15rem; margin: 5px 0 7px; }
+  #weekend-pass > div:first-child > p:not(.price) { margin-bottom: 8px; font-size: 0.86rem; line-height: 1.36; }
+  #weekend-pass ul { gap: 4px; }
+  #weekend-pass li { font-size: 0.82rem; line-height: 1.34; padding-left: 16px; }
 
   .pass-stub {
     border-left: none;
     border-top: 2px dashed var(--brass-edge);
-    padding: 16px 18px 18px;
-    gap: 7px;
+    padding: 14px 16px 16px;
+    gap: 6px;
   }
 
   .pass-stub::before,
@@ -390,10 +601,87 @@ header .nav-links a.cta:hover {
   .pass-stub::before { left: -12px; }
   .pass-stub::after { left: auto; right: -12px; }
 
-  .pass-stub strong { font-size: 0.92rem; }
-  .pass-stub p { font-size: 0.82rem; line-height: 1.4; }
+  .pass-stub strong { font-size: 0.9rem; }
+  .pass-stub p { font-size: 0.8rem; line-height: 1.36; }
   .pass-stub .cta,
   .pass-stub .cta:hover { min-height: 48px; margin: 4px 0 2px; padding: 10px 12px; font-size: 0.94rem; }
+
+  .tier-compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tier-panel,
+  .pricing-comp-block {
+    padding: 18px 15px;
+    border-radius: 16px;
+  }
+
+  .pricing-comp-table,
+  .pricing-comp-table thead,
+  .pricing-comp-table tbody,
+  .pricing-comp-table tr,
+  .pricing-comp-table th,
+  .pricing-comp-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .pricing-comp-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .pricing-comp-table {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .pricing-comp-table tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .pricing-comp-table tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card);
+  }
+
+  .pricing-comp-table tbody tr.is-couchlobby {
+    border-color: var(--brass-edge);
+  }
+
+  .pricing-comp-table tbody th {
+    background: #1B132A;
+    color: #FFF9EE;
+    border-top: 0;
+    padding: 10px 13px;
+    white-space: normal;
+  }
+
+  .pricing-comp-table tbody tr.is-couchlobby th {
+    background: linear-gradient(155deg, #165D45 0%, #0E3C2D 100%);
+    color: #FFF9EE;
+  }
+
+  .pricing-comp-table tbody td {
+    padding: 9px 13px;
+    border-top: 1px solid var(--line);
+  }
+
+  .pricing-comp-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 750;
+    color: var(--gold);
+    margin-bottom: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

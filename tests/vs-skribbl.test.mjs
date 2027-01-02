@@ -14,7 +14,7 @@ test('/vs-skribbl/ is canonical, honest, cross-linked, and supports POST room cr
 
   assert.equal((source.match(/<h1\b/gi) || []).length, 1);
   assert.match(source, /<link rel="canonical" href="https:\/\/couchlobby\.com\/vs-skribbl\/" \/>/);
-  assert.match(source, /href="\/css\/compare\.css\?v=2"/);
+  assert.match(source, /href="\/css\/compare\.css\?v=3"/);
   assert.doesNotMatch(source, /noindex/i);
   assert.doesNotMatch(source, /\?host=/);
 
