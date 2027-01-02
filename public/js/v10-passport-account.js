@@ -1754,6 +1754,8 @@
     if (checkoutBusy || btn.disabled || weekendActive() || passReturn || !weekendAvailable()) return;
     checkoutBusy=true;
     global.CL_WEEKEND_FUNNEL?.buy(event, btn);
+    global.CL_PRICING_SURVEY?.markCheckoutClicked?.();
+    global.CL_MEASUREMENT?.track?.('checkout_click', { sku: 'weekend', surface: 'host_pass_modal' });
     btn.disabled=true;
     btn.textContent=tr('Opening checkout…','正在打开收银台…');
     var reason=tr('Enable cookies and tab storage to keep your pass.','请允许本站使用 Cookie 和标签页存储以恢复通行证。');
@@ -2002,6 +2004,10 @@
       '<div class="cl-hp-links"><a href="/api/pay/account">'+tr('Google account · Restore pass','Google 账号 · 恢复通行证')+'</a><a href="/terms#refunds">'+tr('Refund policy','退款政策')+'</a></div>'+perks+cards+'</div>';
     global.document.body.appendChild(backdrop);
     global.CL_WEEKEND_FUNNEL?.panel(backdrop.querySelector('[data-weekend]:enabled'));
+    if (!paid && !prev) {
+      global.CL_MEASUREMENT?.track?.('pricing_view', { sku: 'weekend', surface: 'host_pass_modal' });
+      global.CL_PRICING_SURVEY?.armSurface?.('host_pass_modal');
+    }
 
     if (paid) {
       var picker=backdrop.querySelector('select');
@@ -2038,6 +2044,7 @@
       if (!backdrop.isConnected) return;
       destroy();
       if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll:true});
+      if (!paid && !checkoutBusy) global.CL_PRICING_SURVEY?.notifyPaywallDismissed?.('host_pass_modal');
       if (typeof o.onClose === 'function') o.onClose(weekendActive());
     }
     function onKey(ev) {

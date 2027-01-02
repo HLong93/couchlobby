@@ -9,8 +9,17 @@
   const production = location.origin === 'https://couchlobby.com';
   const hosted = location.protocol === 'https:' || location.protocol === 'http:';
   const probe = navigator.webdriver === true || root.__SHIPSITE_PROBE__ === true;
-  const names = new Set(['page_view', 'task_start', 'task_complete', 'task_error', 'export']);
+  const names = new Set([
+    'page_view', 'task_start', 'task_complete', 'task_error', 'export',
+    'pricing_view', 'sample_open', 'checkout_click', 'auth_wall_hit', 'waffo_redirect', 'pricing_exit_survey'
+  ]);
+  const pricingEvents = new Set([
+    'pricing_view', 'sample_open', 'checkout_click', 'auth_wall_hit', 'waffo_redirect', 'pricing_exit_survey'
+  ]);
   const reasons = new Set(['engine_unavailable', 'engine_mount_failed']);
+  const exitReasons = new Set(['too_expensive', 'want_sample', 'no_google_login', 'one_time_only', 'just_browsing']);
+  const skus = new Set(['weekend']);
+  const surfaces = new Set(['pricing_page', 'host_pass_modal', 'post_round1', 'ai_pack', 'account_checkout']);
   let consent;
   let ready = false;
   let viewed = false;
@@ -41,6 +50,7 @@
 
   function pagePath() {
     const slug = location.pathname.replace(/^\/|\/$/g, '');
+    if (slug === 'pricing' || slug === 'host-pass') return '/' + slug;
     if (!/^[a-z][a-z0-9-]{1,59}$/.test(slug)) return '/';
     const games = root.CL_BOOT_DATA?.games;
     return slug === 'quiz-showdown' || (Array.isArray(games) && games.some(g => g.slug === slug)) ? '/' + slug : '/';
@@ -86,7 +96,11 @@
 
   function track(name, details) {
     try {
-      if (!ready || !names.has(name) || !allowed()) return;
+      if (!names.has(name) || !allowed()) return;
+      if (!ready) {
+        if (!pricingEvents.has(name)) return;
+        path = pagePath();
+      }
       if (name === 'page_view') {
         if (viewed) return;
         viewed = true;
@@ -97,21 +111,31 @@
         if (!reasons.has(details?.reason)) return;
         props.reason = details.reason;
       }
+      if (pricingEvents.has(name)) {
+        if (details?.sku && skus.has(details.sku)) props.sku = details.sku;
+        if (details?.surface && surfaces.has(details.surface)) props.surface = details.surface;
+        if (name === 'pricing_exit_survey') {
+          if (!exitReasons.has(details?.reason)) return;
+          props.reason = details.reason;
+        }
+      }
       if (probe) props.probe = 1;
       const version = root.__SHIPSITE_EVENT_VERSION__ ||
         document.documentElement?.dataset?.shipsiteVersionId ||
         document.querySelector('meta[name="shipsite-version"]')?.content;
       if (typeof version === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(version)) props.site_version_id = version;
+      const eventPath = path || pagePath();
       if (!root.__shipsiteEvents) root.__shipsiteEvents = [];
-      if (Array.isArray(root.__shipsiteEvents)) root.__shipsiteEvents.push({ name, path, at: new Date().toISOString() });
-      fetch('/api/_site/events', {
+      if (Array.isArray(root.__shipsiteEvents)) root.__shipsiteEvents.push({ name, path: eventPath, props: { ...props }, at: new Date().toISOString() });
+      const endpoint = name === 'pricing_exit_survey' ? '/api/events' : '/api/_site/events';
+      fetch(endpoint, {
         method: 'POST', mode: 'same-origin', credentials: 'omit', redirect: 'error',
         referrerPolicy: 'no-referrer', keepalive: true,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, path, props, sid: '' })
+        body: JSON.stringify({ name, path: eventPath, props, sid: '' })
       }).catch(() => {});
-      // Existing GA4 and the standard Plausible script own their automatic pageviews.
-      if (!production || probe || name === 'page_view') return;
+      // First-party D1 pricing funnel events stay strictly on-site (no 3rd-party vendors or cookies).
+      if (!production || probe || name === 'page_view' || pricingEvents.has(name)) return;
       const vendorProps = {};
       if (props.retry) vendorProps.retry = true;
       if (props.reason) vendorProps.reason = props.reason;

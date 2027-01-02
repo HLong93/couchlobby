@@ -413,6 +413,18 @@ ${privacy?`<div class="privacy-body"><p>${app} provides Google sign-in for paid 
 <script nonce="${nonce}">
 const sku=${JSON.stringify(sku)}, el=id=>document.getElementById(id)
 const say=text=>el('msg').textContent=text
+function reportFunnel(name){
+  try{
+    if(!sku||navigator.globalPrivacyControl===true||/^(1|yes)$/i.test(String(navigator.doNotTrack||navigator.msDoNotTrack||window.doNotTrack||'')))return
+    if(window.__SHIPSITE_ANALYTICS_CONSENT__===false||window.__shipsiteAnalyticsConsent===false||window.runtimePrivacy?.analytics==='none')return
+    const prod=location.origin==='https://${site}'
+    const isProbe=navigator.webdriver===true||window.__SHIPSITE_PROBE__===true
+    if(!prod&&!isProbe)return
+    const props={sku,surface:'account_checkout'}
+    if(isProbe)props.probe=1
+    void fetch('/api/events',{method:'POST',mode:'same-origin',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({name,path:'/api/pay/account',props,sid:''})}).catch(()=>{})
+  }catch{}
+}
 async function call(path,data,headers={}){
   const r=await fetch('/api/pay/'+path,{cache:'no-store',headers:{'Content-Type':'application/json',...headers},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(25000)})
   if(!r.ok)throw Error('request failed')
@@ -421,6 +433,7 @@ async function call(path,data,headers={}){
 async function start(){
   const p=await call('plan')
   if(!p.account){
+    if(sku)reportFunnel('auth_wall_hit')
     el('heading').textContent=sku?'Sign in to continue':'Sign in with Google'
     say('Loading Google sign-in…')
     const script=document.createElement('script')
@@ -457,6 +470,7 @@ async function start(){
          !/^[a-f0-9-]{36}$/.test(ref))throw Error()
       if((await call('plan',null,{'X-Checkout-Ref':ref})).receiptStatus!=='pending')throw Error()
       sessionStorage.setItem('checkout.ref.v1',ref)
+      reportFunnel('waffo_redirect')
       location.assign(target.href)
     }catch{say('Could not start checkout. Reload to check your account and purchases.')}
   }

@@ -4370,6 +4370,14 @@
     }
 
     window.CL_WEEKEND_FUNNEL?.track?.('post_round1_host_card_impression', 'post_round1');
+    window.CL_MEASUREMENT?.track?.('pricing_view', { sku: 'weekend', surface: 'post_round1' });
+    window.CL_PRICING_SURVEY?.armSurface?.('post_round1');
+    let sampleTracked = false;
+    const trackSampleOnce = () => {
+      if (sampleTracked) return;
+      sampleTracked = true;
+      window.CL_MEASUREMENT?.track?.('sample_open', { sku: 'weekend', surface: 'post_round1' });
+    };
 
     const updateDualPreview = nextVal => {
       currentJoke = nextVal;
@@ -4392,6 +4400,11 @@
     }
 
     card.addEventListener('click', ev => {
+      const sampleLink = ev.target && ev.target.closest ? ev.target.closest('a[href="/#clAiPartyPackStudio"]') : null;
+      if (sampleLink && card.contains(sampleLink)) {
+        trackSampleOnce();
+        return;
+      }
       const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
       if (!btn || !card.contains(btn)) return;
       if (btn.hasAttribute('data-r1-collapse')) {
@@ -4420,6 +4433,7 @@
         const sample = btn.getAttribute('data-r1-sample') || '4:58pm Friday call';
         if (jokeInput) jokeInput.value = sample;
         updateDualPreview(sample);
+        trackSampleOnce();
         if (!typedTracked) {
           typedTracked = true;
           window.CL_WEEKEND_FUNNEL?.track?.('joke_live_preview_typed', 'post_round1');
@@ -4429,6 +4443,8 @@
       if (btn.hasAttribute('data-r1-unlock')) {
         ev.stopPropagation();
         window.CL_WEEKEND_FUNNEL?.trackClick?.(ev, 'post_round1', 'buy_cta_click');
+        window.CL_PRICING_SURVEY?.markCheckoutClicked?.();
+        window.CL_MEASUREMENT?.track?.('checkout_click', { sku: 'weekend', surface: 'post_round1' });
         openHostPassSafe();
         return;
       }

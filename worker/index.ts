@@ -460,8 +460,8 @@ const COLLECTIONS: CollectionDef[] = [
 // Only public, known page paths may enter aggregate measurement. In particular,
 // never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
 const EVENT_PATHS = new Set<string>([
-  "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
-  "/vs-jackbox/", "/vs-gartic-phone/", "/vs-skribbl/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
+  "/", "/tv", "/about", "/pricing", "/pricing/", "/host-pass", "/host-pass/", "/api/pay/account", "/privacy", "/terms", "/collections", "/guides",
+  "/vs-jackbox/", "/vs-gartic-phone/", "/vs-skribbl/", "/icebreaker-wheel/", "/bracket-generator/", roomPlannerPath, tieBreakerPath, "/help/", "/for-remote-teams/", "/methodology/",
   "/es/", "/de/", "/fr/", "/ja/", "/pt/",
   ...partyGuides.map(guide => guide.path),
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
@@ -1346,6 +1346,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
       [{ "@context": "https://schema.org", "@type": "WebPage", name: "CouchLobby Host Pass Pricing", url: `${origin}/pricing` }],
       `<link rel="stylesheet" href="/css/fonts.css?v=15">
        <link rel="stylesheet" href="/css/weekend-pass.css?v=4">
+       <link rel="stylesheet" href="/css/pricing-exit-survey.css?v=1">
        <main class="pass-pricing">
        <p class="lead">All 100 games, 8 daily puzzles, and rooms for up to 16 active players (including the host) stay free forever.</p>
        <div class="card-grid">
@@ -1391,7 +1392,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
              </ul>
              <div class="tier-actions">
                <a class="tier-free-cta" href="/" data-pricing-free-cta="1">Keep hosting up to 16 players free &rarr;</a>
-               <a class="tier-preview-link" href="/#clAiPartyPackStudio">Try a free 15-card custom pack preview first</a>
+               <a class="tier-preview-link" href="/#clAiPartyPackStudio" data-pricing-sample-open="1">Try a free 15-card custom pack preview first</a>
              </div>
            </article>
            <article class="tier-panel tier-panel-pass">
@@ -1404,6 +1405,19 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
                <li><strong>3. 17–32 Crowd Capacity:</strong> Open new live rooms for 17–32 active players (including host) on supported games.</li>
                <li><strong>4. Ad-Free TV Stage &amp; Gazette Crest:</strong> Clean living-room TV or Zoom share with your custom host seal.</li>
              </ul>
+             <details class="tier-sample-preview" data-pricing-sample-open="1">
+               <summary>Preview a sample 15-card Host Pack &amp; Control Deck</summary>
+               <div class="tier-sample-body">
+                 <div class="tier-sample-row">
+                   <strong>Sample Custom Card (Wit Duel · Live on Phones)</strong>
+                   <p>&ldquo;The real reason Friday&rsquo;s 4:58pm sync lasted 42 minutes&rdquo; — dealt to every connected phone with anonymous voting.</p>
+                 </div>
+                 <div class="tier-sample-row">
+                   <strong>Host Control Deck Bar</strong>
+                   <p>3-Act Queue (Word Mole &rarr; Split Dilemma &rarr; Hot-Take Court) · +30s Timer Boost · Eyes-Up Bell · Office-Safe PG Lock.</p>
+                 </div>
+               </div>
+             </details>
              <ul class="tier-trust-notes">
                <li><strong>Delivery:</strong> Unlocks in the purchasing browser for 72 hours after payment confirms; applies to new Weekend rooms.</li>
                <li><strong>Pricing &amp; Privacy:</strong> One payment of $4.99 USD before tax (no renewal). Use playful non-PII inside jokes; guests join via 4-character code with zero signup.</li>
@@ -1462,7 +1476,9 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
          </div>
        </section>
        <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="${vsGarticPhonePath}">Compare CouchLobby and Gartic Phone</a> · <a class="cl-inline-link" href="${vsSkribblPath}">Compare CouchLobby and Skribbl.io</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
-       <script src="/js/weekend-funnel.js?v=2"></script>`
+       <script defer src="/js/site-measurement.js?v=3"></script>
+       <script src="/js/weekend-funnel.js?v=2"></script>
+       <script defer src="/js/pricing-exit-survey.js?v=1"></script>`
     );
   }
   if (kind === "privacy") {
@@ -1763,9 +1779,9 @@ export default {
       if (funnelResp.status === 204) trackFunnel(env, "weekend_funnel", "/_funnel", "accepted", 1);
       return funnelResp;
     }
-    if (pathname === "/api/_site/events") {
+    if (pathname === "/api/_site/events" || pathname === "/api/events") {
       const eventResp = await handleSiteEvent(request, env, path => EVENT_PATHS.has(path));
-      if (eventResp.status === 204) trackFunnel(env, "site_event", "/api/_site/events", "accepted", 1);
+      if (eventResp.status === 204) trackFunnel(env, "site_event", pathname, "accepted", 1);
       return eventResp;
     }
     const served = await serveSite(request, env, url, pathname);
