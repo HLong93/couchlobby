@@ -95,8 +95,8 @@ function renderInitialBracketHtml(): string {
 export function bracketPage(origin: string) {
   const canonical = `${origin}${bracketPath}`;
   const description =
-    'Create a free 4, 8, 16, or 32-team single-elimination tournament bracket in your browser. Shuffle seeds, advance winners, share by URL, and export PNG or text — no sign-in required.';
-  const title = 'Free Tournament Bracket Generator (4–32 Teams, No Sign-In) | CouchLobby';
+    'Free browser bracket website and single-elimination tournament bracket generator for 4, 8, 16, or 32 teams. Shuffle seeds, advance winners, share by URL, and export PNG or text — no sign-in required.';
+  const title = 'Free Tournament Bracket Generator & Bracket Website (4–32 Teams, No Sign-In) | CouchLobby';
 
   const schema = [
     {
@@ -241,7 +241,7 @@ export function bracketPage(origin: string) {
     <section class="guide" id="hosting-guide">
       <h2>How to run a smooth browser tournament</h2>
       <p>Pick your bracket size (4, 8, 16, or 32 teams), paste your roster into <strong>Edit Teams</strong>, or tap <strong>Shuffle Seeds</strong> for a random draw. Standard seeding places #1 and #2 on opposite sides of the tree so the top favorites can only meet in the Final.</p>
-      <p>Need a quick warm-up before Round 1? Run three fast questions with the <a href="/icebreaker-wheel/">90-second Icebreaker Wheel</a>, or browse our <a href="/guides">Party Hosting Guides</a> for game night lineups.</p>
+      <p>Need a quick warm-up before Round 1? Run three fast questions with the <a href="/icebreaker-wheel/">90-second Icebreaker Wheel</a>, explore the <a href="/guides/best-browser-party-games">best browser party games</a>, plan a full remote event with our <a href="/guides/virtual-game-night-guide">virtual game night guide</a>, or browse all <a href="/guides">Party Hosting Guides</a>.</p>
 
       <h2>Frequently asked questions</h2>
       ${faq.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('\n      ')}

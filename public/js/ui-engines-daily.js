@@ -2545,6 +2545,11 @@
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Edition', '今日刊号')}</div>
             <div style="font-size:13.5px;font-weight:800;">Daily Mini · #${dayIdx + 1} / ${days.length}</div>
+            <div style="margin-top:8px;font-size:12.5px;line-height:1.5;">
+              <a href="/daily-mini/rules" style="color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;">${t('Rules & solving tips', '规则与解题技巧')}</a>
+              &middot;
+              <a href="/collections/free-daily-puzzles" style="color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;">${t('All 8 daily puzzles', '全部 8 款每日谜题')}</a>
+            </div>
           </div>
         `;
         areaEl.innerHTML = dailyArenaHtml(mainHtml, railHtml);

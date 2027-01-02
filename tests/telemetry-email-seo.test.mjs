@@ -62,11 +62,15 @@ test('homepage JSON-LD includes co-typed ["VideoGame", "WebApplication"] without
   assert.ok(blocks.some(b => b['@type'] === 'ItemList'))
   assert.doesNotMatch(html, /id="cl-home-jsonld"/, 'Static placeholder should be replaced without duplication')
 
-  // Game page does NOT inherit homepage co-typed block
+  // Game page emits its own co-typed ["VideoGame", "WebApplication"] block without inheriting homepage name or fake ratings
   const gameHtml = await (await load('/word-mole')).text()
   const gameBlocks = [...gameHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]))
-  assert.equal(gameBlocks.filter(b => Array.isArray(b['@type'])).length, 0)
-  assert.equal(gameBlocks.find(b => b['@type'] === 'VideoGame')?.name, 'Word Mole')
+  const gameCoTyped = gameBlocks.filter(b => Array.isArray(b['@type']) && b['@type'].includes('VideoGame') && b['@type'].includes('WebApplication'))
+  assert.equal(gameCoTyped.length, 1)
+  assert.equal(gameCoTyped[0].name, 'Word Mole')
+  assert.equal(gameCoTyped[0].url, 'https://couchlobby.com/word-mole')
+  assert.equal(gameCoTyped[0].applicationCategory, 'GameApplication')
+  assert.equal('aggregateRating' in gameCoTyped[0], false)
 })
 
 test('robots.txt explicitly allows all six AI search crawlers while keeping Disallow and Sitemap rules', async () => {

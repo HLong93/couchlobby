@@ -20,7 +20,7 @@ const assets = {
   fetch: async request => {
     const path = new URL(request.url).pathname
     if (path === '/') return new Response(home)
-    if (path === '/indexnow-key.txt') return new Response('fixture-key')
+    if (path === '/sample-asset.txt') return new Response('fixture-key')
     if (path === '/js/lobby.js') return new Response('fixture-script')
     return new Response(null, { status: 404 })
   },
@@ -130,7 +130,9 @@ test('keep room, alias, API, card, and static asset routes ahead of the 404', as
     assert.equal((await route(path)).status, 200, path)
   }
   assert.equal((await route('/api/room/ABCD/ws')).status, 426)
-  assert.equal(await (await route('/indexnow-key.txt')).text(), 'fixture-key')
+  assert.equal((await route('/indexnow-key.txt')).status, 404)
+  assert.equal(await (await route('/9b3d7f1a5e8c2046d9a1b7e3c5f8024e.txt')).text(), '9b3d7f1a5e8c2046d9a1b7e3c5f8024e')
+  assert.equal(await (await route('/sample-asset.txt')).text(), 'fixture-key')
   const script = await route('/js/lobby.js?v=18')
   assert.match(script.headers.get('cache-control'), /immutable/)
   assert.equal(await script.text(), 'fixture-script')
@@ -151,7 +153,7 @@ test('every sitemap page has one real source H1 and games retain their structure
     assert.doesNotMatch(html, /Game Name/, path)
     if (games.has(path)) {
       assert.equal(headings[0][1].replaceAll('&amp;', '&'), games.get(path), path)
-      assert.match(html, /"@type"\s*:\s*"VideoGame"/, path)
+      assert.match(html, /"@type"\s*:\s*\["VideoGame"\s*,\s*"WebApplication"\]/, path)
     } else if (path.endsWith('/rules')) {
       assert.match(html, /"@type"\s*:\s*"HowTo"/, path)
     }

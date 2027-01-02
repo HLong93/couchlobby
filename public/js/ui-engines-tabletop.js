@@ -6307,6 +6307,13 @@
       }
       function render() {
         const mainHtml = `
+          <section class="cl-bracket-banner" aria-label="${t('Full tournament bracket website', '完整赛程签表工具')}">
+            <div class="cl-bracket-banner-copy">
+              <span class="cl-bracket-banner-kicker">${t('Full Bracket Website · 4–32 Teams', '完整淘汰赛签表 · 支持 4–32 支队伍')}</span>
+              <p><strong>${t('Need a full tournament bracket website?', '需要完整的 4–32 队淘汰赛签表？')}</strong>${t('Build 4, 8, 16, or 32-team single-elimination brackets with custom rosters, shuffle seeds, share links, and PNG export — 100% free, no sign-in.', '支持自定义队名、随机抽签、URL 分享与导出 PNG 图片，免费免登录。')}</p>
+            </div>
+            <a class="cl-bracket-banner-cta" href="/bracket-generator/">${t('Open Tournament Bracket Generator', '打开完整淘汰赛签表生成器')}</a>
+          </section>
           ${champion ? `<div class="cl-status-banner" style="margin-bottom:16px;background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#181123;font-size:19px;font-weight:900;text-align:center;">${ico(ctx, 'trophy')} ${t('Champion', '总冠军')}: ${esc(champion)}!</div>` : `<div class="cl-status-banner" style="margin-bottom:16px;text-align:center;">${t('Tap any player to advance them to the next round!', '点击获胜选手将其晋级下一轮！')}</div>`}
           <div class="cl-bracket-grid" style="display:flex;gap:0;overflow-x:auto;padding:12px 4px;">
             ${rounds.map((arr, ri) => `<div style="flex:1;min-width:155px;display:flex;flex-direction:column;justify-content:space-around;gap:12px;padding-right:${ri < rounds.length - 1 ? 24 : 0}px;position:relative;">
@@ -6330,6 +6337,11 @@
           <div class="cl-rail-block">
             <div class="cl-rail-title">${t('Crown Status', '冠军归属')}</div>
             <div style="font-size:15px;font-weight:800;color:${champion ? '#F4C35C' : 'var(--cl-muted)'};">${champion ? '★ ' + esc(champion) : t('In progress…', '激战中……')}</div>
+          </div>
+          <div class="cl-rail-block">
+            <div class="cl-rail-title">${t('4–32 Team Export', '4–32 队导出')}</div>
+            <p style="margin:0 0 8px;font-size:12.5px;line-height:1.45;color:var(--cl-muted);">${t('Want custom team names, shareable links, or a PNG bracket sheet?', '需要自定义队名、分享链接或导出 PNG 图片？')}</p>
+            <a class="cl-btn cl-btn-sm" href="/bracket-generator/" style="width:100%;justify-content:center;text-decoration:none;">${t('Full Bracket Generator', '完整签表生成器')}</a>
           </div>
         `;
         areaEl.innerHTML = arenaHtml(mainHtml, railHtml, ctx, game);

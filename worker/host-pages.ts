@@ -124,6 +124,7 @@ export function remoteTeams() {
           <h3>A Friday social across time zones</h3>
           <p>It’s breakfast for one group and the end of a long workday for another. Try <a href="/split-dilemma">Split Dilemma</a> if a simultaneous choice sounds easier than inventing clues. Ask who guessed the split differently. Explanations are optional.</p>
           <p>Set a finish time before the first choice. Catch up late arrivals between rounds, and offer a second round only after people who need to leave have had a clean exit.</p>
+          <p>Need more short formats? Browse our <a href="/guides/5-minute-team-building-games">5-minute virtual team building games</a>, <a href="/guides/games-to-play-on-zoom">quick Zoom games guide</a>, or the <a href="/collections/zoom-office-icebreakers">video-call icebreakers collection</a>.</p>
         </section>
         <section class="invite">
           <h2>A host note to paste into the invite</h2>
