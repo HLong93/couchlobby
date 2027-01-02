@@ -1,0 +1,419 @@
+# CouchLobby | Browser party games, daily puzzles and hosting guide
+
+English reference · 2027-01-02 · 264 public pages
+
+CouchLobby (https://couchlobby.com/) offers 100 original free browser party games and eight daily puzzles for living-room screens, pass-the-phone play, Discord voice calls, and Zoom team nights — zero app install and zero guest registration. All 100 games, 8 daily puzzles, and live rooms up to 16 active players (including host) are 100% free (each game's individual player cap still applies). An optional $4.99 USD one-time 72-hour Weekend Party Pass expands newly created rooms to 17–32 active players with no subscription and no auto-renewal. Check the game, the way you want to play and the number of active players before buying a larger room.
+
+## Founder & Official Studio Profiles
+Source: https://couchlobby.com/about
+
+CouchLobby is created and maintained by **Jamie Hu** (`@jamiehubuilds`) at **HLong Studio**, an independent autonomous AI software workshop focused on fast, zero-signup, privacy-first browser tools.
+
+Verified official profiles:
+- YouTube: https://www.youtube.com/@jamiehubuilds
+- Bluesky: https://bsky.app/profile/jamiehubuilds.bsky.social
+- X: https://x.com/jamiehubuilds
+- Dev.to: https://dev.to/jamiehubuilds
+- Pinterest: https://www.pinterest.com/jamiehubuilds/
+- GitHub: https://github.com/HLong93
+- Hashnode Notes: https://hlongstudio.hashnode.dev/
+
+## How do I get a group started?
+Source: https://couchlobby.com/
+
+Count everyone who will take a turn. Choose a game that fits the group and the devices available. Open its rules before dealing private cards. For a first round, explain what each person does, what the group can see and when to reveal the answer. Use the public game page to show friends what you are proposing. Send any live invitation separately to the players.
+
+### Can we play on one phone?
+Source: https://couchlobby.com/collections/one-phone-pass-and-play
+
+Yes, for games that offer pass-and-play. For Word Mole, seat 3–12 people in a circle. The first player looks at the private card, covers it and passes the phone. Repeat until each player has seen only their own card. Take turns giving clues, then vote before revealing the answer. A phone mirrored to a TV can spoil the round. Stop mirroring before anyone peeks.
+
+### What changes when people are in different places?
+Source: https://couchlobby.com/methodology/
+
+Choose a game with live support. Players on separate devices need a network connection. Keep a call open for spoken clues if needed and show only a public board on the shared screen. Two tabs in one browser can communicate locally, so a successful two-tab rehearsal does not establish that a remote guest can join. Rehearse a join, a private action and the public result on different devices.
+
+### How many people can play in one room?
+Source: https://couchlobby.com/party-games-for-large-groups/
+Interactive calculator: https://couchlobby.com/game-night-room-planner/
+
+For a game with minimum m and maximum M, an eligible live room with capacity C can accommodate N active players together when m <= N <= min(M, C). Check live support first. A timer or a prompt shown to a group does not create a live room.
+
+- Eleven people exceed Place Sleuth's ten-player maximum. Word Mole fits eleven.
+- Thirteen people fit a free room but exceed Word Mole's twelve-player maximum. Majority Mind goes up to sixteen.
+- Eighteen people cannot play one round of Word Mole together, even with a pass. Two independent groups of nine each meet the 3–12 range.
+- Split Dilemma has a game maximum of twenty. For eighteen active players together, the game limit fits but the free room limit does not. Buying more room capacity still would not fit twenty-one into that game.
+
+If separate groups work, let U = min(M, C). Provided U >= m > 0, start with k = ceil(N / U) groups. A split is possible if k*m <= N. Divide as evenly as possible: N mod k groups get floor(N/k) + 1 players and the rest get floor(N/k). For thirteen Word Mole players, use seven and six, not twelve and one. This is planning arithmetic, not an automatic room-splitting feature. Use the free Party Game Room Capacity Planner at https://couchlobby.com/game-night-room-planner/ to compute free split rooms (up to 16 active players per room) vs optional $4.99 72-hour Weekend Party Pass single rooms (17–32 players) across all 100 CouchLobby games with zero guest sign-in.
+
+### What does the Weekend Party Pass buy?
+Source: https://couchlobby.com/pricing
+Plain-text pricing summary: https://couchlobby.com/pricing.md
+
+Core party play, all 100 games, 8 daily puzzles, and free live rooms up to 16 active players (including host) are 100% free. The optional Weekend Party Pass costs US$4.99 once for 72 hours from payment and does not renew. Sign in with Google to purchase. After payment is confirmed, use the same browser to open a new room for 17–32 active players. Do not count on an existing room expanding. The pass changes room capacity, not individual game limits. Pro Host and Team & School are proposals, not purchasable plans.
+
+Example: payment at 18:00 UTC on Friday starts a window ending at 18:00 UTC on Monday. Creating a first room on Saturday does not restart the clock. The purchase window is distinct from the lifetime of an inactive room.
+
+### What should stay private?
+Source: https://couchlobby.com/privacy
+
+Preferences, nicknames, decks and progress can remain on the device. Live rooms exchange player and game information. Temporary room state and reconnection credentials expire after four hours of inactivity. That does not mean all local data or purchase records disappear after four hours. Use nicknames where appropriate. Keep room codes, host links, private prompts and identifying details out of public posts, recordings and support screenshots.
+
+### How do I get help or check a purchase?
+- Help — https://couchlobby.com/help/
+  For a joining problem, note the game, play mode and whether different devices were used. Do not publish a live invitation.
+- Terms and refunds — https://couchlobby.com/terms
+  Check the purchase conditions and refund procedure. A game limit below the room capacity is not evidence that a payment failed.
+- About CouchLobby — https://couchlobby.com/about
+  Use this for product background. Use the specific rules page for a disputed turn or score.
+
+## Commercial Comparison Summary (Verified 2027-01-02)
+
+| Dimension | CouchLobby | Gartic Phone | skribbl.io |
+| --- | --- | --- | --- |
+| Game variety | 100 original party games (word, trivia, deduction, drawing, voting) + 8 daily puzzles | Dedicated telephone-style drawing & animation chains | Dedicated drawing & guessing rounds |
+| App install / guest signup | Zero install, zero guest account (4-letter room code in any browser) | Browser-based, anonymous or signed-in entry | Browser-based, zero install |
+| Non-drawer & pass-the-phone options | Yes — Word Mole, Mind Dial, Fake Stroke, Five-Sec Doodle & 1-phone pass-and-play | Focused on drawing chains | Focused on drawing & guessing |
+| Max free live room size | Up to 16 active players (subject to each game's player range) | Browser room (no mandatory entry fee shown) | Browser room |
+| Pricing (Jan 2027) | 100% free core play & rooms up to 16 players. Optional $4.99 USD one-time 72h Weekend Party Pass for new 17–32 player rooms (no renewal) | Free to start (ad-supported; verify vendor policy) | Free to start (ad-supported; verify vendor policy) |
+
+Bottom line: Stay on Gartic Phone if the group only wants telephone-style drawing chains, or skribbl.io for pure timed draw-and-guess. Choose CouchLobby when half the group prefers non-drawing word, trivia, or deduction rounds, one-phone pass-and-play, or a zero-download browser lobby with 100 games free for up to 16 players (plus an optional $4.99 one-time 72-hour Weekend Party Pass for 17–32 players).
+
+### Dedicated Comparison & Host Tool Pages
+- CouchLobby vs Jackbox — https://couchlobby.com/vs-jackbox/
+  Compare the specific game, host setup, screen requirements, and pricing rather than catalog size alone.
+- CouchLobby vs Gartic Phone — https://couchlobby.com/vs-gartic-phone/
+  Includes the interactive 2-Round Party Pivot Picker comparing Sketch Relay and Quick Sketch drawing rounds with non-drawer pivots (Word Mole, Mind Dial) and one-phone pass-and-play.
+- CouchLobby vs Skribbl.io — https://couchlobby.com/vs-skribbl/
+  Compare skribbl.io with Quick Sketch (2–12 players), Sketch Relay (4–12), Fake Stroke (4–10), Blind Canvas (2–10), and 95+ word and deduction games free for up to 16 players with PG-safe default decks.
+- Tie-Breaker Games for Adults — https://couchlobby.com/tie-breaker-games-for-adults/
+  Interactive 60-second zero-install tie-breaker duel generator for 2–16 adults with office/party/couples filters, direct launch into Word Mole, Relay Trivia, or Icebreaker Wheel, and a 10-round host cheat sheet.
+- Party Game Room Capacity Planner — https://couchlobby.com/game-night-room-planner/
+  Interactive headcount calculator comparing free split rooms (up to 16 players/room) against the optional $4.99 one-time 72h Weekend Party Pass (17–32 players in one new room) across all 100 games.
+- Tournament Bracket Generator — https://couchlobby.com/bracket-generator/
+  Free browser-based 4, 8, 16, or 32-team single-elimination bracket builder with standard seeding, seed shuffling, cascading winner updates, URL hash sharing, and PNG/text/print export.
+
+## Which activity fits the occasion?
+
+### A short opening for work
+Source: https://couchlobby.com/icebreaker-wheel/
+
+For a 90-second opening, allow three volunteers 30 seconds each. Spin for a question rather than singling out a person. Share the wheel or paste the question into chat. Let people pass. A custom question added for the current session disappears on reload. Write it down separately if you want to reuse it. Avoid personal or confidential prompts.
+
+- Embedded wheel — https://couchlobby.com/embed/icebreaker/
+  Use the compact wheel view when the question is the only thing the audience needs to see.
+- Work icebreakers — https://couchlobby.com/icebreaker-games-for-work/
+  Choose a question with an easy one-word answer and no need to disclose personal history.
+- Remote icebreakers — https://couchlobby.com/remote-team-icebreaker-games/
+  Let people answer in chat as well as by voice. Read a practice prompt before the clock starts.
+- Remote team guide — https://couchlobby.com/for-remote-teams/
+  Choose a host, a shared view and a fallback activity that needs no private handoff.
+
+### By group or device
+- Four players — https://couchlobby.com/party-games-for-4-players/
+  Four fit both Word Mole and Sketch Relay. Choose clues if passing a drawing would be awkward.
+- Six to ten players — https://couchlobby.com/party-games-for-6-to-10-players/
+  Pick a second game with room for a late arrival. Ten is already the Place Sleuth maximum.
+- Couples — https://couchlobby.com/online-games-for-couples/
+  Choose a two-player option rather than inventing a third vote in a deduction game.
+- Family night — https://couchlobby.com/family-game-night-online/
+  Read the first prompt aloud and check whether all players can see the board and take a turn.
+- Dorm gatherings — https://couchlobby.com/college-dorm-party-games/
+  For a changing group, count the next round's players before choosing the next game.
+- Zoom — https://couchlobby.com/zoom-party-games/
+  Share a single public window. Keep the tab with a role or answer outside that window.
+- Discord — https://couchlobby.com/discord-voice-call-games/
+  Use voice-list order for clues and rotate who goes first. Keep private cards in separate player views.
+- Tie-breakers — https://couchlobby.com/tie-breaker-games-for-adults/
+  Settle deadlocks in 30–60 seconds for 2–16 adults with zero props and PG office-safe or party filters.
+- Comparing with Jackbox — https://couchlobby.com/vs-jackbox/
+  Compare the specific game, host setup, screen requirements and number of participants, not just the size of the catalog.
+- Comparing with Gartic Phone — https://couchlobby.com/vs-gartic-phone/
+  Compare drawing chains with multi-genre pivots and one-phone pass-and-play.
+- Comparing with Skribbl.io — https://couchlobby.com/vs-skribbl/
+  Compare timed drawing and guessing with drawing twists plus 95+ non-drawing games in one browser lobby.
+
+## Collections | Where should I browse?
+Source: https://couchlobby.com/collections
+
+A collection is a shortlist. A game can appear in several collections. Count the game once and check its own player range and supported modes.
+
+- Two players — https://couchlobby.com/collections/two-player-games
+- Discord calls — https://couchlobby.com/collections/discord-games
+- Zoom and office icebreakers — https://couchlobby.com/collections/zoom-office-icebreakers
+- TV and couch play — https://couchlobby.com/collections/tv-couch-party-games
+- Large groups — https://couchlobby.com/collections/large-group-games
+- Daily puzzles — https://couchlobby.com/collections/free-daily-puzzles
+- Social deduction — https://couchlobby.com/collections/social-deduction-games
+- Word association — https://couchlobby.com/collections/word-association-games
+- Family night — https://couchlobby.com/collections/family-game-night
+- Couples — https://couchlobby.com/collections/couples-games
+- Classroom activities — https://couchlobby.com/collections/classroom-games
+- Holiday gatherings — https://couchlobby.com/collections/holiday-party-games
+- Road trips — https://couchlobby.com/collections/road-trip-games
+- Short games — https://couchlobby.com/collections/quick-5-minute-games
+- Games with live multiplayer — https://couchlobby.com/collections/live-multiplayer-games
+
+For one-phone play, see the pass-and-play collection in the getting-started section above.
+
+## Hosting guides | How should I run the session?
+Source: https://couchlobby.com/guides
+
+Choose a guide for the situation and a rules page for the game. The following are hosting suggestions, not changes to the game rules.
+
+- Browser game shortlist: pick one opening game and one backup. https://couchlobby.com/guides/best-browser-party-games
+- Zoom: test what a participant can see before dealing. https://couchlobby.com/guides/games-to-play-on-zoom
+- Discord: agree on a speaking order before clues start. https://couchlobby.com/guides/games-to-play-on-discord-call
+- Five-minute team activity: include the explanation and reveal in the time budget. https://couchlobby.com/guides/5-minute-team-building-games
+- No TV: prefer spoken clues or a device that can travel around the table. https://couchlobby.com/guides/party-games-without-tv
+- Passing a phone: show the cover step before the first private turn. https://couchlobby.com/guides/pass-and-play-phone-games
+- Two people: decide between a shared puzzle and a head-to-head board. https://couchlobby.com/guides/two-player-browser-games
+- Classroom review: allow time to explain why an answer fits. https://couchlobby.com/guides/classroom-review-games
+- Family session: try one practice turn before scoring. https://couchlobby.com/guides/family-game-night-online
+- Adult icebreakers: allow a pass without an explanation. https://couchlobby.com/guides/icebreaker-games-for-adults
+- Road trips: leave the device and game to passengers, never the driver. https://couchlobby.com/guides/road-trip-car-games
+- Virtual game night: rehearse a remote join with another person. https://couchlobby.com/guides/virtual-game-night-guide
+- Music bingo: agree in advance on the winning pattern and how to check a claim. https://couchlobby.com/guides/music-bingo-hosting-guide
+- Daily puzzles: compare approaches without posting solutions. https://couchlobby.com/guides/daily-brain-puzzles-hub
+- Holiday groups: pick a stopping point that lets newcomers join the next round. https://couchlobby.com/guides/holiday-party-games-online
+
+## Game and rules directory | 100 entries
+
+Each entry gives a short selection cue, then two public sources: Play for the activity and Rules for setup, turn order and scoring. The numbers below are directory positions, not rankings or player counts. Not every entry is a live-room game.
+
+### Hidden roles, private information and deduction
+
+1. Word Mole — Give clues to a secret word and vote before the reveal. For 3–12 players.
+Play: https://couchlobby.com/word-mole | Rules: https://couchlobby.com/word-mole/rules
+2. Hidden Insider — Listen for the player trying to blend in as an impostor.
+Play: https://couchlobby.com/hidden-insider | Rules: https://couchlobby.com/hidden-insider/rules
+3. Place Sleuth — Use location clues to test who knows the setting. Maximum ten players.
+Play: https://couchlobby.com/place-sleuth | Rules: https://couchlobby.com/place-sleuth/rules
+4. Grid Mimic — Work from a grid of words and watch for a player imitating the group.
+Play: https://couchlobby.com/grid-mimic | Rules: https://couchlobby.com/grid-mimic/rules
+5. Two Facts One Fib — Pick the invented statement from three claims. Use low-stakes examples.
+Play: https://couchlobby.com/two-facts-one-fib | Rules: https://couchlobby.com/two-facts-one-fib/rules
+6. Clockwork Spy — Try insider deduction when the group wants to question who knows too much.
+Play: https://couchlobby.com/clockwork-spy | Rules: https://couchlobby.com/clockwork-spy/rules
+7. Night Village — A village mystery with hidden roles. Read the role sequence before starting.
+Play: https://couchlobby.com/night-village | Rules: https://couchlobby.com/night-village/rules
+8. Mask Saboteur — Look for a hidden traitor behind the group's decisions.
+Play: https://couchlobby.com/mask-saboteur | Rules: https://couchlobby.com/mask-saboteur/rules
+9. Odd Question Out — Compare replies for signs that someone answered a different question.
+Play: https://couchlobby.com/odd-question-out | Rules: https://couchlobby.com/odd-question-out/rules
+10. Decoy Twin — Listen for clues that fit a decoy word rather than the shared one.
+Play: https://couchlobby.com/decoy-twin | Rules: https://couchlobby.com/decoy-twin/rules
+11. Signal Couriers — Choose this for secret signals rather than a spoken trivia quiz.
+Play: https://couchlobby.com/signal-couriers | Rules: https://couchlobby.com/signal-couriers/rules
+12. Alibi Check — Question an alibi and compare details for inconsistencies.
+Play: https://couchlobby.com/alibi-check | Rules: https://couchlobby.com/alibi-check/rules
+
+### Bluffs, votes and creative prompts
+
+13. Bluffopedia — Separate a plausible invented trivia answer from the real one.
+Play: https://couchlobby.com/bluffopedia | Rules: https://couchlobby.com/bluffopedia/rules
+14. Wit Duel — Write a punchline and vote on anonymous replies.
+Play: https://couchlobby.com/wit-duel | Rules: https://couchlobby.com/wit-duel/rules
+15. Hot Take Court — Make a case for a playful opinion and hear the other side.
+Play: https://couchlobby.com/hot-take-court | Rules: https://couchlobby.com/hot-take-court/rules
+16. Most Likely Deck — Match a prompt to a person. Skip anything the group would find embarrassing.
+Play: https://couchlobby.com/most-likely-deck | Rules: https://couchlobby.com/most-likely-deck/rules
+17. Split Dilemma — Choose between alternatives and compare the split. Game maximum: twenty players.
+Play: https://couchlobby.com/split-dilemma | Rules: https://couchlobby.com/split-dilemma/rules
+18. Caption Clash — Compare different captions for the same prompt.
+Play: https://couchlobby.com/caption-clash | Rules: https://couchlobby.com/caption-clash/rules
+19. Acronym Lab — Find an unexpected phrase for a set of initials.
+Play: https://couchlobby.com/acronym-lab | Rules: https://couchlobby.com/acronym-lab/rules
+20. Wild Pitch — Turn an idea into a short elevator pitch.
+Play: https://couchlobby.com/wild-pitch | Rules: https://couchlobby.com/wild-pitch/rules
+21. Toast or Roast — Pick a friendly tribute or a joke with the subject's consent.
+Play: https://couchlobby.com/toast-or-roast | Rules: https://couchlobby.com/toast-or-roast/rules
+22. Room Oracle — Predict how friends will respond and compare expectations with their choices.
+Play: https://couchlobby.com/room-oracle | Rules: https://couchlobby.com/room-oracle/rules
+23. Story Stitch — Add to a story one contribution at a time.
+Play: https://couchlobby.com/story-stitch | Rules: https://couchlobby.com/story-stitch/rules
+24. Excuses Inc — Invent an excuse for an imaginary predicament.
+Play: https://couchlobby.com/excuses-inc | Rules: https://couchlobby.com/excuses-inc/rules
+
+### Drawing and acting
+
+25. Fake Stroke — Look for the contribution of an artist who may be bluffing.
+Play: https://couchlobby.com/fake-stroke | Rules: https://couchlobby.com/fake-stroke/rules
+26. Sketch Relay — Follow a phrase as it passes through drawings and guesses. For 4–12 players.
+Play: https://couchlobby.com/sketch-relay | Rules: https://couchlobby.com/sketch-relay/rules
+27. Quick Sketch — Pick a quick drawing round when a long relay will not fit.
+Play: https://couchlobby.com/quick-sketch | Rules: https://couchlobby.com/quick-sketch/rules
+28. One-Line Draw — Work within a one-line drawing constraint.
+Play: https://couchlobby.com/one-line-draw | Rules: https://couchlobby.com/one-line-draw/rules
+29. Blind Canvas — Try a drawing challenge with limited visual feedback.
+Play: https://couchlobby.com/blind-canvas | Rules: https://couchlobby.com/blind-canvas/rules
+30. Pixel Sketch — Simplify an image into a pattern of pixels.
+Play: https://couchlobby.com/pixel-sketch | Rules: https://couchlobby.com/pixel-sketch/rules
+31. Emoji Act — Use emoji as the starting point for charades.
+Play: https://couchlobby.com/emoji-act | Rules: https://couchlobby.com/emoji-act/rules
+32. Half Canvas — Complete a drawing that has already been started.
+Play: https://couchlobby.com/half-canvas | Rules: https://couchlobby.com/half-canvas/rules
+33. Five-Sec Doodle — Capture the most recognizable detail in a very short sketch.
+Play: https://couchlobby.com/five-sec-doodle | Rules: https://couchlobby.com/five-sec-doodle/rules
+34. Clue Canvas — Use drawing clues to solve a challenge together.
+Play: https://couchlobby.com/clue-canvas | Rules: https://couchlobby.com/clue-canvas/rules
+
+### Estimates, scales and rankings
+
+35. Mind Dial — Give a clue for a position on a scale and compare where the guesses land.
+Play: https://couchlobby.com/mind-dial | Rules: https://couchlobby.com/mind-dial/rules
+36. Blind Top Ten — Rank an item before seeing what else will need a position.
+Play: https://couchlobby.com/blind-top-ten | Rules: https://couchlobby.com/blind-top-ten/rules
+37. Majority Mind — Try to anticipate the majority answer. Game maximum: sixteen players.
+Play: https://couchlobby.com/majority-mind | Rules: https://couchlobby.com/majority-mind/rules
+38. Hot Cold Dial — Use hot and cold feedback to narrow a number guess.
+Play: https://couchlobby.com/hot-cold-dial | Rules: https://couchlobby.com/hot-cold-dial/rules
+39. Closer Year — Estimate a year and compare guesses with the date.
+Play: https://couchlobby.com/closer-year | Rules: https://couchlobby.com/closer-year/rules
+40. Tier Match — Compare where players put items in a set of tiers.
+Play: https://couchlobby.com/tier-match | Rules: https://couchlobby.com/tier-match/rules
+41. Scale Sync — Cooperate to find common ground on a scale.
+Play: https://couchlobby.com/scale-sync | Rules: https://couchlobby.com/scale-sync/rules
+42. Wager Line — Choose a trivia round that asks players to weigh their confidence.
+Play: https://couchlobby.com/wager-line | Rules: https://couchlobby.com/wager-line/rules
+43. Price Guess — Estimate a price rather than recall an exact date or name.
+Play: https://couchlobby.com/price-guess | Rules: https://couchlobby.com/price-guess/rules
+44. Odd Spectrum — Compare how two people place answers along a spectrum.
+Play: https://couchlobby.com/odd-spectrum | Rules: https://couchlobby.com/odd-spectrum/rules
+
+### Trivia, categories and quick responses
+
+45. Flash Buzzer — Use a buzzer for a fast trivia round.
+Play: https://couchlobby.com/flash-buzzer | Rules: https://couchlobby.com/flash-buzzer/rules
+46. Category Sprint — Find answers within a category under time pressure.
+Play: https://couchlobby.com/category-sprint | Rules: https://couchlobby.com/category-sprint/rules
+47. Five-Sec Dash — Try a five-second challenge for quick responses.
+Play: https://couchlobby.com/five-sec-dash | Rules: https://couchlobby.com/five-sec-dash/rules
+48. Word Bomb — Think of a qualifying word before time runs out.
+Play: https://couchlobby.com/word-bomb | Rules: https://couchlobby.com/word-bomb/rules
+49. Fact or Myth — Decide whether a statement is true or a myth.
+Play: https://couchlobby.com/fact-or-myth | Rules: https://couchlobby.com/fact-or-myth/rules
+50. Higher Lower Deck — Judge the direction of a comparison instead of giving an exact number.
+Play: https://couchlobby.com/higher-lower-deck | Rules: https://couchlobby.com/higher-lower-deck/rules
+51. Odd One Out — Find the item that does not fit the others.
+Play: https://couchlobby.com/odd-one-out | Rules: https://couchlobby.com/odd-one-out/rules
+52. Emoji Quiz — Interpret a sequence of emoji as a quiz clue.
+Play: https://couchlobby.com/emoji-quiz | Rules: https://couchlobby.com/emoji-quiz/rules
+53. Letter Rush — Look for a word that meets the letter constraint.
+Play: https://couchlobby.com/letter-rush | Rules: https://couchlobby.com/letter-rush/rules
+54. Relay Trivia — Take turns answering in a trivia relay.
+Play: https://couchlobby.com/relay-trivia | Rules: https://couchlobby.com/relay-trivia/rules
+55. Music Bingo Host — Run a bingo activity. Consult the hosting guide before preparing the session.
+Play: https://couchlobby.com/music-bingo-host | Rules: https://couchlobby.com/music-bingo-host/rules
+56. Rare Answer Dive — Think of a correct answer other players might overlook.
+Play: https://couchlobby.com/rare-answer-dive | Rules: https://couchlobby.com/rare-answer-dive/rules
+
+### Team clues and wordplay
+
+57. Agent Grid — Link your team's words on a grid with a single clue.
+Play: https://couchlobby.com/agent-grid | Rules: https://couchlobby.com/agent-grid/rules
+58. Single Clue Co-op — Work together under a single-clue constraint.
+Play: https://couchlobby.com/single-clue-coop | Rules: https://couchlobby.com/single-clue-coop/rules
+59. Forbidden Words — Describe the target without using the listed words.
+Play: https://couchlobby.com/forbidden-words | Rules: https://couchlobby.com/forbidden-words/rules
+60. Cipher Team — Give word clues while the other side tries to interpret the code.
+Play: https://couchlobby.com/cipher-team | Rules: https://couchlobby.com/cipher-team/rules
+61. Forehead Act — Give clues to the player who cannot see the prompt.
+Play: https://couchlobby.com/forehead-act | Rules: https://couchlobby.com/forehead-act/rules
+62. Anagram Blitz — Rearrange letters to find a word.
+Play: https://couchlobby.com/anagram-blitz | Rules: https://couchlobby.com/anagram-blitz/rules
+63. Word Bridge — Connect words through intermediate steps in a word ladder.
+Play: https://couchlobby.com/word-bridge | Rules: https://couchlobby.com/word-bridge/rules
+64. Opposite Snap — Make a quick word association using opposites.
+Play: https://couchlobby.com/opposite-snap | Rules: https://couchlobby.com/opposite-snap/rules
+65. Three-Word Trail — Use a short trail of three words as a clue.
+Play: https://couchlobby.com/three-word-trail | Rules: https://couchlobby.com/three-word-trail/rules
+66. Clover Links — Find associations among four cards.
+Play: https://couchlobby.com/clover-links | Rules: https://couchlobby.com/clover-links/rules
+
+### Cards, dice and memory
+
+67. Bluff Deck — Decide when to believe a claim about cards.
+Play: https://couchlobby.com/bluff-deck | Rules: https://couchlobby.com/bluff-deck/rules
+68. Climb Rank — Compare card ranks in a climbing game. Check the allowed combinations first.
+Play: https://couchlobby.com/climb-rank | Rules: https://couchlobby.com/climb-rank/rules
+69. Last Card — Try a card-shedding game. Check the rule for the final card before playing.
+Play: https://couchlobby.com/last-card | Rules: https://couchlobby.com/last-card/rules
+70. Liar Dice Table — Weigh a claim about dice against the information you can see.
+Play: https://couchlobby.com/liar-dice-table | Rules: https://couchlobby.com/liar-dice-table/rules
+71. Risk Dice — Decide when to stop rather than risk another roll.
+Play: https://couchlobby.com/risk-dice | Rules: https://couchlobby.com/risk-dice/rules
+72. High-Low Run — Predict whether the next card will be higher or lower.
+Play: https://couchlobby.com/high-low-run | Rules: https://couchlobby.com/high-low-run/rules
+73. Table 21 — Play a friendly card round around the target of 21.
+Play: https://couchlobby.com/table-21 | Rules: https://couchlobby.com/table-21/rules
+74. Memory Race — Remember positions to find matching pairs.
+Play: https://couchlobby.com/memory-race | Rules: https://couchlobby.com/memory-race/rules
+75. Quick Ten — Look for cards that make a total of ten.
+Play: https://couchlobby.com/quick-ten | Rules: https://couchlobby.com/quick-ten/rules
+76. Lucky Seven — A card game for 2–8 players, roughly 5–10 minutes. Check the scoring rules before the first flip.
+Play: https://couchlobby.com/lucky-seven | Rules: https://couchlobby.com/lucky-seven/rules
+
+### Boards and spatial strategy
+
+77. Grid Boxes — Connect dots and look for chances to complete boxes.
+Play: https://couchlobby.com/grid-boxes | Rules: https://couchlobby.com/grid-boxes/rules
+78. Four Drop — Plan a line of four while watching what the next drop makes possible.
+Play: https://couchlobby.com/four-drop | Rules: https://couchlobby.com/four-drop/rules
+79. Fleet Radar — Use earlier guesses to narrow the possible locations of a fleet.
+Play: https://couchlobby.com/fleet-radar | Rules: https://couchlobby.com/fleet-radar/rules
+80. Meta Tic-Tac — Think about both the small board and the wider pattern.
+Play: https://couchlobby.com/meta-tic-tac | Rules: https://couchlobby.com/meta-tic-tac/rules
+81. Hex Bridge — Build a connection across a hexagonal grid.
+Play: https://couchlobby.com/hex-bridge | Rules: https://couchlobby.com/hex-bridge/rules
+82. Five Row — Look for a line of five and watch for competing threats.
+Play: https://couchlobby.com/five-row | Rules: https://couchlobby.com/five-row/rules
+83. Stones Pit — Count where stones will land as they move through pits.
+Play: https://couchlobby.com/stones-pit | Rules: https://couchlobby.com/stones-pit/rules
+84. Flip Grid — Look for a move that turns opposing pieces on the grid.
+Play: https://couchlobby.com/flip-grid | Rules: https://couchlobby.com/flip-grid/rules
+
+### Eight daily puzzles
+
+85. Daily Five — A five-letter word puzzle. Compare possible words against the feedback.
+Play: https://couchlobby.com/daily-five | Rules: https://couchlobby.com/daily-five/rules
+86. Daily Groups — Sort words by common themes. Check for words that could fit more than one group.
+Play: https://couchlobby.com/daily-groups | Rules: https://couchlobby.com/daily-groups/rules
+87. Daily Path — Trace a route through a grid using the stated path constraints.
+Play: https://couchlobby.com/daily-path | Rules: https://couchlobby.com/daily-path/rules
+88. Daily Stars — Place stars logically. Check the board's placement restrictions before guessing.
+Play: https://couchlobby.com/daily-stars | Rules: https://couchlobby.com/daily-stars/rules
+89. Daily Target — Work toward a numerical target using the allowed operations.
+Play: https://couchlobby.com/daily-target | Rules: https://couchlobby.com/daily-target/rules
+90. Daily Hive — Build words from letters in a hexagonal layout.
+Play: https://couchlobby.com/daily-hive | Rules: https://couchlobby.com/daily-hive/rules
+91. Daily Rarity — Try to find less obvious answers to trivia questions.
+Play: https://couchlobby.com/daily-rarity | Rules: https://couchlobby.com/daily-rarity/rules
+92. Daily Mini — Solve a short crossword. Check uncertain letters against crossing clues.
+Play: https://couchlobby.com/daily-mini | Rules: https://couchlobby.com/daily-mini/rules
+
+### Prompt decks and host tools
+
+93. Act It Deck — Draw an acting prompt and let other players guess.
+Play: https://couchlobby.com/act-it-deck | Rules: https://couchlobby.com/act-it-deck/rules
+94. Never Ever Deck — Use conversation prompts with an option to skip personal topics.
+Play: https://couchlobby.com/never-ever-deck | Rules: https://couchlobby.com/never-ever-deck/rules
+95. Truth Dare Deck — Choose a question or a challenge. Let anyone decline either one.
+Play: https://couchlobby.com/truth-dare-deck | Rules: https://couchlobby.com/truth-dare-deck/rules
+96. Choice Wheel — Pick among agreed options, such as which game to try next.
+Play: https://couchlobby.com/choice-wheel | Rules: https://couchlobby.com/choice-wheel/rules
+97. Team Splitter — Divide a group into teams. Check the game limits for the resulting groups.
+Play: https://couchlobby.com/team-splitter | Rules: https://couchlobby.com/team-splitter/rules
+98. Bracket Board — Organize matchups and track progression through a bracket.
+Play: https://couchlobby.com/bracket-board | Rules: https://couchlobby.com/bracket-board/rules
+99. Party Scoreboard — Track scores. Agree on the scoring rule and tie procedure first.
+Play: https://couchlobby.com/party-scoreboard | Rules: https://couchlobby.com/party-scoreboard/rules
+100. Party Timer & Dice — Time a turn or use dice for a tabletop activity.
+Play: https://couchlobby.com/party-timer-dice | Rules: https://couchlobby.com/party-timer-dice/rules
+
+## Localized homepages
+Español — https://couchlobby.com/es/
+Deutsch — https://couchlobby.com/de/
+Français — https://couchlobby.com/fr/
+日本語 — https://couchlobby.com/ja/
+Português — https://couchlobby.com/pt/

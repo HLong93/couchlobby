@@ -733,6 +733,46 @@ function stageMetaForGame(game: GameDefinition): { world: string; stageTheme: "n
   return { world, stageTheme: "velvet" };
 }
 
+const FOUNDER_SAME_AS = [
+  "https://www.youtube.com/@jamiehubuilds",
+  "https://bsky.app/profile/jamiehubuilds.bsky.social",
+  "https://x.com/jamiehubuilds",
+  "https://dev.to/jamiehubuilds",
+  "https://www.pinterest.com/jamiehubuilds/",
+  "https://github.com/HLong93",
+] as const;
+
+const ORG_SAME_AS = [
+  ...FOUNDER_SAME_AS,
+  "https://hlongstudio.hashnode.dev/",
+] as const;
+
+function buildOrganizationJsonLd(origin: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${origin}/#organization`,
+    name: "CouchLobby",
+    url: `${origin}/`,
+    logo: `${origin}/og/home.svg`,
+    description: "Zero-install browser party games and daily puzzles for living-room screens and Zoom team nights.",
+    sameAs: [...ORG_SAME_AS],
+    founder: {
+      "@type": "Person",
+      "@id": `${origin}/#founder`,
+      name: "Jamie Hu",
+      alternateName: "@jamiehubuilds",
+      sameAs: [...FOUNDER_SAME_AS],
+    },
+    parentOrganization: {
+      "@type": "Organization",
+      name: "HLong Studio",
+      alternateName: "@jamiehubuilds",
+      sameAs: [...ORG_SAME_AS],
+    },
+  };
+}
+
 function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: GameDefinition): string {
   const isHome = !game;
   const pick = featuredGames.find(entry => entry.slug === game?.slug);
@@ -749,7 +789,7 @@ function injectAppSeo(html: string, origin: string, isLobby: boolean, game?: Gam
   const jsonLdBlocks: unknown[] = isHome
     ? [
         { "@context": "https://schema.org", "@type": "WebSite", name: "CouchLobby", url: `${origin}/`, description },
-        { "@context": "https://schema.org", "@type": "Organization", name: "CouchLobby", url: `${origin}/`, logo: `${origin}/og/home.svg` },
+        buildOrganizationJsonLd(origin),
         ...(isLobby ? [{
           "@context": "https://schema.org",
           "@type": ["VideoGame", "WebApplication"],
@@ -2091,10 +2131,15 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       if (env.ASSETS && /\.[a-z0-9]+$/i.test(pathname)) {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404 && !/^text\/html\b/i.test(assetResp.headers.get("content-type") || "")) {
-          if (pathname === "/llms.txt" && assetResp.ok) {
-            const response = new Response(assetResp.body, assetResp);
-            response.headers.set("content-type", "text/plain; charset=utf-8");
-            return response;
+          if ((pathname === "/llms.txt" || pathname === "/llms-full.txt") && assetResp.ok) {
+            const headers = new Headers(assetResp.headers);
+            headers.set("content-type", "text/plain; charset=utf-8");
+            return new Response(request.method === "HEAD" ? null : assetResp.body, { status: assetResp.status, headers });
+          }
+          if (pathname === "/pricing.md" && assetResp.ok) {
+            const headers = new Headers(assetResp.headers);
+            headers.set("content-type", "text/markdown; charset=utf-8");
+            return new Response(request.method === "HEAD" ? null : assetResp.body, { status: assetResp.status, headers });
           }
           const isBrandOrPress = pathname === "/brand/logo.svg" || /^\/press\/[a-z0-9-]+\.png$/i.test(pathname);
           if (assetResp.ok && isBrandOrPress) {
