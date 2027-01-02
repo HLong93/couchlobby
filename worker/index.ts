@@ -15,6 +15,7 @@ import {
   tieBreakerPath,
 } from './tie-breaker-games.ts';
 import { renderGarticPhoneComparison, vsGarticPhonePath } from './vs-gartic-phone.ts';
+import { renderSkribblComparison, vsSkribblPath } from './vs-skribbl.ts';
 import { PartyRoomDO, pickNewRoomCode, validateRoomRoute } from "./room-relay.ts";
 import { GAMES_REGISTRY, getGameBySlug } from "../src/data/games-registry.ts";
 import guidesData from "../src/content/guides-data.ts";
@@ -460,7 +461,7 @@ const COLLECTIONS: CollectionDef[] = [
 // never retain room codes, arbitrary asset paths, queries or visitor-provided slugs.
 const EVENT_PATHS = new Set<string>([
   "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
-  "/vs-jackbox/", "/vs-gartic-phone/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
+  "/vs-jackbox/", "/vs-gartic-phone/", "/vs-skribbl/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
   "/es/", "/de/", "/fr/", "/ja/", "/pt/",
   ...partyGuides.map(guide => guide.path),
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
@@ -602,6 +603,7 @@ ${localTool ? `<link rel="stylesheet" href="/css/fonts.css"><link rel="styleshee
       <a href="${tieBreakerPath}">Tie-breaker games</a>
       <a href="/vs-jackbox/">vs Jackbox</a>
       <a href="${vsGarticPhonePath}">vs Gartic Phone</a>
+      <a href="${vsSkribblPath}">vs Skribbl.io</a>
       <a href="/pricing">Host Pass</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms and refunds</a> <a href="mailto:hello@couchlobby.com">hello@couchlobby.com</a>
@@ -1277,7 +1279,7 @@ function renderJackboxComparison(origin: string): string {
       <h2>Questions hosts ask</h2>
       ${faq.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("\n")}
       <h2>Start with the free room</h2>
-      <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features. Planning a free browser drawing night instead? See <a href="${vsGarticPhonePath}">CouchLobby vs Gartic Phone</a>.</p>
+      <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features. Planning a free browser drawing night instead? See <a href="${vsGarticPhonePath}">CouchLobby vs Gartic Phone</a> or <a href="${vsSkribblPath}">CouchLobby vs Skribbl.io</a>.</p>
       ${actions}
       <p class="card-meta disclosure">CouchLobby publishes this independent comparison. Jackbox and The Jackbox Party Pack are trademarks of Jackbox Games, Inc., used here only to identify the products being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by or endorsed by Jackbox Games. Other marks belong to their respective owners.</p>
     </article></main>`, { stylesheet: "/css/compare.css?v=1" });
@@ -1336,7 +1338,7 @@ function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" |
          </div>
        </details>
        </main>
-       <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="${vsGarticPhonePath}">Compare CouchLobby and Gartic Phone</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
+       <p class="pricing-footer-note">Deciding whether to buy a game pack? <a class="cl-inline-link" href="/vs-jackbox/">Compare CouchLobby and Jackbox</a> · <a class="cl-inline-link" href="${vsGarticPhonePath}">Compare CouchLobby and Gartic Phone</a> · <a class="cl-inline-link" href="${vsSkribblPath}">Compare CouchLobby and Skribbl.io</a> · <a class="cl-inline-link" href="/terms#refunds">Refund policy</a>.</p>
        <script src="/js/weekend-funnel.js?v=1"></script>`
     );
   }
@@ -1473,6 +1475,7 @@ function renderSitemap(origin: string): string {
     { loc: `${origin}/pricing`, priority: "0.6", freq: "monthly", lastmod: "2027-01-01" },
     { loc: `${origin}/vs-jackbox/`, priority: "0.7", freq: "monthly", lastmod: "2027-01-01" },
     { loc: `${origin}${vsGarticPhonePath}`, priority: "0.7", freq: "monthly", lastmod: "2027-01-01" },
+    { loc: `${origin}${vsSkribblPath}`, priority: "0.7", freq: "monthly", lastmod: "2027-01-02" },
     { loc: `${origin}/privacy`, priority: "0.3", freq: "yearly", lastmod: "2026-12-30" },
     { loc: `${origin}/terms`, priority: "0.3", freq: "yearly", lastmod: "2026-12-30" },
   ];
@@ -1870,6 +1873,23 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
       return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/home.svg`, page.schema, page.body, {
         stylesheet: "/css/compare.css?v=2",
         moduleScript: "/js/vs-gartic-phone.js?v=1",
+      }));
+    }
+
+    if (pathname === "/vs-skribbl") {
+      if (url.pathname !== vsSkribblPath) return Response.redirect(`${origin}${vsSkribblPath}${url.search}`, 308);
+      if (request.method === "POST") {
+        trackFunnel(env, "room_host_redirect", vsSkribblPath, "ok", 1, "POST");
+        return new Response(null, { status: 303, headers: {
+          location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+        } });
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { allow: "GET, HEAD, POST" } });
+      }
+      const page = renderSkribblComparison(origin);
+      return htmlResponse(pageLayout(page.title, page.description, page.canonical, `${origin}/og/home.svg`, page.schema, page.body, {
+        stylesheet: "/css/compare.css?v=2",
       }));
     }
 

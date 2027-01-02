@@ -236,7 +236,7 @@ export function renderGarticPhoneComparison(origin: string): {
       ${faq.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('\n')}
 
       <h2>Start with the free room</h2>
-      <p>Pick a lineup that includes every seat at the table. Comparing paid console packs too? See <a href="/vs-jackbox/">CouchLobby vs Jackbox</a>.</p>
+      <p>Pick a lineup that includes every seat at the table. Comparing other options too? See <a href="/vs-skribbl/">CouchLobby vs Skribbl.io</a> or <a href="/vs-jackbox/">CouchLobby vs Jackbox</a>.</p>
       ${actions}
       <p class="card-meta disclosure">CouchLobby publishes this independent comparison focused specifically on Gartic Phone (not other Gartic products). Gartic Phone and Gartic are trademarks of their respective owners (Onrizon), used here only to identify the product being compared (nominative fair use). CouchLobby is not affiliated with, sponsored by, or endorsed by Gartic Phone or Onrizon.</p>
     </article></main>`;

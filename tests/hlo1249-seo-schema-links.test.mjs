@@ -254,10 +254,10 @@ test('all 26 target collection & guide pages (and all 263 sitemap pages) have >=
   assert.deepEqual(singleOrZero, [], `Found sitemap pages with < 2 inbound links: ${singleOrZero.join(', ')}`)
 })
 
-test('sitemap.xml has 100% lastmod coverage (263/263) and redundant public/indexnow-key.txt is removed', async () => {
+test('sitemap.xml has 100% lastmod coverage (264/264) and redundant public/indexnow-key.txt is removed', async () => {
   const xml = await (await load('/sitemap.xml')).text()
   const entries = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)]
-  assert.equal(entries.length, 263, `Expected 263 sitemap entries, got ${entries.length}`)
+  assert.equal(entries.length, 264, `Expected 264 sitemap entries, got ${entries.length}`)
   let withLastmod = 0
   for (const [, block] of entries) {
     const match = block.match(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/)

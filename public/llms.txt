@@ -12,6 +12,7 @@
 - [Party Game Room Capacity Planner](https://couchlobby.com/game-night-room-planner/): Calculate free split rooms (up to 16 active players per room) vs optional $4.99 72-hour Weekend Party Pass single rooms (17–32 players) across all 100 CouchLobby games.
 - [Tournament Bracket Generator](https://couchlobby.com/bracket-generator/): Build 4, 8, 16, or 32-team single-elimination brackets in your browser with seed shuffling, URL sharing, and PNG/text export.
 - [CouchLobby vs Gartic Phone](https://couchlobby.com/vs-gartic-phone/): Compare Gartic Phone with CouchLobby’s free drawing rounds (Sketch Relay, Quick Sketch), non-drawer pivots (Word Mole, Mind Dial), and one-phone pass-and-play.
+- [CouchLobby vs Skribbl.io](https://couchlobby.com/vs-skribbl/): Compare skribbl.io with CouchLobby’s Quick Sketch, Sketch Relay, Fake Stroke, Blind Canvas, and 95+ word and deduction games free for up to 16 players.
 - [Lucky Seven](https://couchlobby.com/lucky-seven): A 2–8 player card game lasting about 5–10 minutes. See the [rules](https://couchlobby.com/lucky-seven/rules) for turn and scoring details.
 
 ## Games for calls and larger groups
