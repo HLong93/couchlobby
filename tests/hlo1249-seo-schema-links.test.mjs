@@ -188,7 +188,7 @@ test('high-intent routing: /bracket-board above-the-fold CTA -> /bracket-generat
   assert.ok(miniRulesHtml.includes('href="/guides/daily-brain-puzzles-hub"'))
 })
 
-test('all 26 target collection & guide pages (and all 263 sitemap pages) have >= 2 static BFS inbound links', async () => {
+test('all 26 target collection & guide pages (and all 264 sitemap pages) have >= 2 static BFS inbound links', async () => {
   const target26 = [
     '/collections/two-player-games',
     '/collections/discord-games',
