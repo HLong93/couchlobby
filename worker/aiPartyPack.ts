@@ -3,6 +3,16 @@
 // OpenAI-compatible LLM integration and a rich deterministic parlor-engine fallback.
 
 export type PartyTone = "cozy-pg" | "playful" | "roast-pg";
+export type PartyLocale = "en" | "es" | "pt-BR";
+
+export function normalizePartyLocale(raw: unknown): PartyLocale {
+  if (typeof raw !== "string") return "en";
+  const cleaned = raw.trim().toLowerCase().replace(/_/g, "-");
+  if (!cleaned) return "en";
+  if (cleaned === "es" || cleaned.startsWith("es-")) return "es";
+  if (cleaned === "pt" || cleaned.startsWith("pt-")) return "pt-BR";
+  return "en";
+}
 
 export interface AiPartyPackEnv {
   AI_API_KEY?: string;
@@ -19,6 +29,7 @@ export interface PartyPackInput {
   insideJokes: string[];
   playerCount: number;
   tone: PartyTone;
+  locale?: PartyLocale;
 }
 
 export interface TriviaCard {
@@ -82,6 +93,7 @@ export interface LiveRoomCards {
 export interface AiPartyPackSuccess {
   ok: true;
   mode: "ai" | "deterministic";
+  locale: PartyLocale;
   generatedAt: string;
   inputEcho: PartyPackInput;
   pack: PartyPack;
@@ -119,18 +131,43 @@ const PII_RULES = ([
   pattern, replacement, all: new RegExp(pattern.source, pattern.flags + "g"),
 }));
 
-// PG-safe content filter with strict word boundaries to avoid false positives
+// PG-safe content filter with strict word boundaries to avoid false positives (EN + ES + PT-BR)
 const UNSAFE_WORDS_PATTERN =
-  /\b(?:(?:mother)?fuck(?:ing|ed|er|s)?|(?:bull|dip|horse)?shit(?:ty|ting|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:head|s)?|cock(?:sucker)?|pussy|whore(?:s)?|slut(?:s)?|porn(?:o|ography)?|nude(?:s)?|nsfw|fetish|bdsm|hentai|cocaine|heroin|methamphetamine|fentanyl|suicide|kill\s+yourself|self[\s-]?harm|rape|molest|nazi|hitler|faggot|retard(?:ed)?|nigger|chink|kike|spic)\b/i;
+  /\b(?:(?:mother)?fuck(?:ing|ed|er|s)?|(?:bull|dip|horse)?shit(?:ty|ting|s)?|bitch(?:es|ing)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dick(?:head|s)?|cock(?:sucker)?|pussy|whore(?:s)?|slut(?:s)?|porn(?:o|ography)?|nude(?:s)?|nsfw|fetish|bdsm|hentai|cocaine|heroin|methamphetamine|fentanyl|suicide|kill\s+yourself|self[\s-]?harm|rape|molest|nazi|hitler|faggot|retard(?:ed)?|nigger|chink|kike|spic|puta(?:s|zo)?|puto(?:s)?|pendej(?:o|a|os|as)|cabr[oó]n(?:es|a|as)?|chinga(?:r|da|do|dos)?|verga(?:s)?|coj[oó]n(?:es)?|joder|mierda(?:s)?|maric[oó]n(?:es)?|culero(?:s)?|zorra(?:s)?|suicidio|violaci[oó]n|porra|caralho|buceta|foder|foda-se|fodido(?:s)?|arrombado(?:s)?|desgra[çc]ado(?:s)?|viado(?:s)?|vagabunda(?:s)?|filho\s+da\s+puta|suic[ií]dio|estupro)\b/i;
 
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 const VERDICT_ARROW_RE = /\s*<[-=]>\s*/g;
 const HTML_TAG_RE = /<[^>]*>/g;
 const MULTI_SPACE_RE = /\s+/g;
 
-// Anti-cliché guard: reject LLM packs containing generic AI filler words
+// Anti-cliché guard: reject LLM packs containing generic AI filler words (EN + ES + PT-BR)
 const BANNED_AI_CLICHES_RE =
   /\b(?:delve|tapestry|vibrant|embark|elevate|seamless(?:ly)?|unlock\s+the\s+power|revolutionize|game-changer|testament|symphony|unleash|streamline|synergy|in\s+today'?s\s+fast-paced)\b/i;
+
+const BANNED_ES_PT_CLICHES_RE =
+  /\b(?:sumergirse|revolucionar|sin\s+fisuras|desbloquear\s+el\s+poder|tapiz|elevar\s+tu\s+experiencia|mergulhar\s+na\s+tape[çc]aria|desbloquear\s+o\s+poder|perfeitamente\s+integrado|elevar\s+sua\s+experi[êe]ncia)\b/i;
+
+// Strictly block Iberian vosotros forms when generating neutral Latin American Spanish packs
+const ES_VOSOTROS_RE =
+  /\b(?:vosotros|vosotras|vuestro|vuestra|vuestros|vuestras|conectad|probad|poned|dejad|echad|comprobad|abrid|elegid|pulsad|cont[eé]is|revisad|vais|sois|ten[eé]is|pod[eé]is|quer[eé]is|hac[eé]is|habl[aá]is|jug[aá]is)\b/i;
+
+const EN_STOPWORD_LEAK_RE =
+  /\b(?:the|and|with|your|for|that|this|from|have|what|who|when|which|about|into|their|would|should|everyone|tonight|without|before|after)\b/gi;
+
+export function hasEnglishLeakage(pack: PartyPack, locale: PartyLocale): boolean {
+  if (locale === "en") return false;
+  const toastHits = (pack.barnabyToast.match(EN_STOPWORD_LEAK_RE) || []).length;
+  if (toastHits >= 3) return true;
+  const sample = [
+    pack.barnabyToast,
+    pack.pacingNote,
+    pack.rounds.trivia[0]?.question || "",
+    pack.rounds.splitDilemma[0]?.prompt || "",
+    pack.rounds.hotTakeCourt[0]?.motion || "",
+  ].join(" ");
+  const totalHits = (sample.match(EN_STOPWORD_LEAK_RE) || []).length;
+  return totalHits >= 5;
+}
 
 const BASE_HEADERS: Record<string, string> = {
   "content-type": "application/json; charset=utf-8",
@@ -294,7 +331,18 @@ export function sanitizeAndValidateInput(
     };
   }
 
-  let groupVibe = "Lively Living Room";
+  const hasExplicitLocale = obj.locale !== undefined && obj.locale !== null;
+  if (hasExplicitLocale && typeof obj.locale !== "string") {
+    return { ok: false, status: 400, code: "INVALID_LOCALE", error: "Locale must be a language code such as en, es, or pt-BR." };
+  }
+  const normalizedLocale = normalizePartyLocale(obj.locale);
+
+  let groupVibe =
+    normalizedLocale === "es"
+      ? "Grupo de Amigos"
+      : normalizedLocale === "pt-BR"
+        ? "Turma Animada"
+        : "Lively Living Room";
   if (obj.groupVibe !== undefined) {
     if (typeof obj.groupVibe !== "string") {
       return { ok: false, status: 400, code: "INVALID_VIBE", error: "Group vibe must be text." };
@@ -397,15 +445,20 @@ export function sanitizeAndValidateInput(
     };
   }
 
+  const input: PartyPackInput = {
+    occasion,
+    groupVibe,
+    insideJokes,
+    playerCount: rawCount,
+    tone: rawTone as PartyTone,
+  };
+  if (hasExplicitLocale) {
+    input.locale = normalizedLocale;
+  }
+
   return {
     ok: true,
-    input: {
-      occasion,
-      groupVibe,
-      insideJokes,
-      playerCount: rawCount,
-      tone: rawTone as PartyTone,
-    },
+    input,
   };
 }
 
@@ -505,7 +558,474 @@ function quoteMoment(moment: string): string {
   return `"${trimmed}"`;
 }
 
+function defaultMomentsForLocale(occasion: string, groupVibe: string, locale: PartyLocale): string[] {
+  if (locale === "es") {
+    const combined = `${occasion} ${groupVibe}`.toLowerCase();
+    if (/zoom|meet|teams|remot|oficin|equip|trabaj|viernes|sprint|onboarding/.test(combined)) {
+      return [
+        "hablar apasionadamente con el micrófono apagado",
+        "la pregunta rápida a las 4:58 p. m.",
+        "compartir la pestaña equivocada en pantalla",
+        "perseguir el cursor en el documento compartido",
+        "el tercer café antes del mediodía",
+      ];
+    }
+    if (/cumple|fiesta|terraza|aniversario|pastel|torta/.test(combined)) {
+      return [
+        "el rescate heroico del pastel",
+        "llegar tarde pero con café helado",
+        "tomar el control de la música a medianoche",
+        "la foto grupal que nadie coordinó",
+        "decir que todavía es temprano a la 1 a. m.",
+      ];
+    }
+    if (/famili|navidad|cena|viaje|primos|sobremesa|celular/.test(combined)) {
+      return [
+        "pelear por el último pan calientito",
+        "repetir la misma anécdota de hace diez años",
+        "tomar la salida equivocada en la carretera",
+        "discutir las reglas oficiales del juego",
+        "desaparecer justo cuando toca lavar los platos",
+      ];
+    }
+    return [
+      "el asalto legendario a la mesa de botanas",
+      "convertir una ronda tranquila en final de mundial",
+      "el chat grupal que nunca duerme",
+      "pedir siempre un desempate más",
+      "el discurso dramático de victoria",
+    ];
+  }
+  if (locale === "pt-BR") {
+    const combined = `${occasion} ${groupVibe}`.toLowerCase();
+    if (/zoom|meet|teams|remot|equip|time|trabalh|sexta|sprint|onboarding|happy\s*hour/.test(combined)) {
+      return [
+        "falar com empolgação no mudo",
+        "a perguntinha rápida às 17h58",
+        "compartilhar a aba errada na call",
+        "reunião que podia ter sido um áudio curto",
+        "o terceiro café antes do almoço",
+      ];
+    }
+    if (/anivers[aá]rio|festa|bolo|churrasco|balada/.test(combined)) {
+      return [
+        "o churrasco que atrasou duas horas",
+        "chegar atrasado segurando café gelado",
+        "trocar a música no meio do refrão",
+        "a foto em grupo que ninguém olhou para a câmera",
+        "dizer que ainda está cedo à 1h da manhã",
+      ];
+    }
+    if (/fam[ií]lia|natal|viagem|primos|estrada|celular|roda/.test(combined)) {
+      return [
+        "disputar o último pão de alho",
+        "contar pela décima vez a mesma história antiga",
+        "errar a saída da estrada no GPS",
+        "inventar regra nova no meio da partida",
+        "sumir bem na hora de lavar a louça",
+      ];
+    }
+    return [
+      "o ataque relâmpago à mesa de petiscos",
+      "transformar rodada leve em final de campeonato",
+      "o grupo de mensagens que nunca dorme",
+      "pedir sempre só mais um desempate",
+      "o discurso dramático de campeão da sala",
+    ];
+  }
+  return defaultMomentsForOccasion(occasion, groupVibe);
+}
+
+function generateDeterministicPartyPackEs(input: PartyPackInput): PartyPack {
+  const seed = hashSeed(
+    `es|${input.occasion}|${input.groupVibe}|${input.insideJokes.join("|")}|${input.playerCount}|${input.tone}`
+  );
+  const fallbackMoments = defaultMomentsForLocale(input.occasion, input.groupVibe, "es");
+  const moments: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    moments.push(input.insideJokes.length > 0 ? input.insideJokes[i % input.insideJokes.length] : fallbackMoments[i]);
+  }
+  const m0 = quoteMoment(moments[0]);
+  const m1 = quoteMoment(moments[1]);
+  const m2 = quoteMoment(moments[2]);
+  const m3 = quoteMoment(moments[3]);
+  const m4 = quoteMoment(moments[4]);
+
+  const toneProfile = {
+    "cozy-pg": {
+      titlePrefix: pick(["Edición Especial:", "Velada en la Sala:", "Crónica del Grupo:"], seed, 1),
+      toastOpen: `¡Salud por ${input.occasion}! Barnaby encendió las luces para ${input.playerCount} personas geniales: risas sanas, cero dramas y mucho cariño por ${m0}.`,
+      gavelLabel: "Aplauso cálido ↔ Medalla de honor",
+      verdictLow: "Perdonado con postre incluido",
+      verdictHigh: "Inmortalizado en la historia del grupo",
+    },
+    playful: {
+      titlePrefix: pick(["Función Estelar:", "Remix de la Sala:", "Noche en Vivo:"], seed, 2),
+      toastOpen: `¡Bienvenidos a ${input.occasion}! Con ${input.playerCount} personas listas y el expediente de ${m0} todavía abierto, Barnaby pronostica carcajadas antes de la tercera carta.`,
+      gavelLabel: "Risa cómplice ↔ Ovación en el sofá",
+      verdictLow: "Absuelto con sonrisa pícara",
+      verdictHigh: "Culpable — se exige repetición",
+    },
+    "roast-pg": {
+      titlePrefix: pick(["Tribunal de Comedia:", "Juicio Amistoso:", "Expediente Secreto:"], seed, 3),
+      toastOpen: `Tomen asiento para ${input.occasion}. Barnaby revisó los archivos sobre ${m0} y ${m1}: este tribunal de ${input.playerCount} personas es 100% familiar, filoso y jurado a decir la verdad graciosa.`,
+      gavelLabel: "Ceja levantada ↔ Martillazo épico",
+      verdictLow: "Caso cerrado por puro carisma",
+      verdictHigh: "Culpable — sirve la siguiente ronda",
+    },
+  }[input.tone];
+
+  const pacingNote =
+    input.playerCount <= 4
+      ? `Ritmo íntimo para ${input.playerCount} personas: pasen un solo celular o lean en voz alta con 20 segundos por réplica (~12 min).`
+      : input.playerCount <= 10
+        ? `Ritmo clásico de sala para ${input.playerCount} jugadores: proyecta en la tele, cuenten 3-2-1 para votar a la vez y dejen defender cada moción (~18 min).`
+        : `Ritmo de grupo grande (${input.playerCount} personas): dividan la sala en dos bandos y hagan votaciones relámpago de 10 segundos en cada dilema (~20 min).`;
+
+  const triviaSpecs: Array<{ question: string; correct: string; decoys: [string, string, string]; barnabyQuip: string }> = [
+    {
+      question: `En la leyenda oficial de ${input.occasion}, ¿qué pasa al segundo de mencionar ${m0}?`,
+      correct: `Al menos dos personas gritan «¡Eso NO pasó así!» al mismo tiempo`,
+      decoys: [
+        `Un minuto solemne de silencio respetuoso`,
+        `Alguien saca una línea del tiempo impresa y plastificada`,
+        `Todos cambian de tema al pronóstico del clima`,
+      ],
+      barnabyQuip: `Archivo de Barnaby: la historia de ${m0} crece un 15% más dramática cada vez que ${input.groupVibe} la cuenta.`,
+    },
+    {
+      question: `Si ${input.groupVibe} publicara un manual de emergencia para ${input.occasion}, ¿en qué capítulo entraría ${m1}?`,
+      correct: `Capítulo 1: «Juramos que estaba planeado (y otros cuentos)»`,
+      decoys: [
+        `Apéndice Z: «Detalles menores que nadie recuerda»`,
+        `Capítulo 9: «Cómo fingir que todo salió puntual»`,
+        `Prólogo: «Culpar al Wi-Fi con una sonrisa tranquila»`,
+      ],
+      barnabyQuip: `Nota del anfitrión: quien se rió primero con ${m1} debe contar la versión sin censura.`,
+    },
+    {
+      question: `Un estudio compra los derechos de ${input.occasion} con ${m2} como escena clave. ¿Qué género estrenan?`,
+      correct: `Una comedia caótica donde nadie recuerda quién tuvo la idea original`,
+      decoys: [
+        `Un documental minimalista en silencio de cuatro horas`,
+        `Un thriller legal con narrador demasiado serio`,
+        `Un musical con tres cambios de vestuario improvisados`,
+      ],
+      barnabyQuip: `La crítica le dio a ${m2} diez estrellas en improvisación y cero en puntualidad.`,
+    },
+    {
+      question: `Con ${input.playerCount} invitados celebrando ${input.occasion}, ¿cómo arrancas un debate de 10 minutos sobre ${m3}?`,
+      correct: `Preguntando: «Con honestidad, ¿quién estaba realmente a cargo?»`,
+      decoys: [
+        `Susurrando la frase y caminando lento hacia la comida`,
+        `Regalando una estrellita a quien recuerde la fecha exacta`,
+        `Leyendo en voz alta los mensajes del chat de aquella semana`,
+      ],
+      barnabyQuip: `Consejo de Barnaby: ten las botanas cerca antes de abrir el historial de ${m3}.`,
+    },
+    {
+      question: `En la premiación final de ${input.occasion}, ¿qué trofeo entra a la cápsula del tiempo junto a ${m4}?`,
+      correct: `Una placa dorada: «Contra todo pronóstico, nuestra historia favorita»`,
+      decoys: [
+        `Un diploma que dice «Técnicamente no rompimos ninguna regla»`,
+        `Un cupón oficial válido por una revancha sin excusas`,
+        `Una captura enmarcada de la mejor cara de sorpresa de la noche`,
+      ],
+      barnabyQuip: `Cinco cartas completas: la crónica de ${input.occasion} ya está lista para Dilema Dividido.`,
+    },
+  ];
+
+  const trivia: TriviaCard[] = triviaSpecs.map((spec, idx) => {
+    const { options, answerIndex } = rotateOptions(spec.correct, spec.decoys, seed, idx);
+    return {
+      question: cleanText(spec.question, 220),
+      options: [cleanText(options[0], 130), cleanText(options[1], 130), cleanText(options[2], 130), cleanText(options[3], 130)],
+      answerIndex,
+      barnabyQuip: cleanText(spec.barnabyQuip, 210),
+    };
+  });
+
+  const splitDilemma: SplitDilemmaCard[] = [
+    {
+      prompt: `En ${input.occasion}, Barnaby te presta una máquina del tiempo solo para ${m0}. ¿Qué elige la mesa?`,
+      optionA: `Repetir ${m0} en cámara lenta con narración deportiva en vivo`,
+      optionB: `Borrar ${m0} para siempre, pero perder el mejor chiste del grupo`,
+      tableTwist: `Giro: si la votación queda empatada por 1 voto, la persona más callada decide el desempate.`,
+    },
+    {
+      prompt: `Para definir el título de la noche en ${input.groupVibe}, elijan la regla obligatoria de la próxima hora:`,
+      optionA: `Cada brindis tiene que mencionar ${m1} con tono dramático`,
+      optionB: `Nadie puede nombrar ${m1}; quien se equivoque hace un baile de 5 segundos`,
+      tableTwist: `Giro: quienes queden en minoría inventan el lema oficial de esta reunión en 10 segundos.`,
+    },
+    {
+      prompt: `Si organizan la segunda parte de ${input.occasion} el próximo año, ¿qué mejora gana el voto?`,
+      optionA: `Hacer portavasos conmemorativos dedicados a ${m2}`,
+      optionB: `Presentar a cada invitado en la puerta recordando su rol en ${m2}`,
+      tableTwist: `Giro: miren alrededor — quien sonría más al votar elige al siguiente moderador.`,
+    },
+    {
+      prompt: `Una revista local le pide a ${input.groupVibe} una frase sincera sobre ${m3}. ¿Qué titular publican?`,
+      optionA: `«Lo volveríamos a hacer igual, solo con mejores botanas»`,
+      optionB: `«Sin comentarios, pero la pasamos increíble»`,
+      tableTwist: `Giro: una persona de la Opción A y otra de la Opción B tienen 15 segundos para defender su titular.`,
+    },
+    {
+      prompt: `Apuesta final para los ${input.playerCount} jugadores: cierren la leyenda de ${m4} hoy mismo.`,
+      optionA: `Dar la Medalla del Búho a quien sobrevivió a ${m4} sin perder la calma`,
+      optionB: `Convertir ${m4} en el tema oficial de desempate en futuras reuniones`,
+      tableTwist: `Giro: ¿votación unánime? Todo el grupo se lleva doble gloria para la ronda final.`,
+    },
+  ].map(card => ({
+    prompt: cleanText(card.prompt, 220),
+    optionA: cleanText(card.optionA, 150),
+    optionB: cleanText(card.optionB, 150),
+    tableTwist: cleanText(card.tableTwist, 200),
+  }));
+
+  const hotTakeCourt: HotTakeCourtCard[] = [
+    {
+      motion: `Orden en la sala: ${m0} fue en realidad el momento que volvió inolvidable ${input.occasion}.`,
+      defenseBrief: `Sin ${m0}, la noche habría sido demasiado ordenada. El caos sano crea las mejores historias.`,
+      prosecutionCurveball: `Objeción: medio grupo envejeció tres años durante los primeros cinco minutos de ${m0}.`,
+      verdictScale: `Veredicto: ${toneProfile.verdictLow} ↔ ${toneProfile.verdictHigh}`,
+    },
+    {
+      motion: `Ley de botanas: quien en ${input.groupVibe} vuelva a sacar ${m1} después de medianoche invita el postre.`,
+      defenseBrief: `Una regla justa protege la paz del grupo y asegura comida rica antes del cierre.`,
+      prosecutionCurveball: `Protesto: ${m1} ya es patrimonio público del grupo y no se puede censurar con postres.`,
+      verdictScale: `Veredicto: ${toneProfile.gavelLabel}`,
+    },
+    {
+      motion: `¿La mente maestra detrás de ${m2} merece asiento VIP durante el resto de ${input.occasion}?`,
+      defenseBrief: `Improvisar bajo presión con tanta seguridad merece el mejor lugar del sofá y control de la música.`,
+      prosecutionCurveball: `Momento: ¿de verdad fue improvisación brillante o pura suerte con cara de póquer?`,
+      verdictScale: `Veredicto: Aprobación tibia ↔ Realeza de la sala`,
+    },
+    {
+      motion: `Se declara cerrado el archivo: ${m3} queda oficialmente retirado como excusa a partir de mañana.`,
+      defenseBrief: `Temporada nueva, historias nuevas: un grupo así necesita espacio para anécdotas frescas.`,
+      prosecutionCurveball: `Prueba B: si retiramos ${m3}, perdemos la mitad de nuestros mejores remates.`,
+      verdictScale: `Veredicto: Libertad condicional ↔ Enmarcado en la pared`,
+    },
+    {
+      motion: `Fallo final: este jurado de ${input.playerCount} personas confirma que ${input.occasion} ya superó a ${m4}.`,
+      defenseBrief: `Solo miren el ambiente: excelente compañía, buenas risas y cero desvíos desastrosos por ahora.`,
+      prosecutionCurveball: `Última pregunta: la noche todavía no termina, ¿cuánto falta para que nazca una leyenda nueva?`,
+      verdictScale: `Veredicto: Piden recuento ↔ Noche histórica unánime`,
+    },
+  ].map(card => ({
+    motion: cleanText(card.motion, 220),
+    defenseBrief: cleanText(card.defenseBrief, 200),
+    prosecutionCurveball: cleanText(card.prosecutionCurveball, 200),
+    verdictScale: cleanText(card.verdictScale, 140),
+  }));
+
+  return {
+    packTitle: cleanText(`${toneProfile.titlePrefix} ${input.occasion}`, 110),
+    barnabyToast: cleanText(toneProfile.toastOpen, 280),
+    pacingNote: cleanText(pacingNote, 220),
+    rounds: { trivia, splitDilemma, hotTakeCourt },
+  };
+}
+
+function generateDeterministicPartyPackPtBr(input: PartyPackInput): PartyPack {
+  const seed = hashSeed(
+    `pt-BR|${input.occasion}|${input.groupVibe}|${input.insideJokes.join("|")}|${input.playerCount}|${input.tone}`
+  );
+  const fallbackMoments = defaultMomentsForLocale(input.occasion, input.groupVibe, "pt-BR");
+  const moments: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    moments.push(input.insideJokes.length > 0 ? input.insideJokes[i % input.insideJokes.length] : fallbackMoments[i]);
+  }
+  const m0 = quoteMoment(moments[0]);
+  const m1 = quoteMoment(moments[1]);
+  const m2 = quoteMoment(moments[2]);
+  const m3 = quoteMoment(moments[3]);
+  const m4 = quoteMoment(moments[4]);
+
+  const toneProfile = {
+    "cozy-pg": {
+      titlePrefix: pick(["Edição Especial:", "Noite na Sala:", "Crônica da Turma:"], seed, 1),
+      toastOpen: `Brinde levantado para ${input.occasion}! Barnaby acendeu as luzes para ${input.playerCount} pessoas queridas: risada leve, zero climão e muito carinho por ${m0}.`,
+      gavelLabel: "Aplauso caloroso ↔ Medalha de ouro",
+      verdictLow: "Perdoado com sobremesa na mesa",
+      verdictHigh: "Eternizado no mural da turma",
+    },
+    playful: {
+      titlePrefix: pick(["Edição Resenha:", "Remix da Sala:", "Noite ao Vivo:"], seed, 2),
+      toastOpen: `Bem-vindos a ${input.occasion}! Com ${input.playerCount} pessoas afiadas na roda e o caso de ${m0} ainda rendendo história, Barnaby prevê caos divertido antes da terceira carta.`,
+      gavelLabel: "Risada cúmplice ↔ Aplauso de pé",
+      verdictLow: "Absolvido com sorriso maroto",
+      verdictHigh: "Culpado — merece bis na hora",
+    },
+    "roast-pg": {
+      titlePrefix: pick(["Tribunal da Zoeira:", "Julgamento Amigável:", "Dossiê da Turma:"], seed, 3),
+      toastOpen: `Sentem-se para ${input.occasion}. Barnaby puxou os arquivos de ${m0} e ${m1}: este tribunal com ${input.playerCount} pessoas é 100% família, afiado e jurado a contar a verdade engraçada.`,
+      gavelLabel: "Olhar desconfiado ↔ Martelada máxima",
+      verdictLow: "Processo arquivado por puro carisma",
+      verdictHigh: "Culpado — serve a próxima rodada",
+    },
+  }[input.tone];
+
+  const pacingNote =
+    input.playerCount <= 4
+      ? `Ritmo de roda pequena (${input.playerCount} pessoas): passem um só celular ou leiam em voz alta com 20 segundos por resposta (~12 min).`
+      : input.playerCount <= 10
+        ? `Ritmo clássico de sofá para ${input.playerCount} jogadores: coloquem na TV, contem 3-2-1 para votar juntos e defendam cada polêmica (~18 min).`
+        : `Ritmo de turma grande (${input.playerCount} pessoas): dividam a sala em dois lados e façam votações rápidas de 10 segundos em cada dilema (~20 min).`;
+
+  const triviaSpecs: Array<{ question: string; correct: string; decoys: [string, string, string]; barnabyQuip: string }> = [
+    {
+      question: `Na história oficial de ${input.occasion}, o que acontece no segundo em que alguém cita ${m0}?`,
+      correct: `Pelo menos duas pessoas gritam «Não foi bem assim!» ao mesmo tempo`,
+      decoys: [
+        `Um minuto solene de silêncio absoluto na sala`,
+        `Alguém puxa uma linha do tempo plastificada no bolso`,
+        `Todo mundo muda de assunto para a previsão do tempo`,
+      ],
+      barnabyQuip: `Registro do Barnaby: o relato de ${m0} fica 15% mais exagerado toda vez que ${input.groupVibe} conta de novo.`,
+    },
+    {
+      question: `Se ${input.groupVibe} lançasse um manual de sobrevivência para ${input.occasion}, qual capítulo falaria de ${m1}?`,
+      correct: `Capítulo 1: «Juramos que estava tudo planejado (e outras lendas)»`,
+      decoys: [
+        `Apêndice Z: «Detalhes que ninguém nunca menciona»`,
+        `Capítulo 9: «Como fingir que tudo seguiu o horário»`,
+        `Prefácio: «Coloque a culpa no Wi-Fi e sorria»`,
+      ],
+      barnabyQuip: `Recado do anfitrião: quem riu primeiro com ${m1} precisa contar os bastidores para a roda.`,
+    },
+    {
+      question: `Um estúdio compra os direitos de ${input.occasion} destacando ${m2}. Qual gênero aparece no cartaz?`,
+      correct: `Uma comédia agitada onde ninguém lembra quem teve o plano inicial`,
+      decoys: [
+        `Um documentário silencioso de quatro horas`,
+        `Um drama de tribunal com narrador excessivamente calmo`,
+        `Um musical com três trocas de figurino no improviso`,
+      ],
+      barnabyQuip: `A crítica deu nota 10 para ${m2} em entretenimento e nota zero em pontualidade.`,
+    },
+    {
+      question: `Com ${input.playerCount} convidados em ${input.occasion}, qual é o jeito mais rápido de abrir um debate de 10 minutos sobre ${m3}?`,
+      correct: `Perguntar: «Falando sério, quem estava no comando nessa hora?»`,
+      decoys: [
+        `Sussurrar o tema e caminhar devagar até a mesa de petiscos`,
+        `Dar uma estrelinha para quem acertar o dia exato`,
+        `Ler em voz alta os prints antigos do grupo daquela semana`,
+      ],
+      barnabyQuip: `Dica do Barnaby: garanta seu petisco antes de abrir os arquivos de ${m3}.`,
+    },
+    {
+      question: `Na premiação final de ${input.occasion}, que troféu entra na cápsula do tempo junto com ${m4}?`,
+      correct: `Uma placa dourada: «Contra todas as chances, nossa história favorita»`,
+      decoys: [
+        `Um certificado escrito «Tecnicamente dentro das regras»`,
+        `Um vale oficial para uma revanche sem desculpas`,
+        `Um quadro com a melhor reação de surpresa da sala`,
+      ],
+      barnabyQuip: `Cinco cartas fechadas: o dossiê de ${input.occasion} está aquecido para o Dilema Dividido.`,
+    },
+  ];
+
+  const trivia: TriviaCard[] = triviaSpecs.map((spec, idx) => {
+    const { options, answerIndex } = rotateOptions(spec.correct, spec.decoys, seed, idx);
+    return {
+      question: cleanText(spec.question, 220),
+      options: [cleanText(options[0], 130), cleanText(options[1], 130), cleanText(options[2], 130), cleanText(options[3], 130)],
+      answerIndex,
+      barnabyQuip: cleanText(spec.barnabyQuip, 210),
+    };
+  });
+
+  const splitDilemma: SplitDilemmaCard[] = [
+    {
+      prompt: `Em ${input.occasion}, Barnaby oferece uma máquina do tempo só para ${m0}. O que a turma escolhe?`,
+      optionA: `Rever ${m0} em câmera lenta com narração esportiva ao vivo`,
+      optionB: `Apagar ${m0} da memória, mas perder a melhor piada do grupo`,
+      tableTwist: `Virada: se der empate por 1 voto, a pessoa mais quieta da roda decide o placar.`,
+    },
+    {
+      prompt: `Para valer o troféu moral em ${input.groupVibe}, escolham a regra obrigatória da próxima hora:`,
+      optionA: `Todo brinde precisa citar ${m1} com emoção dramática`,
+      optionB: `Ninguém pode falar de ${m1}; quem escapar faz uma dancinha de 5 segundos`,
+      tableTwist: `Virada: o lado que perder a votação cria o slogan oficial da noite em 10 segundos.`,
+    },
+    {
+      prompt: `Na edição do ano que vem de ${input.occasion}, qual novidade recebe seu voto?`,
+      optionA: `Fazer porta-copos comemorativos homenageando ${m2}`,
+      optionB: `Anunciar na porta a participação de cada pessoa em ${m2}`,
+      tableTwist: `Virada: quem abrir o maior sorriso na votação escolhe quem lê a próxima carta.`,
+    },
+    {
+      prompt: `Um jornal local pede para ${input.groupVibe} uma frase honesta sobre ${m3}. Qual manchete vai para a capa?`,
+      optionA: `«Faríamos tudo de novo — só com mais petiscos na mesa»`,
+      optionB: `«Sem comentários, mas a resenha foi nota dez»`,
+      tableTwist: `Virada: um representante da Opção A e um da Opção B têm 15 segundos para defender sua capa.`,
+    },
+    {
+      prompt: `Aposta final para todos os ${input.playerCount} jogadores: encerrem a lenda de ${m4} de uma vez.`,
+      optionA: `Dar a Medalha da Coruja para quem encarou ${m4} sem perder a pose`,
+      optionB: `Transformar ${m4} no tema oficial de desempate das próximas noites`,
+      tableTwist: `Virada: votação unânime? A sala inteira ganha glória dobrada para o tribunal final.`,
+    },
+  ].map(card => ({
+    prompt: cleanText(card.prompt, 220),
+    optionA: cleanText(card.optionA, 150),
+    optionB: cleanText(card.optionB, 150),
+    tableTwist: cleanText(card.tableTwist, 200),
+  }));
+
+  const hotTakeCourt: HotTakeCourtCard[] = [
+    {
+      motion: `Ordem na sala: ${m0} foi na verdade o ponto alto que deixou ${input.occasion} inesquecível.`,
+      defenseBrief: `Sem ${m0}, o encontro teria sido comum demais. Um pouco de caos faz a resenha durar anos.`,
+      prosecutionCurveball: `Contestação: metade da turma perdeu cinco anos de calma nos primeiros minutos de ${m0}.`,
+      verdictScale: `Veredito: ${toneProfile.verdictLow} ↔ ${toneProfile.verdictHigh}`,
+    },
+    {
+      motion: `Lei da mesa: quem em ${input.groupVibe} puxar o assunto ${m1} depois da meia-noite paga a sobremesa.`,
+      defenseBrief: `Uma regra justa mantém a paz na sala e garante comida boa até o fim da noite.`,
+      prosecutionCurveball: `Protesto: ${m1} já virou patrimônio cultural da turma e não pode ser censurado.`,
+      verdictScale: `Veredito: ${toneProfile.gavelLabel}`,
+    },
+    {
+      motion: `A mente por trás de ${m2} merece lugar VIP no sofá pelo resto de ${input.occasion}?`,
+      defenseBrief: `Improvisar sob pressão com tanta confiança merece o melhor lugar e o controle da playlist.`,
+      prosecutionCurveball: `Espera aí: ${m2} foi genialidade pura ou só blefe confiante que deu certo por sorte?`,
+      verdictScale: `Veredito: Aceno educado ↔ Realeza da sala`,
+    },
+    {
+      motion: `Decreto oficial: ${m3} está aposentado como desculpa a partir de amanhã às 9h.`,
+      defenseBrief: `Nova temporada pede histórias novas! Essa turma merece espaço para novos clássicos.`,
+      prosecutionCurveball: `Prova B: se aposentarmos ${m3}, metade das nossas melhores piadas perde a graça na hora.`,
+      verdictScale: `Veredito: Aviso leve ↔ Emoldurado na parede`,
+    },
+    {
+      motion: `Sentença final: este júri de ${input.playerCount} pessoas concorda que ${input.occasion} já superou ${m4}.`,
+      defenseBrief: `Olhem em volta: ótima companhia, risadas sinceras e nenhum imprevisto grave até agora.`,
+      prosecutionCurveball: `Pergunta final ao júri: a noite ainda não acabou — qual a chance de nascer outra lenda hoje?`,
+      verdictScale: `Veredito: Pedem recontagem ↔ Noite lendária unânime`,
+    },
+  ].map(card => ({
+    motion: cleanText(card.motion, 220),
+    defenseBrief: cleanText(card.defenseBrief, 200),
+    prosecutionCurveball: cleanText(card.prosecutionCurveball, 200),
+    verdictScale: cleanText(card.verdictScale, 140),
+  }));
+
+  return {
+    packTitle: cleanText(`${toneProfile.titlePrefix} ${input.occasion}`, 110),
+    barnabyToast: cleanText(toneProfile.toastOpen, 280),
+    pacingNote: cleanText(pacingNote, 220),
+    rounds: { trivia, splitDilemma, hotTakeCourt },
+  };
+}
+
 export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack {
+  const locale = normalizePartyLocale(input.locale);
+  if (locale === "es") return generateDeterministicPartyPackEs(input);
+  if (locale === "pt-BR") return generateDeterministicPartyPackPtBr(input);
   const seed = hashSeed(
     `${input.occasion}|${input.groupVibe}|${input.insideJokes.join("|")}|${input.playerCount}|${input.tone}`
   );
@@ -731,7 +1251,7 @@ export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack
   };
 }
 
-function isSafeString(val: unknown, minLen: number, maxLen: number): string | null {
+function isSafeString(val: unknown, minLen: number, maxLen: number, locale: PartyLocale = "en"): string | null {
   let raw: string;
   if (typeof val === "string") {
     raw = val;
@@ -745,6 +1265,8 @@ function isSafeString(val: unknown, minLen: number, maxLen: number): string | nu
   // Cleaning or clipping can expose a new match. Discard the whole model pack if so.
   if (containsPii(cleaned) || containsUnsafeContent(cleaned)) return null;
   if (BANNED_AI_CLICHES_RE.test(cleaned)) return null;
+  if (locale !== "en" && BANNED_ES_PT_CLICHES_RE.test(cleaned)) return null;
+  if (locale === "es" && ES_VOSOTROS_RE.test(cleaned)) return null;
   return cleaned;
 }
 
@@ -766,17 +1288,29 @@ function shortWordLabel(raw: string, fallback: string, maxLen = 40): string {
 }
 
 export function buildLiveRoomCards(pack: PartyPack, input: PartyPackInput): LiveRoomCards {
-  const fallbackMoments = defaultMomentsForOccasion(input.occasion, input.groupVibe);
+  const locale = normalizePartyLocale(input.locale);
+  const fallbackMoments = defaultMomentsForLocale(input.occasion, input.groupVibe, locale);
   const moments: string[] = [];
   for (let i = 0; i < 5; i++) {
     moments.push(input.insideJokes.length > 0 ? input.insideJokes[i % input.insideJokes.length] : fallbackMoments[i]);
   }
-  const occShort = shortWordLabel(input.occasion, "Game Night", 32);
-  const vibeShort = shortWordLabel(input.groupVibe, "The Crew", 28);
+  const occShort = shortWordLabel(
+    input.occasion,
+    locale === "es" ? "Noche de Juegos" : locale === "pt-BR" ? "Noite de Jogos" : "Game Night",
+    32
+  );
+  const vibeShort = shortWordLabel(
+    input.groupVibe,
+    locale === "es" ? "El Grupo" : locale === "pt-BR" ? "A Turma" : "The Crew",
+    28
+  );
 
   const witPrompts = pack.rounds.trivia.slice(0, 5).map((card, i) => {
     const q = cleanText(card.question, 110);
-    return q || `Write the funniest excuse for ${quoteMoment(moments[i])} at ${occShort}.`;
+    if (q) return q;
+    if (locale === "es") return `Escribe la excusa más graciosa para ${quoteMoment(moments[i])} en ${occShort}.`;
+    if (locale === "pt-BR") return `Escreva a desculpa mais engraçada para ${quoteMoment(moments[i])} em ${occShort}.`;
+    return `Write the funniest excuse for ${quoteMoment(moments[i])} at ${occShort}.`;
   });
 
   const dilemmas: LiveRoomDilemma[] = pack.rounds.splitDilemma.slice(0, 5).map((card) => ({
@@ -786,6 +1320,156 @@ export function buildLiveRoomCards(pack: PartyPack, input: PartyPackInput): Live
   }));
 
   const hotTakes = pack.rounds.hotTakeCourt.slice(0, 5).map((card) => cleanText(card.motion, 140));
+
+  if (locale === "es") {
+    const mostLikely = [
+      `Más probable que mencione ${quoteMoment(moments[0])} antes de la comida`,
+      `Más probable que convierta ${occShort} en una final competitiva`,
+      `Más probable que defienda ${quoteMoment(moments[1])} como abogado en juicio`,
+      `Más probable que llegue tarde a ${occShort} con café helado`,
+      `Más probable que repita ${quoteMoment(moments[2])} esta misma noche`,
+    ].map((s) => cleanText(s, 120));
+
+    const wordPairs: LiveRoomWordPair[] = [
+      {
+        category: occShort,
+        majority: shortWordLabel(moments[0], "Leyenda del grupo", 36),
+        decoy: shortWordLabel(moments[1], "Giro inesperado", 36),
+        majClues: [`Un clásico de ${occShort}`, `Cada quien tiene su versión`, `Risa segura en la mesa`],
+        decClues: [`Ocurre el doble de rápido`, `Prima más caótica`, `Suele pasar tras las 9 p. m.`],
+      },
+      {
+        category: vibeShort,
+        majority: shortWordLabel(moments[2], "Chiste interno", 36),
+        decoy: shortWordLabel(moments[3], "Comodín", 36),
+        majClues: [`Energía pura de ${vibeShort}`, `Sigue vivo en el chat grupal`, `Todos captan la referencia`],
+        decClues: [`Siempre abre debate`, `Aparece justo a tiempo`, `Imposible no reírse`],
+      },
+      {
+        category: "Noche de Sala",
+        majority: "Discurso de Victoria",
+        decoy: "Ronda de Desempate",
+        majClues: [`Incluye pausa dramática`, `Mejor con botanas cerca`, `Orgullo del grupo asegurado`],
+        decClues: [`Duelo relámpago`, `Cambia el marcador`, `Nervios en el sofá`],
+      },
+      {
+        category: "Hábitos de Mesa",
+        majority: "Asalto a Botanas",
+        decoy: "Cambio de Canción",
+        majClues: [`Pasa entre rondas`, `Misión silenciosa a la cocina`, `Plato vacío misterioso`],
+        decClues: [`¿Quién cambió la música?`, `Coro nostálgico sorpresa`, `Guerra por la playlist`],
+      },
+      {
+        category: "Roles del Grupo",
+        majority: "Juez de Reglas",
+        decoy: "Maestro del Blef",
+        majClues: [`Lee la letra chica`, `Cuida cada punto`, `Ama las aclaraciones`],
+        decClues: [`Cero dudas`, `Cara de póquer`, `Convence a toda la mesa`],
+      },
+    ];
+
+    const drawWords = [
+      ...moments.map((m) => shortWordLabel(m, "Trofeo de Fiesta", 32)),
+      "Martillo Dorado",
+      "Corona del Sofá",
+      "Botana Nocturna",
+    ].slice(0, 8);
+
+    const categories = [
+      `Frases que se oyen en ${occShort}`,
+      `Excusas para ${shortWordLabel(moments[0], "llegar tarde", 28)}`,
+      `Botanas dignas de ${vibeShort}`,
+      `Premios que daría Barnaby`,
+      `Canciones que levantan la fiesta`,
+    ].map((c) => cleanText(c, 64));
+
+    return {
+      deckName: cleanText(pack.packTitle, 64),
+      tone: input.tone,
+      witPrompts,
+      dilemmas,
+      hotTakes,
+      mostLikely,
+      wordPairs,
+      drawWords,
+      categories,
+    };
+  }
+
+  if (locale === "pt-BR") {
+    const mostLikely = [
+      `Mais provável de puxar ${quoteMoment(moments[0])} antes dos petiscos`,
+      `Mais provável de transformar ${occShort} em final de campeonato`,
+      `Mais provável de defender ${quoteMoment(moments[1])} como advogado`,
+      `Mais provável de chegar atrasado a ${occShort} com café gelado`,
+      `Mais provável de repetir ${quoteMoment(moments[2])} hoje mesmo`,
+    ].map((s) => cleanText(s, 120));
+
+    const wordPairs: LiveRoomWordPair[] = [
+      {
+        category: occShort,
+        majority: shortWordLabel(moments[0], "Lenda da turma", 36),
+        decoy: shortWordLabel(moments[1], "Reviravolta", 36),
+        majClues: [`Clássico de ${occShort}`, `Cada pessoa tem uma versão`, `Risada garantida na roda`],
+        decClues: [`Acontece bem mais rápido`, `Versão mais caótica`, `Costuma rolar depois das 21h`],
+      },
+      {
+        category: vibeShort,
+        majority: shortWordLabel(moments[2], "Piada interna", 36),
+        decoy: shortWordLabel(moments[3], "Carta surpresa", 36),
+        majClues: [`Energia total de ${vibeShort}`, `Sempre volta no grupo`, `Dispensa explicação`],
+        decClues: [`Sempre gera debate`, `Chega na hora certa`, `Impossível segurar o riso`],
+      },
+      {
+        category: "Noite na Sala",
+        majority: "Discurso de Campeão",
+        decoy: "Rodada de Desempate",
+        majClues: [`Pausa dramática incluída`, `Melhor com petisco na mão`, `Glória garantida na sala`],
+        decClues: [`Duelo relâmpago`, `Vira o placar`, `Coração acelerado no sofá`],
+      },
+      {
+        category: "Costumes da Roda",
+        majority: "Ataque aos Petiscos",
+        decoy: "Troca de Playlist",
+        majClues: [`Rola entre rodadas`, `Missão discreta na cozinha`, `Tigela vazia misteriosa`],
+        decClues: [`Quem mudou a música?`, `Refrão nostálgico surpresa`, `Disputa pelo som`],
+      },
+      {
+        category: "Perfis da Turma",
+        majority: "Fiscal de Regras",
+        decoy: "Rei do Blefe",
+        majClues: [`Lê cada detalhe`, `Defende cada ponto`, `Conhece o regulamento`],
+        decClues: [`Zero hesitação`, `Cara de paisagem`, `Convence a sala inteira`],
+      },
+    ];
+
+    const drawWords = [
+      ...moments.map((m) => shortWordLabel(m, "Troféu da Festa", 32)),
+      "Martelo Dourado",
+      "Coroa do Sofá",
+      "Lanche da Madrugada",
+    ].slice(0, 8);
+
+    const categories = [
+      `Coisas ouvidas em ${occShort}`,
+      `Desculpas para ${shortWordLabel(moments[0], "chegar atrasado", 28)}`,
+      `Petiscos dignos de ${vibeShort}`,
+      `Prêmios que o Barnaby daria`,
+      `Músicas que salvam a festa`,
+    ].map((c) => cleanText(c, 64));
+
+    return {
+      deckName: cleanText(pack.packTitle, 64),
+      tone: input.tone,
+      witPrompts,
+      dilemmas,
+      hotTakes,
+      mostLikely,
+      wordPairs,
+      drawWords,
+      categories,
+    };
+  }
 
   const mostLikely = [
     `Most likely to bring up ${quoteMoment(moments[0])} before the appetizers arrive`,
@@ -861,12 +1545,12 @@ export function buildLiveRoomCards(pack: PartyPack, input: PartyPackInput): Live
   };
 }
 
-export function validatePartyPack(raw: unknown): PartyPack | null {
+export function validatePartyPack(raw: unknown, locale: PartyLocale = "en"): PartyPack | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
-  const packTitle = isSafeString(obj.packTitle, 4, 110);
-  const barnabyToast = isSafeString(obj.barnabyToast, 12, 280);
-  const pacingNote = isSafeString(obj.pacingNote, 10, 220);
+  const packTitle = isSafeString(obj.packTitle, 4, 110, locale);
+  const barnabyToast = isSafeString(obj.barnabyToast, 12, 280, locale);
+  const pacingNote = isSafeString(obj.pacingNote, 10, 220, locale);
   if (!packTitle || !barnabyToast || !pacingNote) return null;
 
   const rounds = obj.rounds as Record<string, unknown> | undefined;
@@ -880,13 +1564,13 @@ export function validatePartyPack(raw: unknown): PartyPack | null {
   for (const item of rounds.trivia) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const card = item as Record<string, unknown>;
-    const question = isSafeString(card.question, 8, 220);
-    const barnabyQuip = isSafeString(card.barnabyQuip, 6, 210);
+    const question = isSafeString(card.question, 8, 220, locale);
+    const barnabyQuip = isSafeString(card.barnabyQuip, 6, 210, locale);
     if (!question || !barnabyQuip) return null;
     if (!Array.isArray(card.options) || card.options.length !== 4) return null;
     const opts: string[] = [];
     for (const o of card.options) {
-      const safeOpt = isSafeString(o, 2, 140);
+      const safeOpt = isSafeString(o, 2, 140, locale);
       if (!safeOpt) return null;
       opts.push(safeOpt);
     }
@@ -904,10 +1588,10 @@ export function validatePartyPack(raw: unknown): PartyPack | null {
   for (const item of rounds.splitDilemma) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const card = item as Record<string, unknown>;
-    const prompt = isSafeString(card.prompt, 8, 220);
-    const optionA = isSafeString(card.optionA, 3, 150);
-    const optionB = isSafeString(card.optionB, 3, 150);
-    const tableTwist = isSafeString(card.tableTwist, 6, 200);
+    const prompt = isSafeString(card.prompt, 8, 220, locale);
+    const optionA = isSafeString(card.optionA, 3, 150, locale);
+    const optionB = isSafeString(card.optionB, 3, 150, locale);
+    const tableTwist = isSafeString(card.tableTwist, 6, 200, locale);
     if (!prompt || !optionA || !optionB || !tableTwist) return null;
     splitDilemma.push({ prompt, optionA, optionB, tableTwist });
   }
@@ -916,20 +1600,22 @@ export function validatePartyPack(raw: unknown): PartyPack | null {
   for (const item of rounds.hotTakeCourt) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const card = item as Record<string, unknown>;
-    const motion = isSafeString(card.motion, 8, 220);
-    const defenseBrief = isSafeString(card.defenseBrief, 6, 200);
-    const prosecutionCurveball = isSafeString(card.prosecutionCurveball, 6, 200);
-    const verdictScale = isSafeString(card.verdictScale, 6, 140);
+    const motion = isSafeString(card.motion, 8, 220, locale);
+    const defenseBrief = isSafeString(card.defenseBrief, 6, 200, locale);
+    const prosecutionCurveball = isSafeString(card.prosecutionCurveball, 6, 200, locale);
+    const verdictScale = isSafeString(card.verdictScale, 6, 140, locale);
     if (!motion || !defenseBrief || !prosecutionCurveball || !verdictScale) return null;
     hotTakeCourt.push({ motion, defenseBrief, prosecutionCurveball, verdictScale });
   }
 
-  return {
+  const validatedPack: PartyPack = {
     packTitle,
     barnabyToast,
     pacingNote,
     rounds: { trivia, splitDilemma, hotTakeCourt },
   };
+  if (hasEnglishLeakage(validatedPack, locale)) return null;
+  return validatedPack;
 }
 
 function resolveLlmConfig(
@@ -961,7 +1647,36 @@ function resolveLlmConfig(
   return { apiKey, baseUrl, model, fallbackModel };
 }
 
+const SYSTEM_PROMPT_ES = [
+  "Eres Barnaby, el anfitrión cómico de CouchLobby. Escribe TODO el contenido natural en español latinoamericano neutro y cercano (usa tú y ustedes; PROHIBIDO usar vosotros o formas de España como conectad, abrid, elegid, móvil o portátil).",
+  "Devuelve UN solo objeto JSON minificado válido para un paquete de 15 cartas con las MISMAS claves JSON en inglés exactas. Cero bloques markdown ni texto extra.",
+  "PRESUPUESTO CONCISO (~20% MÁS ÁGIL PARA LEER EN VOZ ALTA):",
+  "- packTitle <=8 palabras; barnabyToast y pacingNote <=20 palabras cada uno.",
+  "- trivia: question <=15 palabras; 4 options de 3-7 palabras; answerIndex entero 0..3; barnabyQuip <=13 palabras.",
+  "- splitDilemma: prompt <=15 palabras; optionA y optionB <=10 palabras; tableTwist <=13 palabras.",
+  "- hotTakeCourt: motion <=15 palabras; defenseBrief y prosecutionCurveball <=13 palabras; verdictScale <=7 palabras usando ' ↔ ' o ' vs. ' (nunca '<->').",
+  "HUMOR AUTÉNTICO Y CERO INGLÉS EN VALORES:",
+  "- Integra los chistes internos con giros divertidos y variados; nunca repitas la misma frase de apertura en una ronda.",
+  "- Cero oraciones en inglés en los valores de texto. 100% PG familiar, cero PII, cero clichés de IA (sumergirse, revolucionar, sin fisuras, tapiz, desbloquear el poder).",
+  'EXACT JSON SHAPE: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
+].join("\n");
+
+const SYSTEM_PROMPT_PT_BR = [
+  "Você é Barnaby, o apresentador bem-humorado do CouchLobby. Escreva TODO o conteúdo natural em português do Brasil autêntico e leve (use você e vocês, clima natural de resenha/turma; PROIBIDO usar português de Portugal como telemóvel, ecrã ou descarregar).",
+  "Retorne UM único objeto JSON minificado válido para um pacote de 15 cartas mantendo EXATAMENTE as mesmas chaves JSON em inglês. Sem cercas markdown nem texto extra.",
+  "ORÇAMENTO CONCISO (~20% MAIS ÁGIL PARA LER EM VOZ ALTA):",
+  "- packTitle <=8 palavras; barnabyToast e pacingNote <=20 palavras cada.",
+  "- trivia: question <=15 palavras; 4 options de 3-7 palavras; answerIndex inteiro 0..3; barnabyQuip <=13 palavras.",
+  "- splitDilemma: prompt <=15 palavras; optionA e optionB <=10 palavras; tableTwist <=13 palavras.",
+  "- hotTakeCourt: motion <=15 palavras; defenseBrief e prosecutionCurveball <=13 palavras; verdictScale <=7 palavras usando ' ↔ ' ou ' vs. ' (nunca '<->').",
+  "HUMOR AUTÊNTICO E ZERO INGLÊS NOS VALORES:",
+  "- Transforme cada piada interna em contraste engraçado e variado; nunca repita a mesma abertura dentro da mesma rodada.",
+  "- Zero frases em inglês nos valores de texto. 100% PG família, zero PII, zero clichês de IA (mergulhar na tapeçaria, revolucionar, desbloquear o poder, perfeitamente integrado).",
+  'EXACT JSON SHAPE: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
+].join("\n");
+
 function buildLlmPrompts(input: PartyPackInput): { system: string; user: string } {
+  const locale = normalizePartyLocale(input.locale);
   const toneGuide =
     input.tone === "cozy-pg"
       ? "Cozy PG: warm, affectionate, celebratory, gentle humor, zero bite."
@@ -969,26 +1684,32 @@ function buildLlmPrompts(input: PartyPackInput): { system: string; user: string 
         ? "Friendly Roast (PG): sharp comedic banter, theatrical parlor courtroom flair, witty teasing — strictly PG and kind-hearted."
         : "Playful Chaos: lively living-room mischief, unexpected twists, high-laugh debate prompts, PG-safe.";
 
-  // KV-Cache friendly 100% static system prefix (concise comedy direction v2.1)
-  const system = [
-    "You are Barnaby, the sharp live-comedy writer and brass-owl host of CouchLobby's Grand Game Salon.",
-    "Output ONE valid minified JSON object for a 15-card party pack matching the exact schema. Zero markdown fences or extra text.",
-    "CONCISE CARD BUDGET (~20% TIGHTER, FAST READ-ALOUD):",
-    "- Keep every line punchy and brief: packTitle <=8 words; barnabyToast & pacingNote <=20 words each.",
-    "- trivia: question <=15 words; each of 4 options 3-7 words; answerIndex integer 0..3; barnabyQuip <=13 words.",
-    "- splitDilemma: prompt <=15 words; optionA & optionB <=10 words each; tableTwist <=13 words.",
-    "- hotTakeCourt: motion <=15 words; defenseBrief & prosecutionCurveball <=13 words each; verdictScale <=7 words using ' ↔ ' or ' vs. ' (never '<->').",
-    "COMEDY CRAFT (ANTI-TEMPLATE):",
-    "- Twist every inside-joke tag into a specific comedic contrast or absurd escalation; never use fill-in-the-blank stems.",
-    "- Vary openings across all 5 cards in EVERY round — never repeat an opening phrase twice in one round.",
-    "- Tailor pacing and banter to the player count (intimate sofa vs big crowd). Use plain strings for all text fields.",
-    "SAFETY & ANTI-CLICHE:",
-    "- 100% PG-safe, zero PII (no emails, phones, URLs, addresses).",
-    "- BANNED WORDS (never use): delve, tapestry, vibrant, embark, elevate, seamless, seamlessly, unlock the power, revolutionize, game-changer, testament, symphony, unleash, streamline, synergy, in today's fast-paced.",
-    'EXACT JSON SHAPE: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
-  ].join("\n");
+  // KV-Cache friendly 100% static system prefix per locale (concise comedy direction v2.1)
+  const system =
+    locale === "es"
+      ? SYSTEM_PROMPT_ES
+      : locale === "pt-BR"
+        ? SYSTEM_PROMPT_PT_BR
+        : [
+            "You are Barnaby, the sharp live-comedy writer and brass-owl host of CouchLobby's Grand Game Salon.",
+            "Output ONE valid minified JSON object for a 15-card party pack matching the exact schema. Zero markdown fences or extra text.",
+            "CONCISE CARD BUDGET (~20% TIGHTER, FAST READ-ALOUD):",
+            "- Keep every line punchy and brief: packTitle <=8 words; barnabyToast & pacingNote <=20 words each.",
+            "- trivia: question <=15 words; each of 4 options 3-7 words; answerIndex integer 0..3; barnabyQuip <=13 words.",
+            "- splitDilemma: prompt <=15 words; optionA & optionB <=10 words each; tableTwist <=13 words.",
+            "- hotTakeCourt: motion <=15 words; defenseBrief & prosecutionCurveball <=13 words each; verdictScale <=7 words using ' ↔ ' or ' vs. ' (never '<->').",
+            "COMEDY CRAFT (ANTI-TEMPLATE):",
+            "- Twist every inside-joke tag into a specific comedic contrast or absurd escalation; never use fill-in-the-blank stems.",
+            "- Vary openings across all 5 cards in EVERY round — never repeat an opening phrase twice in one round.",
+            "- Tailor pacing and banter to the player count (intimate sofa vs big crowd). Use plain strings for all text fields.",
+            "SAFETY & ANTI-CLICHE:",
+            "- 100% PG-safe, zero PII (no emails, phones, URLs, addresses).",
+            "- BANNED WORDS (never use): delve, tapestry, vibrant, embark, elevate, seamless, seamlessly, unlock the power, revolutionize, game-changer, testament, symphony, unleash, streamline, synergy, in today's fast-paced.",
+            'EXACT JSON SHAPE: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
+          ].join("\n");
 
   const user = JSON.stringify({
+    locale,
     toneDirection: toneGuide,
     occasion: input.occasion,
     groupVibe: input.groupVibe,
@@ -1024,7 +1745,8 @@ async function requestLlmPack(
   system: string,
   user: string,
   timeoutMs: number,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  locale: PartyLocale
 ): Promise<PartyPack | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -1056,7 +1778,7 @@ async function requestLlmPack(
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== "string" || !content.trim()) return null;
     const parsed = extractJsonContent(content);
-    return validatePartyPack(parsed);
+    return validatePartyPack(parsed, locale);
   } catch {
     return null;
   } finally {
@@ -1072,14 +1794,15 @@ async function tryGenerateWithLlm(
   const cfg = resolveLlmConfig(env);
   if (!cfg) return null;
 
+  const locale = normalizePartyLocale(input.locale);
   const { system, user } = buildLlmPrompts(input);
   const startedAt = Date.now();
-  const primary = await requestLlmPack(cfg, cfg.model, system, user, LLM_TIMEOUT_MS, fetchImpl);
+  const primary = await requestLlmPack(cfg, cfg.model, system, user, LLM_TIMEOUT_MS, fetchImpl, locale);
   if (primary || !cfg.fallbackModel) return primary;
 
   const elapsed = Math.max(0, Date.now() - startedAt);
   const fallbackTimeoutMs = Math.min(LLM_TIMEOUT_MS, Math.max(8_000, LLM_TIMEOUT_MS - elapsed));
-  return await requestLlmPack(cfg, cfg.fallbackModel, system, user, fallbackTimeoutMs, fetchImpl);
+  return await requestLlmPack(cfg, cfg.fallbackModel, system, user, fallbackTimeoutMs, fetchImpl, locale);
 }
 
 export async function handleAiPartyPack(
@@ -1143,6 +1866,7 @@ export async function handleAiPartyPack(
     return apiJson({ ok: false, code: validated.code, error: validated.error }, validated.status);
   }
 
+  const locale = normalizePartyLocale(validated.input.locale);
   const aiPack = await tryGenerateWithLlm(validated.input, env, fetchImpl);
   const mode: "ai" | "deterministic" = aiPack ? "ai" : "deterministic";
   const pack = aiPack ?? generateDeterministicPartyPack(validated.input);
@@ -1151,6 +1875,7 @@ export async function handleAiPartyPack(
   const responsePayload: AiPartyPackSuccess = {
     ok: true,
     mode,
+    locale,
     generatedAt: new Date().toISOString(),
     inputEcho: validated.input,
     pack,

@@ -29,6 +29,19 @@ import { analyticsConsent, escapeHtml, safeJsonLd } from "./markup.ts";
 import { homeAlternates, homes, localizedHome, siteOrigin, withHomeLanguages } from "./localized-home.ts";
 import { languages } from "../src/content/lobby-landings.ts";
 import { renderLanding } from "./landing.ts";
+import {
+  WAVE1B_SUBPAGES,
+  WAVE1B_SUBPAGE_PATHS,
+  clusterForPath,
+  findWave1bPage,
+  findWave1bPageNoSlash,
+} from "../src/content/wave1b-es-pt.ts";
+import {
+  clusterHreflangTags,
+  ogLocaleMeta,
+  renderEnglishClusterLanguageStrip,
+  renderWave1bSubpage,
+} from "./wave1b-pages.ts";
 import { featuredGames, gameIndex, lobbyIndex } from "./game-index.ts";
 import { handleAiPartyPack, type AiPartyPackEnv } from "./aiPartyPack.ts";
 
@@ -463,6 +476,7 @@ const EVENT_PATHS = new Set<string>([
   "/", "/tv", "/about", "/pricing", "/host-pass", "/privacy", "/terms", "/collections", "/guides",
   "/vs-jackbox/", "/vs-gartic-phone/", "/vs-skribbl/", "/icebreaker-wheel/", "/bracket-generator/", "/help/", "/for-remote-teams/", "/methodology/",
   "/es/", "/de/", "/fr/", "/ja/", "/pt/",
+  ...WAVE1B_SUBPAGE_PATHS,
   ...partyGuides.map(guide => guide.path),
   ...Object.keys(SLUG_ALIASES).map(slug => `/${slug}`),
   ...GAMES_REGISTRY.flatMap(game => [`/${game.slug}`, `/${game.slug}/rules`]),
@@ -501,13 +515,15 @@ function pageLayout(
   ogImage: string,
   jsonLd: unknown[],
   bodyHtml: string,
-  options?: { localTool?: { css: string; script: string }; stylesheet?: string; moduleScript?: string; hostPage?: "help" | "teams"; staticOnly?: boolean }
+  options?: { localTool?: { css: string; script: string }; stylesheet?: string; moduleScript?: string; hostPage?: "help" | "teams"; staticOnly?: boolean; headExtra?: string }
 ): string {
   const localTool = options?.localTool;
   const stylesheet = options?.stylesheet;
   const moduleScript = options?.moduleScript;
   const hostPage = options?.hostPage;
   const staticOnly = Boolean(options?.staticOnly);
+  const headExtra = options?.headExtra ?? "";
+  const defaultOgLocale = headExtra.includes('property="og:locale"') ? "" : '<meta property="og:locale" content="en_US" />';
   const ldTags = jsonLd.map((item) => `<script type="application/ld+json">${safeJsonLd(item)}</script>`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -517,6 +533,8 @@ function pageLayout(
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}" />
 <link rel="canonical" href="${escapeHtml(canonical)}" />
+${headExtra}
+${defaultOgLocale}
 <meta property="og:title" content="${escapeHtml(title)}" />
 <meta property="og:description" content="${escapeHtml(description)}" />
 <meta property="og:type" content="website" />
@@ -1156,6 +1174,11 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
   ];
   const ctxLinks = COLLECTION_CONTEXT_LINKS[col.slug];
   const relatedHtml = ctxLinks ? renderContextualChips(ctxLinks.collections, ctxLinks.guides) : "";
+  const wave1bCluster = clusterForPath(`/collections/${col.slug}`);
+  const clusterHead = wave1bCluster
+    ? `${clusterHreflangTags(wave1bCluster, false, siteOrigin)}\n${ogLocaleMeta("en_US", ["es_419", "pt_BR"])}`
+    : undefined;
+  const clusterStrip = wave1bCluster ? renderEnglishClusterLanguageStrip(wave1bCluster) : "";
 
   return pageLayout(
     `${col.title} | CouchLobby`,
@@ -1167,6 +1190,7 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
      <div class="kicker">${escapeHtml(col.kicker)}</div>
      <h1>${escapeHtml(col.title)}</h1>
      <p class="lead">${escapeHtml(col.description)}</p>
+     ${clusterStrip}
      ${col.slug === "quick-5-minute-games" ? `<p>Have 5–10 minutes? Try <a class="cl-inline-link" href="/lucky-seven">Lucky Seven</a>, a card game for 2–8 players.</p>` : ""}
      ${col.slug === "free-daily-puzzles" ? `<p>Short on time? Jump straight into today&rsquo;s 5&times;5 <a class="cl-inline-link" href="/daily-mini">Daily Mini crossword</a> or check the <a class="cl-inline-link" href="/guides/daily-brain-puzzles-hub">daily brain puzzles guide</a>.</p>` : ""}
      ${col.slug === "tv-couch-party-games" ? `<section aria-labelledby="host-device">
@@ -1181,7 +1205,8 @@ function renderCollectionDetail(origin: string, col: CollectionDef): string {
        <p>Only mirror the shared host screen. Stop casting before a private word or role appears, and never mirror a player's phone.</p>
      </section>` : ""}
      <div class="card-grid">${cards}</div>
-     ${relatedHtml}`
+     ${relatedHtml}`,
+    clusterHead ? { headExtra: clusterHead } : undefined
   );
 }
 
@@ -1286,6 +1311,8 @@ function renderJackboxComparison(origin: string): string {
     <button class="cta" type="submit">Start a free room &rarr;</button>
     <a class="cta cta-ghost" href="/pricing">See host pricing</a>
   </form>`;
+  const jbCluster = clusterForPath("/vs-jackbox/")!;
+  const jbHeadExtra = `${clusterHreflangTags(jbCluster, false, siteOrigin)}\n${ogLocaleMeta("en_US", ["es_419", "pt_BR"])}`;
   return pageLayout("CouchLobby vs Jackbox: Setup, Cost & Remote Play", description, canonical, `${origin}/og/home.svg`, jsonLd, `
     <main class="compare"><article>
       <div class="host-choice">
@@ -1302,6 +1329,7 @@ function renderJackboxComparison(origin: string): string {
           <div>Push custom/AI inside-joke decks live to phones, open the Host Control Deck, and host up to 32 active players (16 stay free).</div>
         </aside>
       </div>
+      ${renderEnglishClusterLanguageStrip(jbCluster)}
       <table>
         <caption>What changes for the host?</caption>
         <thead><tr><th scope="col">CouchLobby</th><th scope="col">Jackbox Party Packs</th></tr></thead>
@@ -1356,7 +1384,7 @@ function renderJackboxComparison(origin: string): string {
       <p>Choose a game that fits your headcount. You only need a pass if you want the extra hosting features. Planning a free browser drawing night instead? See <a href="${vsGarticPhonePath}">CouchLobby vs Gartic Phone</a> or <a href="${vsSkribblPath}">CouchLobby vs Skribbl.io</a>.</p>
       ${actions}
       <p class="card-meta disclosure">CouchLobby publishes this independent comparison. Jackbox and The Jackbox Party Pack are trademarks of Jackbox Games, Inc., used here only to identify the products being compared (nominative fair use). Skribbl.io and other marks belong to their respective owners. CouchLobby is not affiliated with, sponsored by or endorsed by Jackbox Games or skribbl.io.</p>
-    </article></main>`, { stylesheet: "/css/compare.css?v=3" });
+    </article></main>`, { stylesheet: "/css/compare.css?v=3", headExtra: jbHeadExtra });
 }
 
 function renderTrustPage(origin: string, kind: "about" | "pricing" | "privacy" | "terms"): string {
@@ -1622,7 +1650,13 @@ function renderRobots(origin: string): string {
 function renderSitemap(origin: string): string {
   // Only publish dates verified against real repository changes. Never emit dynamic read-time timestamps.
   const urls: Array<{ loc: string; priority: string; freq: string; lastmod: string }> = [
-    ...homes.map(({ path }) => ({ loc: origin + path, priority: "1.0", freq: "weekly", lastmod: path === "/" ? "2027-01-02" : "2026-12-30" })),
+    ...homes.map(({ path }) => ({
+      loc: origin + path,
+      priority: "1.0",
+      freq: "weekly",
+      lastmod: path === "/" || path === "/es/" || path === "/pt/" ? "2027-01-02" : "2026-12-30",
+    })),
+    ...WAVE1B_SUBPAGES.map(({ path }) => ({ loc: origin + path, priority: "0.8", freq: "monthly", lastmod: "2027-01-02" })),
     { loc: `${origin}/collections`, priority: "0.9", freq: "weekly", lastmod: "2027-01-01" },
     { loc: `${origin}/guides`, priority: "0.8", freq: "weekly", lastmod: "2027-01-02" },
     ...partyGuides.map(({ path }) => ({ loc: origin + path, priority: '0.8', freq: 'monthly', lastmod: "2027-01-02" })),
@@ -1655,7 +1689,12 @@ function renderSitemap(origin: string): string {
   }
   const items = urls.map(({ loc, freq, priority, lastmod }) => {
     const path = new URL(loc).pathname;
-    const links = homes.some(home => home.path === path) ? `\n${homeAlternates(true)}` : '';
+    const cluster = clusterForPath(path);
+    const links = homes.some(home => home.path === path)
+      ? `\n${homeAlternates(true, origin)}`
+      : cluster
+        ? `\n${clusterHreflangTags(cluster, true, origin)}`
+        : '';
     return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${freq}</changefreq>\n    <priority>${priority}</priority>${links}\n  </url>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${items}\n</urlset>\n`;
@@ -1842,6 +1881,26 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
         return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
       }
       return htmlResponse(request.method === 'HEAD' ? '' : renderLanding(origin, landingNoSlash));
+    }
+    const wave1bNoSlash = findWave1bPageNoSlash(url.pathname);
+    if (wave1bNoSlash) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      return Response.redirect(origin + wave1bNoSlash.path + url.search, 308);
+    }
+    const wave1bPage = findWave1bPage(url.pathname);
+    if (wave1bPage) {
+      if (request.method === 'POST') {
+        trackFunnel(env, "room_host_redirect", wave1bPage.path, "ok", 1, "POST");
+        return new Response(null, { status: 303, headers: {
+          location: `/?host=${pickNewRoomCode()}`, "cache-control": "no-store",
+        } });
+      }
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
+      }
+      return htmlResponse(request.method === 'HEAD' ? '' : renderWave1bSubpage(wave1bPage));
     }
     if (url.pathname.startsWith('//') || /^\/(en|es|de|fr|ja|pt)(?:[-_][a-z]{2})?(?:\/|$)/i.test(url.pathname)) {
       return notFound(request);
@@ -2076,8 +2135,15 @@ async function serveSite(request: Request, env: WorkerEnv, url: URL, pathname: s
     if (pathname === "/help" || pathname === "/for-remote-teams") {
       const help = pathname === "/help";
       const page = help ? helpCenter() : remoteTeams();
+      const rtCluster = help ? undefined : clusterForPath("/for-remote-teams/");
+      const body = rtCluster
+        ? page.body.replace('<div class="remote-guide">', `${renderEnglishClusterLanguageStrip(rtCluster)}\n      <div class="remote-guide">`)
+        : page.body;
+      const headExtra = rtCluster
+        ? `${clusterHreflangTags(rtCluster, false, siteOrigin)}\n${ogLocaleMeta("en_US", ["es_419", "pt_BR"])}`
+        : undefined;
       return htmlResponse(pageLayout(page.title, page.description, `${origin}${pathname}/`,
-        `${origin}/og/${help ? "home" : "word-mole"}.svg`, [page.schema], page.body, { hostPage: help ? "help" : "teams" }));
+        `${origin}/og/${help ? "home" : "word-mole"}.svg`, [page.schema], body, { hostPage: help ? "help" : "teams", headExtra }));
     }
 
     if (pathname === "/about") return htmlResponse(renderTrustPage(origin, "about"));

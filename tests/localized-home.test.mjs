@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import worker from '../worker/index.ts'
 import { GAMES_REGISTRY } from '../src/data/games-registry.ts'
+import { WAVE1B_CLUSTERS, clusterAlternateEntries, clusterForPath } from '../src/content/wave1b-es-pt.ts'
 
 const site = 'https://couchlobby.com'
 const shell = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
@@ -16,7 +17,17 @@ const load = (path, options = {}, env = { ASSETS: assets }, origin = site) =>
 // Independent release inventory: deleting a locale must not silently turn a
 // six-way symmetry test into a passing smaller symmetry test.
 const paths = { en: '/', es: '/es/', de: '/de/', fr: '/fr/', ja: '/ja/', pt: '/pt/' }
-const expected = Object.entries({ ...paths, 'x-default': '/' }).map(([lang, path]) => [lang, site + path])
+const expected = [
+  ['en', site + '/'],
+  ['es', site + '/es/'],
+  ['de', site + '/de/'],
+  ['fr', site + '/fr/'],
+  ['ja', site + '/ja/'],
+  ['pt-BR', site + '/pt/'],
+  ['pt', site + '/pt/'],
+  ['x-default', site + '/'],
+]
+const clusterPaths = new Set(WAVE1B_CLUSTERS.flatMap(c => [c.enPath, c.esPath, c.ptPath]))
 const links = html => Array.from(html.matchAll(/<(?:xhtml:)?link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g), m => m.slice(1))
 const canonicals = html => Array.from(html.matchAll(/<link rel="canonical" href="([^"]+)"/g), m => m[1])
 
@@ -26,7 +37,8 @@ test('each home has a self canonical, the identical seven alternates and native 
     assert.equal(response.status, 200)
     assert.match(response.headers.get('content-security-policy'), /script-src 'self'/)
     const html = await response.text()
-    assert.match(html, new RegExp(`<html lang="${lang}"`))
+    const expectedHtmlLang = lang === 'pt' ? 'pt-BR' : lang
+    assert.match(html, new RegExp(`<html lang="${expectedHtmlLang}"`))
     assert.deepEqual(canonicals(html), [site + path])
     assert.deepEqual(links(html.split('</head>')[0]), expected)
     const navMatch = html.match(/<(?:nav|details) class="cl-languages"[^>]*>([\s\S]*?)<\/(?:nav|details)>/)
@@ -59,7 +71,7 @@ test('each home has a self canonical, the identical seven alternates and native 
 
 test('native landing copy: one H1, eight visible Q&As in JSON-LD order and working English exits', async () => {
   for (const [path, title, heading, hint] of [
-    ['/es/', 'Juegos para la tele con el móvil como mando | CouchLobby', '¿Quién le da antes al pulsador?', 'En inglés'],
+    ['/es/', 'Juegos de fiesta en la tele con tu celular | CouchLobby', 'Juegos de fiesta en la tele, usando tu celular como control', 'En inglés'],
     ['/de/', 'Partyspiele am Fernseher mit dem Handy als Buzzer', 'Wer drückt zuerst? Spielt es auf dem Sofa aus.', 'Auf Englisch'],
   ]) {
     const html = await (await load(path)).text()
@@ -76,7 +88,7 @@ test('native landing copy: one H1, eight visible Q&As in JSON-LD order and worki
     assert.deepEqual(faq.mainEntity, pairs.map(([, name, text]) => ({
       '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text },
     })))
-    assert.match(html, /Weekend Party Pass: [^<]*4,99 USD [^<]*72/)
+    assert.match(html, /Weekend Party Pass: [^<]*(?:US\$4\.99|4,99 USD) [^<]*72/)
     for (const target of ['/?tab=room', '/?pass=weekend']) {
       assert.ok(html.includes(`<a class="local-cta" href="${target}" hreflang="en">`))
       assert.ok(html.split(`href="${target}"`)[1].split('</a>')[0].includes(hint))
@@ -88,7 +100,7 @@ test('native landing copy: one H1, eight visible Q&As in JSON-LD order and worki
   }
 })
 
-test('sitemap keeps all English games and rules; only six canonical homes have xhtml links', async () => {
+test('sitemap keeps all English games and rules; canonical homes and Wave-1B clusters carry reciprocal xhtml links', async () => {
   const response = await load('/sitemap.xml', {}, undefined, 'https://preview.example')
   assert.match(response.headers.get('content-type'), /application\/xml/)
   const xml = await response.text()
@@ -99,17 +111,25 @@ test('sitemap keeps all English games and rules; only six canonical homes have x
     assert.equal(loc.origin, site)
     assert.ok(!seen.has(loc.pathname), loc.href)
     seen.add(loc.pathname)
-    assert.deepEqual(links(entry), Object.values(paths).includes(loc.pathname) ? expected : [], loc.href)
+    const cluster = clusterForPath(loc.pathname)
+    const expectedLinks = Object.values(paths).includes(loc.pathname)
+      ? expected
+      : cluster
+        ? clusterAlternateEntries(cluster).map(({ hreflang, path }) => [hreflang, site + path])
+        : []
+    assert.deepEqual(links(entry), expectedLinks, loc.href)
   }
-  assert.equal((xml.match(/<xhtml:link /g) || []).length, 42)
-  for (const path of [...Object.values(paths), '/about', '/pricing', '/terms', '/privacy', '/collections', '/guides',
+  assert.equal((xml.match(/<xhtml:link /g) || []).length, 6 * 8 + WAVE1B_CLUSTERS.length * 3 * 5)
+  for (const path of [...Object.values(paths), ...clusterPaths, '/about', '/pricing', '/terms', '/privacy', '/collections', '/guides',
     ...GAMES_REGISTRY.flatMap(g => ['/' + g.slug, '/' + g.slug + '/rules'])]) assert.ok(seen.has(path), path)
   for (const path of seen) {
     const page = await load(path)
     assert.equal(page.status, 200, path)
     const html = await page.text()
     assert.deepEqual(canonicals(html), [site + path])
-    if (!Object.values(paths).includes(path)) assert.doesNotMatch(html, /rel="alternate"|cl-languages|clLocaleHint/, path)
+    if (!Object.values(paths).includes(path) && !clusterPaths.has(path)) {
+      assert.doesNotMatch(html, /rel="alternate"|cl-languages|clLocaleHint/, path)
+    }
   }
 })
 

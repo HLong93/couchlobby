@@ -4,6 +4,7 @@ import { parse } from 'parse5'
 import { SaxesParser } from 'saxes'
 import { GAMES_REGISTRY } from '../src/data/games-registry.ts'
 import guides from '../src/content/guides-data.ts'
+import { WAVE1B_CLUSTERS, WAVE1B_SUBPAGE_PATHS, clusterAlternateEntries, clusterForPath } from '../src/content/wave1b-es-pt.ts'
 import { load, origin } from './local-worker.mjs'
 
 async function read(path, type) {
@@ -221,9 +222,30 @@ function inspect(path, html) {
       .map(n => [attr(n, 'hreflang'), attr(n, 'href')])
     assert.deepEqual(alternates, [
       ['en', origin + '/'], ['es', origin + '/es/'], ['de', origin + '/de/'],
-      ['fr', origin + '/fr/'], ['ja', origin + '/ja/'], ['pt', origin + '/pt/'],
-      ['x-default', origin + '/'],
-    ], 'Reciprocal 6-language hreflang cluster must match on every home')
+      ['fr', origin + '/fr/'], ['ja', origin + '/ja/'], ['pt-BR', origin + '/pt/'],
+      ['pt', origin + '/pt/'], ['x-default', origin + '/'],
+    ], 'Reciprocal 6-language home hreflang cluster (with pt-BR) must match on every home')
+  }
+  const wave1bCluster = clusterForPath(path)
+  if (wave1bCluster) {
+    const alternates = tags('link').filter(n => attr(n, 'rel') === 'alternate' && attr(n, 'hreflang'))
+      .map(n => [attr(n, 'hreflang'), attr(n, 'href')])
+    assert.deepEqual(
+      alternates,
+      clusterAlternateEntries(wave1bCluster).map(({ hreflang, path: p }) => [hreflang, origin + p]),
+      `Reciprocal Wave-1B hreflang cluster must match on ${path}`
+    )
+    if (WAVE1B_SUBPAGE_PATHS.includes(path)) {
+      assert.equal(schema('WebPage')?.url, origin + path)
+      assert.equal(schema('BreadcrumbList')?.itemListElement?.length, 3)
+      assert.equal(schema('FAQPage')?.url, origin + path)
+      const items = tags('details')
+      assert.equal(items.length, 4, `Expected 4 visible FAQs on ${path}`)
+      assert.deepEqual(schema('FAQPage')?.mainEntity, items.map(item => ({
+        '@type': 'Question', name: clean(item.childNodes.find(n => n.tagName === 'summary')),
+        acceptedAnswer: { '@type': 'Answer', text: clean(item.childNodes.find(n => n.tagName === 'p')) },
+      })), `FAQ schema must match visible copy on ${path}`)
+    }
   }
   const outgoing = new Set()
   graph.set(path, outgoing)
@@ -240,6 +262,7 @@ function inspect(path, html) {
 const paths = sitemap(await read('/sitemap.xml', 'application/xml'))
 const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  ...WAVE1B_SUBPAGE_PATHS,
   '/collections', '/guides', '/icebreaker-wheel/', '/bracket-generator/', '/game-night-room-planner/', '/tie-breaker-games-for-adults/', '/pricing', '/vs-jackbox/', '/vs-gartic-phone/', '/vs-skribbl/',
   '/help/', '/for-remote-teams/', '/methodology/', '/embed/icebreaker/',
   '/privacy', '/terms', '/about',

@@ -23,12 +23,13 @@ for (const [lang, path] of Object.entries(paths)) {
     assert.match(response.headers.get('content-security-policy'), /wss:\/\/couchlobby.com/)
     const html = await response.text()
     assert.equal(await (await load(path + '?utm_source=test')).text(), html)
-    assert.match(html, new RegExp(`<html lang="${lang}"`))
+    const expectedHtmlLang = lang === 'pt' ? 'pt-BR' : lang
+    assert.match(html, new RegExp(`<html lang="${expectedHtmlLang}"`))
     assert.equal(html.match(/<h1\b/gi)?.length, 1)
     assert.deepEqual(matches(html, /<link rel="canonical" href="([^"]+)"/g), [origin + path])
     const alternate = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)]
-    assert.equal(alternate.length, 7)
-    const expected = { ...allPaths, 'x-default': '/' }
+    assert.equal(alternate.length, 8)
+    const expected = { ...allPaths, 'pt-BR': '/pt/', 'x-default': '/' }
     for (const [, code, href] of alternate) {
       assert.equal(href, origin + expected[code])
       delete expected[code]
@@ -46,7 +47,7 @@ for (const [lang, path] of Object.entries(paths)) {
     assert.match(html, /sans renouvellement automatique|自動更新はありません|sem renovação automática/)
     assert.match(html, /href="\/pricing"/)
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])
-    assert.equal(schema.inLanguage, lang)
+    assert.equal(schema.inLanguage, expectedHtmlLang)
     assert.equal(schema.mainEntity.length, 8)
     for (const question of schema.mainEntity) {
       assert.ok(html.includes(`<summary>${question.name}</summary><p>${question.acceptedAnswer.text}</p>`))

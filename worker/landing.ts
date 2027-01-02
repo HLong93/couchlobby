@@ -1,8 +1,9 @@
 import { landings, type LandingLanguage } from '../src/content/lobby-landings.ts'
 import { escapeHtml as esc, safeJsonLd } from './html.ts'
 import { homeAlternates, homes, siteOrigin, type HomeLanguage } from './localized-home.ts'
+import { ogLocaleMeta, renderAiPartyPackWidget, renderHomeSubpageCards } from './wave1b-pages.ts'
 
-// The same six-language cluster is emitted on the English lobby and every translated landing.
+// The same six-language home cluster is emitted on the English lobby and every translated landing.
 export function landingHead(origin = siteOrigin): string {
   return [
     homeAlternates(false, origin),
@@ -26,14 +27,28 @@ export function renderLanding(origin: string, language: LandingLanguage): string
   const copy = landings[lang]
   const canonicalOrigin = siteOrigin
   const canonical = esc(canonicalOrigin + path)
+  const isPt = lang === 'pt'
+  const htmlLang = isPt ? 'pt-BR' : lang
+  const ogLocale = isPt
+    ? ogLocaleMeta('pt_BR', ['en_US', 'es_419'])
+    : lang === 'fr'
+      ? ogLocaleMeta('fr_FR', ['en_US'])
+      : ogLocaleMeta('ja_JP', ['en_US'])
+  const ptWave1bAssets = isPt
+    ? '\n<link rel="stylesheet" href="/css/wave1b-i18n.css?v=1">\n<script defer src="/js/localized-ai-pack.js?v=1"></script>'
+    : ''
+  const ptAiCta = isPt ? `\n        <a href="/pt/#ai-party-pack">Gerar pacote em português com IA</a>` : ''
+  const ptWave1bSections = isPt
+    ? `\n    ${renderHomeSubpageCards('pt-BR')}\n    ${renderAiPartyPackWidget('pt-BR', 'festa-sala')}`
+    : ''
   const faq = {
-    '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: lang,
+    '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: htmlLang,
     mainEntity: copy.faq.map(([name, text]) => ({
       '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text },
     })),
   }
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="${htmlLang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,6 +56,7 @@ export function renderLanding(origin: string, language: LandingLanguage): string
 <meta name="description" content="${esc(copy.description)}">
 <link rel="canonical" href="${canonical}" />
 <meta property="og:type" content="website">
+${ogLocale}
 <meta property="og:title" content="${esc(copy.title)}">
 <meta property="og:description" content="${esc(copy.description)}">
 <meta property="og:url" content="${canonical}">
@@ -49,7 +65,7 @@ export function renderLanding(origin: string, language: LandingLanguage): string
 <link rel="icon" href="/stage-art/av_owl.webp">
 <link rel="preload" as="image" href="/stage-art/hero_lounge.webp">
 <link rel="stylesheet" href="/css/fonts.css?v=15">
-<link rel="stylesheet" href="/css/lobby-landing.css?v=1">
+<link rel="stylesheet" href="/css/lobby-landing.css?v=1">${ptWave1bAssets}
 ${landingHead(canonicalOrigin)}
 <script type="application/ld+json">${safeJsonLd(faq)}</script>
 </head>
@@ -66,7 +82,7 @@ ${landingHead(canonicalOrigin)}
       <p class="intro">${esc(copy.intro)}</p>
       <div class="actions">
         <a class="cta" href="/" id="open-room" data-busy="${esc(copy.busy)}" data-error="${esc(copy.error)}">${esc(copy.host)}</a>
-        <a href="${esc(copy.collection)}">${esc(copy.browse)}</a>
+        <a href="${esc(copy.collection)}">${esc(copy.browse)}</a>${ptAiCta}
       </div>
       <p id="room-status" role="status"></p>
       <p class="hint">${esc(copy.hint)}</p>
@@ -83,7 +99,7 @@ ${landingHead(canonicalOrigin)}
         <h3><a href="/${esc(game.slug)}">${esc(game.title)}</a></h3>
         <p>${esc(game.text)}</p>
       </article>`).join('')}</div>
-    </section>
+    </section>${ptWave1bSections}
     <section class="pass">
       <div><h2>${esc(copy.passHeading)}</h2><p>${esc(copy.offer)}</p></div>
       <a href="/pricing">${esc(copy.passLink)}</a>
