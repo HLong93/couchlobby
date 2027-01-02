@@ -349,7 +349,7 @@ export default {
         },
         {
           "heading": "Recommended Lineup to Run Right Now",
-          "body": "Start with one fast warm-up, follow with two high-energy main rounds, and finish with a tie-breaker. Top CouchLobby picks for this guide include: Hot Take Court, Majority Mind, Wild Pitch, Most Likely Deck, Split Dilemma, Closer Year."
+          "body": "Start with one fast warm-up, follow with two high-energy main rounds, and finish with [60-second tie-breaker games for adults](/tie-breaker-games-for-adults/). Top CouchLobby picks for this guide include: Hot Take Court, Majority Mind, Wild Pitch, Most Likely Deck, Split Dilemma, Closer Year."
         },
         {
           "heading": "Hosting Pacing & Safety Tips",

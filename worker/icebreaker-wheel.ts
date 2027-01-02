@@ -155,7 +155,7 @@ export function wheelPage(origin: string) {
     </aside>
     <section class="guide" id="run-of-show">
       <h2>How to run a 90-second icebreaker</h2>
-      <p>Pick a deck and invite a volunteer. Spin for the first question, then let someone new answer at 30 and 60 seconds. Short answers are welcome, and anyone can pass.</p>
+      <p>Pick a deck and invite a volunteer. Spin for the first question, then let someone new answer at 30 and 60 seconds. Short answers are welcome, and anyone can pass. Need to settle a close score? Jump to our <a href="/tie-breaker-games-for-adults/">Tie-Breaker Games for Adults</a> 60-second duel decider.</p>
       <h2>Frequently asked questions</h2>
       ${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
     </section>

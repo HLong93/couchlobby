@@ -1,0 +1,1075 @@
+/* Adult Tie-Breaker Games & 60-Second Quick Duel — Grand Game Salon Palette */
+:root {
+  --tb-bg: #F4EFE6;
+  --tb-card: #FFFDF9;
+  --tb-soft: #EFE7D8;
+  --tb-ink: #18131F;
+  --tb-muted: #564D5E;
+  --tb-line: rgba(24, 19, 31, 0.14);
+  --tb-accent: #9E2119;
+  --tb-accent-hi: #B82A20;
+  --tb-accent-ink: #FFFDF8;
+  --tb-free-bg: #E7F3EE;
+  --tb-free-ink: #14563F;
+  --tb-free-border: rgba(20, 86, 63, 0.30);
+  --tb-gold-bg: #FBF3DF;
+  --tb-gold-ink: #7A4B08;
+  --tb-gold-solid: #D89B2B;
+  --tb-gold-border: rgba(154, 100, 20, 0.38);
+  --tb-warn-bg: #FDF0EE;
+  --tb-warn-ink: #8C1E17;
+  --tb-shadow: 0 18px 40px -22px rgba(24, 19, 31, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tb-bg: #0D0914;
+    --tb-card: #1A1228;
+    --tb-soft: #251B36;
+    --tb-ink: #F9F3EA;
+    --tb-muted: #C2B6CD;
+    --tb-line: rgba(249, 243, 234, 0.15);
+    --tb-accent: #C73424;
+    --tb-accent-hi: #D84331;
+    --tb-accent-ink: #FFFDF8;
+    --tb-free-bg: rgba(29, 130, 94, 0.22);
+    --tb-free-ink: #9DE5C8;
+    --tb-free-border: rgba(112, 214, 174, 0.36);
+    --tb-gold-bg: rgba(244, 195, 92, 0.14);
+    --tb-gold-ink: #F9D77F;
+    --tb-gold-solid: #F4C35C;
+    --tb-gold-border: rgba(244, 195, 92, 0.42);
+    --tb-warn-bg: rgba(199, 52, 36, 0.22);
+    --tb-warn-ink: #FFC4BC;
+    --tb-shadow: 0 22px 48px -22px rgba(0, 0, 0, 0.72);
+  }
+}
+
+.tb-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 12px 0 44px;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--tb-ink);
+  overflow-wrap: anywhere;
+}
+
+.tb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tb-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.tb-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--tb-muted);
+  margin: 8px 0 16px;
+}
+
+.tb-crumb a {
+  color: var(--tb-muted);
+  text-decoration: none;
+}
+
+.tb-crumb a:hover {
+  color: var(--tb-ink);
+  text-decoration: underline;
+}
+
+.tb-hero {
+  margin-bottom: 18px;
+}
+
+.tb-kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tb-gold-ink);
+  margin-bottom: 6px;
+}
+
+.tb-hero h1 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: clamp(1.9rem, 4vw, 2.75rem);
+  line-height: 1.12;
+  text-wrap: balance;
+  margin: 0 0 10px;
+}
+
+.tb-lead {
+  max-width: 68ch;
+  font-size: 1.02rem;
+  line-height: 1.56;
+  color: var(--tb-muted);
+  margin: 0;
+}
+
+.tb-section-lead {
+  color: var(--tb-muted);
+  margin: 0 0 16px;
+  max-width: 68ch;
+}
+
+.tb-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tb-presets-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--tb-muted);
+  margin-right: 4px;
+}
+
+.tb-preset-btn {
+  border: 1px solid var(--tb-line);
+  background: var(--tb-card);
+  color: var(--tb-ink);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.tb-preset-btn:hover {
+  border-color: var(--tb-gold-solid);
+}
+
+.tb-preset-btn.is-active {
+  background: var(--tb-gold-bg);
+  border-color: var(--tb-gold-border);
+  color: var(--tb-gold-ink);
+}
+
+.tb-workspace {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 34px;
+}
+
+.tb-controls {
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: var(--tb-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tb-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.tb-fieldset legend,
+.tb-field > label,
+.tb-label-row label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--tb-ink);
+}
+
+.tb-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tb-range-hint {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--tb-free-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-players-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  gap: 10px;
+  align-items: center;
+}
+
+.tb-players-inputs input[type="range"] {
+  width: 100%;
+  accent-color: var(--tb-accent);
+  cursor: pointer;
+}
+
+.tb-players-inputs input[type="number"],
+.tb-field select,
+.tb-name-input,
+.tb-email-input {
+  border: 1px solid var(--tb-line);
+  background: var(--tb-bg);
+  color: var(--tb-ink);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.94rem;
+  font-family: inherit;
+}
+
+.tb-players-inputs input[type="number"] {
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-field-note {
+  font-size: 0.8rem;
+  color: var(--tb-muted);
+  margin: 0;
+}
+
+.tb-vibe-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tb-vibe-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--tb-line);
+  background: var(--tb-bg);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.tb-vibe-pill input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.tb-vibe-pill:has(input:focus-visible) {
+  outline: 3px solid var(--tb-gold-solid);
+  outline-offset: 2px;
+}
+
+.tb-vibe-pill.is-selected {
+  background: var(--tb-gold-bg);
+  border-color: var(--tb-gold-border);
+  color: var(--tb-gold-ink);
+}
+
+.tb-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tb-stage-card {
+  background: var(--tb-card);
+  border: 1.5px solid var(--tb-gold-border);
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: var(--tb-shadow);
+  min-height: 280px;
+}
+
+.tb-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tb-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.tb-badge-gold {
+  background: var(--tb-gold-bg);
+  color: var(--tb-gold-ink);
+  border: 1px solid var(--tb-gold-border);
+}
+
+.tb-badge-free {
+  background: var(--tb-free-bg);
+  color: var(--tb-free-ink);
+  border: 1px solid var(--tb-free-border);
+}
+
+.tb-pool-meta {
+  font-size: 0.8rem;
+  color: var(--tb-muted);
+  margin-left: auto;
+}
+
+.tb-challenge-title {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: clamp(1.4rem, 2.8vw, 1.85rem);
+  line-height: 1.2;
+  margin: 4px 0 10px;
+}
+
+.tb-challenge-prompt {
+  font-size: 1.08rem;
+  line-height: 1.55;
+  background: var(--tb-soft);
+  border-left: 4px solid var(--tb-accent);
+  border-radius: 10px;
+  padding: 13px 16px;
+  margin: 0 0 14px;
+  color: var(--tb-ink);
+  font-weight: 600;
+}
+
+.tb-challenge-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.tb-challenge-details dt {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tb-muted);
+  margin-bottom: 3px;
+}
+
+.tb-challenge-details dd {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.48;
+  color: var(--tb-ink);
+}
+
+.tb-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.tb-btn-sm {
+  min-height: 38px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
+}
+
+.tb-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.tb-btn-primary {
+  background: var(--tb-accent);
+  color: var(--tb-accent-ink);
+}
+
+.tb-btn-primary:hover {
+  background: var(--tb-accent-hi);
+}
+
+.tb-btn-emerald {
+  background: var(--tb-free-bg);
+  color: var(--tb-free-ink);
+  border-color: var(--tb-free-border);
+}
+
+.tb-btn-emerald:hover {
+  border-color: var(--tb-free-ink);
+}
+
+.tb-btn-secondary {
+  background: var(--tb-soft);
+  color: var(--tb-ink);
+  border-color: var(--tb-line);
+}
+
+.tb-btn-secondary:hover {
+  border-color: var(--tb-gold-solid);
+}
+
+.tb-btn-ghost {
+  background: transparent;
+  color: var(--tb-ink);
+  border-color: var(--tb-line);
+}
+
+.tb-btn-ghost:hover {
+  border-color: var(--tb-ink);
+}
+
+.tb-btn-gold {
+  background: var(--tb-gold-solid);
+  color: #18131F;
+}
+
+.tb-btn-gold:hover {
+  filter: brightness(1.06);
+}
+
+.tb-nojs-submit {
+  width: 100%;
+}
+
+.tb-stage-notice,
+.tb-tool-status {
+  margin: 10px 0 0;
+  min-height: 1.3em;
+  font-size: 0.86rem;
+  color: var(--tb-free-ink);
+  font-weight: 600;
+}
+
+.tb-manual-copy {
+  margin-top: 10px;
+}
+
+.tb-manual-copy label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.tb-manual-copy textarea {
+  width: 100%;
+  border: 1px solid var(--tb-line);
+  background: var(--tb-bg);
+  color: var(--tb-ink);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.tb-tools-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.tb-timer-card,
+.tb-tally-card {
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+
+.tb-tool-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tb-tool-head h3 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.tb-tool-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--tb-muted);
+}
+
+.tb-link-btn {
+  background: transparent;
+  border: 0;
+  color: var(--tb-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.tb-link-btn:hover {
+  color: var(--tb-ink);
+}
+
+.tb-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 2.35rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tb-ink);
+  margin: 2px 0 12px;
+}
+
+.tb-timer-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tb-tally-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tb-tally-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tb-name-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.tb-score-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--tb-soft);
+  border-radius: 10px;
+  padding: 4px 6px;
+}
+
+.tb-score-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--tb-line);
+  background: var(--tb-card);
+  color: var(--tb-ink);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tb-score-plus {
+  background: var(--tb-free-bg);
+  color: var(--tb-free-ink);
+  border-color: var(--tb-free-border);
+}
+
+.tb-score-val {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: center;
+}
+
+.tb-room-bar {
+  background: var(--tb-soft);
+  border: 1px solid var(--tb-line);
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tb-room-bar p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--tb-muted);
+}
+
+.tb-games-section,
+.tb-pricing-section,
+.tb-playbook,
+.tb-faq,
+.tb-related {
+  margin-top: 38px;
+}
+
+.tb-games-section h2,
+.tb-pricing-section h2,
+.tb-playbook h2,
+.tb-faq h2,
+.tb-related h2 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.5rem;
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+
+.tb-games-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tb-game-card {
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tb-game-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--tb-muted);
+}
+
+.tb-game-card h3 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.15rem;
+  margin: 2px 0 0;
+}
+
+.tb-game-card h3 a {
+  color: var(--tb-ink);
+  text-decoration: none;
+}
+
+.tb-game-card h3 a:hover {
+  color: var(--tb-accent);
+  text-decoration: underline;
+}
+
+.tb-game-fit {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--tb-gold-ink);
+  margin: 0;
+}
+
+.tb-game-card p:not(.tb-game-fit) {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--tb-muted);
+  margin: 0 0 10px;
+  flex: 1;
+}
+
+.tb-game-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.tb-subtle-link {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--tb-muted);
+  text-underline-offset: 2px;
+}
+
+.tb-subtle-link:hover {
+  color: var(--tb-ink);
+}
+
+.tb-email-section {
+  margin-top: 38px;
+  background: var(--tb-card);
+  border: 1.5px solid var(--tb-gold-border);
+  border-radius: 20px;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: center;
+  box-shadow: var(--tb-shadow);
+}
+
+.tb-email-copy h2 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.45rem;
+  margin: 0 0 8px;
+}
+
+.tb-email-copy p {
+  color: var(--tb-muted);
+  margin: 0 0 12px;
+}
+
+.tb-sheet-preview {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.9rem;
+  color: var(--tb-ink);
+}
+
+.tb-sheet-preview li {
+  margin-bottom: 5px;
+}
+
+.tb-email-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tb-email-form > label {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.tb-email-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tb-email-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.tb-optin {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--tb-muted);
+  cursor: pointer;
+}
+
+.tb-optin input {
+  margin-top: 3px;
+}
+
+.tb-email-meta {
+  font-size: 0.8rem;
+  color: var(--tb-muted);
+  margin: 0;
+}
+
+.tb-email-meta a {
+  color: var(--tb-ink);
+}
+
+.tb-email-status {
+  margin: 0;
+  min-height: 1.3em;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.tb-email-status.is-ok {
+  color: var(--tb-free-ink);
+}
+
+.tb-email-status.is-error {
+  color: var(--tb-warn-ink);
+}
+
+.tb-email-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.tb-email-room-link {
+  color: var(--tb-accent);
+  font-weight: 700;
+  text-underline-offset: 2px;
+}
+
+.tb-pricing-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.tb-price-card {
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tb-price-pass {
+  border: 2px solid var(--tb-gold-border);
+}
+
+.tb-price-tag {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tb-free-bg);
+  color: var(--tb-free-ink);
+  margin-bottom: 8px;
+}
+
+.tb-price-tag-gold {
+  background: var(--tb-gold-bg);
+  color: var(--tb-gold-ink);
+}
+
+.tb-price-card h3 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.28rem;
+  margin: 0 0 6px;
+}
+
+.tb-price-num {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.9rem;
+  font-weight: 700;
+  margin: 0 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-price-num span {
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--tb-muted);
+}
+
+.tb-price-card ul {
+  margin: 0 0 18px;
+  padding-left: 18px;
+  font-size: 0.92rem;
+  color: var(--tb-muted);
+  flex: 1;
+}
+
+.tb-price-card li {
+  margin-bottom: 6px;
+}
+
+.tb-pass-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tb-pass-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.85rem;
+}
+
+.tb-pass-links a {
+  color: var(--tb-muted);
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+
+.tb-pass-links a:hover {
+  color: var(--tb-ink);
+}
+
+.tb-playbook-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.tb-playbook-card {
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  border-radius: 16px;
+  padding: 18px;
+}
+
+.tb-playbook-card h3 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 1.06rem;
+  margin: 0 0 8px;
+}
+
+.tb-playbook-card p {
+  font-size: 0.92rem;
+  color: var(--tb-muted);
+  margin: 0;
+}
+
+.tb-playbook-card a {
+  color: var(--tb-accent);
+  font-weight: 600;
+}
+
+.tb-faq details {
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+
+.tb-faq summary {
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.tb-faq p {
+  margin: 10px 0 0;
+  color: var(--tb-muted);
+  font-size: 0.94rem;
+}
+
+.tb-related-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.tb-related-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+  color: var(--tb-ink);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.tb-related-links a:hover {
+  border-color: var(--tb-gold-solid);
+}
+
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--tb-gold-solid);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-btn,
+  .tb-preset-btn,
+  .tb-vibe-pill {
+    transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .tb-workspace,
+  .tb-email-section,
+  .tb-pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tb-games-grid,
+  .tb-playbook-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .tb-challenge-details,
+  .tb-tools-grid,
+  .tb-games-grid,
+  .tb-playbook-grid,
+  .tb-tally-rows {
+    grid-template-columns: 1fr;
+  }
+
+  .tb-pool-meta {
+    margin-left: 0;
+  }
+
+  .tb-stage-card,
+  .tb-email-section {
+    padding: 16px;
+  }
+
+  .tb-email-row .tb-btn {
+    width: 100%;
+  }
+}
