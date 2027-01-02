@@ -1278,6 +1278,10 @@
           }
         }
         dealPartyPack();
+        if (!state.sampleOpenTracked) {
+          state.sampleOpenTracked = true;
+          global.CL_MEASUREMENT?.track?.('sample_open', { sku: 'weekend', surface: 'ai_pack' });
+        }
       }
     });
 
@@ -1322,6 +1326,10 @@
 
       if (btn.dataset.aiPreset) {
         applyPreset(btn.dataset.aiPreset);
+        if (!state.sampleOpenTracked) {
+          state.sampleOpenTracked = true;
+          global.CL_MEASUREMENT?.track?.('sample_open', { sku: 'weekend', surface: 'ai_pack' });
+        }
         return;
       }
       if (btn.dataset.aiVibePick) {
@@ -1429,6 +1437,8 @@
         if (global.CL_WEEKEND_FUNNEL && typeof global.CL_WEEKEND_FUNNEL.trackClick === 'function') {
           global.CL_WEEKEND_FUNNEL.trackClick(e, 'ai_pack', 'buy_cta_click');
         }
+        global.CL_PRICING_SURVEY?.markCheckoutClicked?.();
+        global.CL_MEASUREMENT?.track?.('checkout_click', { sku: 'weekend', surface: 'ai_pack' });
         if (global.CL_V10 && typeof global.CL_V10.openHostPassModal === 'function') {
           global.CL_V10.openHostPassModal();
         } else if (global.location && (global.location.protocol === 'http:' || global.location.protocol === 'https:')) {
@@ -1551,6 +1561,11 @@
       return;
     }
     global.__CL_PENDING_LIVE_DECK__ = cards;
+    if (!state.paywallViewTracked) {
+      state.paywallViewTracked = true;
+      global.CL_MEASUREMENT?.track?.('pricing_view', { sku: 'weekend', surface: 'ai_pack' });
+    }
+    global.CL_PRICING_SURVEY?.armSurface?.('ai_pack');
     state.statusText = 'Open a Weekend Pass room to push this deck live to every phone, or keep playing free on one screen.';
     state.statusTone = '';
     renderStudio();

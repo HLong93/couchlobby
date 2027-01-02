@@ -16,8 +16,43 @@ export interface SiteEventEnv {
 
 const PRODUCTION_ORIGIN = 'https://couchlobby.com';
 const MAX_BYTES = 4096;
-const EVENT_NAMES = new Set(['page_view', 'task_start', 'task_complete', 'task_error', 'export']);
+const EVENT_NAMES = new Set([
+  'page_view',
+  'task_start',
+  'task_complete',
+  'task_error',
+  'export',
+  'pricing_view',
+  'sample_open',
+  'checkout_click',
+  'auth_wall_hit',
+  'waffo_redirect',
+  'pricing_exit_survey',
+]);
+const PRICING_FUNNEL_EVENTS = new Set([
+  'pricing_view',
+  'sample_open',
+  'checkout_click',
+  'auth_wall_hit',
+  'waffo_redirect',
+  'pricing_exit_survey',
+]);
 const ERROR_REASONS = new Set(['engine_unavailable', 'engine_mount_failed']);
+const EXIT_SURVEY_REASONS = new Set([
+  'too_expensive',
+  'want_sample',
+  'no_google_login',
+  'one_time_only',
+  'just_browsing',
+]);
+const ALLOWED_SKUS = new Set(['weekend']);
+const ALLOWED_SURFACES = new Set([
+  'pricing_page',
+  'host_pass_modal',
+  'post_round1',
+  'ai_pack',
+  'account_checkout',
+]);
 const CAMPAIGN_KEYS = new Set(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']);
 const ENVELOPE_KEYS = new Set(['name', 'path', 'props', 'sid']);
 const VERSION = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
@@ -194,7 +229,7 @@ function validatedProps(name: string, raw: JsonRecord, forcedProbe: boolean): Pr
   const props: Props = {};
   for (const [key, value] of Object.entries(raw)) {
     if (key === 'probe') {
-      if (!forcedProbe && value !== 1 && value !== true && value !== 0 && value !== false) return null;
+      if (value !== 1 && value !== true && value !== 0 && value !== false) return null;
       if (value === 1 || value === true) props.probe = 1;
     } else if (key === 'site_version_id') {
       if (typeof value !== 'string' || !VERSION.test(value)) return null;
@@ -208,11 +243,18 @@ function validatedProps(name: string, raw: JsonRecord, forcedProbe: boolean): Pr
       props.retry = true;
     } else if (key === 'reason' && name === 'task_error' && typeof value === 'string' && ERROR_REASONS.has(value)) {
       props.reason = value;
+    } else if (key === 'reason' && name === 'pricing_exit_survey' && typeof value === 'string' && EXIT_SURVEY_REASONS.has(value)) {
+      props.reason = value;
+    } else if (key === 'sku' && PRICING_FUNNEL_EVENTS.has(name) && typeof value === 'string' && ALLOWED_SKUS.has(value)) {
+      props.sku = value;
+    } else if (key === 'surface' && PRICING_FUNNEL_EVENTS.has(name) && typeof value === 'string' && ALLOWED_SURFACES.has(value)) {
+      props.surface = value;
     } else {
       return null;
     }
   }
   if (name === 'task_error' && !props.reason) return null;
+  if (name === 'pricing_exit_survey' && !props.reason) return null;
   if (forcedProbe) props.probe = 1;
   return props;
 }
@@ -234,7 +276,9 @@ export async function handleSiteEvent(
   // Never infer a preview host from a visitor-controlled header or a version id.
   // Only the isolated preview runtime may supply its exact hosted origin and local DB.
   const isolated = env.ENVIRONMENT === 'preview' || env.ENVIRONMENT === 'local';
-  const preview = !production && isolated && url.protocol === 'https:' &&
+  const localLoopback = env.ENVIRONMENT === 'local' && url.protocol === 'http:' &&
+    (url.hostname === '127.0.0.1' || url.hostname === 'localhost');
+  const preview = !production && isolated && (url.protocol === 'https:' || localLoopback) &&
     !!env.SHIPSITE_PREVIEW_ORIGIN && url.origin === env.SHIPSITE_PREVIEW_ORIGIN;
   if ((!production && !preview) || (production && isolated) ||
       (headers.get('origin') !== url.origin &&
