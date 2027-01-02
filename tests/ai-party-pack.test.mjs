@@ -7,6 +7,7 @@ import worker from '../worker/index.ts'
 import {
   handleAiPartyPack,
   generateDeterministicPartyPack,
+  LLM_TIMEOUT_MS,
   resetAiPartyPackRateLimit,
   validatePartyPack,
 } from '../worker/aiPartyPack.ts'
@@ -739,4 +740,199 @@ test('preserves verdictScale separator in deterministic & LLM packs and rejects 
   await postPack({ ...input, tone: 'roast-pg' }, {}, mockEnv, captureFetch)
   assert.equal(capturedSystems.length, 2)
   assert.equal(capturedSystems[0], capturedSystems[1], 'system prompt prefix must stay static for KV-Cache')
+})
+
+test('uses 20s LLM timeout and concise static card budget in system prompt', async () => {
+  assert.equal(LLM_TIMEOUT_MS, 20_000)
+
+  const timeouts = []
+  const origSetTimeout = globalThis.setTimeout
+  globalThis.setTimeout = (fn, ms, ...args) => {
+    timeouts.push(ms)
+    return origSetTimeout(fn, ms, ...args)
+  }
+  const capturedSystems = []
+  try {
+    const captureFetch = async (_url, init) => {
+      const body = JSON.parse(init.body)
+      capturedSystems.push(body.messages[0].content)
+      return Response.json({ choices: [{ message: { content: JSON.stringify(generateDeterministicPartyPack(brief)) } }] })
+    }
+    const res1 = await postPack({ ...brief, tone: 'cozy-pg' }, {}, mockEnv, captureFetch)
+    const res2 = await postPack({ ...brief, tone: 'roast-pg' }, {}, mockEnv, captureFetch)
+    assert.equal((await res1.json()).mode, 'ai')
+    assert.equal((await res2.json()).mode, 'ai')
+  } finally {
+    globalThis.setTimeout = origSetTimeout
+  }
+
+  assert.deepEqual(timeouts, [20_000, 20_000])
+  assert.equal(capturedSystems.length, 2)
+  assert.equal(capturedSystems[0], capturedSystems[1])
+  assert.match(capturedSystems[0], /CONCISE CARD BUDGET/)
+  assert.match(capturedSystems[0], /<=15 words/)
+  assert.match(capturedSystems[0], /<=10 words/)
+})
+
+test('validatePartyPack joins single-element string arrays and still rejects unsafe/invalid arrays', () => {
+  const base = generateDeterministicPartyPack(brief)
+  const wrapped = structuredClone(base)
+  wrapped.packTitle = [base.packTitle]
+  wrapped.barnabyToast = [base.barnabyToast]
+  wrapped.rounds.trivia[0].question = [base.rounds.trivia[0].question]
+  wrapped.rounds.trivia[0].options[1] = [base.rounds.trivia[0].options[1]]
+  wrapped.rounds.splitDilemma[0].optionA = [base.rounds.splitDilemma[0].optionA]
+  wrapped.rounds.hotTakeCourt[0].verdictScale = ['Polite Nod <-> Pure Chaos']
+
+  const parsed = validatePartyPack(wrapped)
+  assert.ok(parsed)
+  assert.equal(parsed.packTitle, base.packTitle)
+  assert.equal(parsed.barnabyToast, base.barnabyToast)
+  assert.equal(parsed.rounds.trivia[0].question, base.rounds.trivia[0].question)
+  assert.equal(parsed.rounds.trivia[0].options[1], base.rounds.trivia[0].options[1])
+  assert.equal(parsed.rounds.splitDilemma[0].optionA, base.rounds.splitDilemma[0].optionA)
+  assert.equal(parsed.rounds.hotTakeCourt[0].verdictScale, 'Polite Nod ↔ Pure Chaos')
+
+  const invalidValues = [
+    [],
+    ['first', 'second'],
+    [42],
+    [null],
+    ['Call 202{555}0142 tonight'],
+    ['This is fucking wild'],
+    ['A truly seamless evening!'],
+  ]
+  for (const bad of invalidValues) {
+    const candidate = structuredClone(base)
+    candidate.barnabyToast = bad
+    assert.equal(validatePartyPack(candidate), null, `expected null for ${JSON.stringify(bad)}`)
+  }
+})
+
+test('validatePartyPack parses answerIndex numeric strings 0..3 and rejects invalid values', () => {
+  const base = generateDeterministicPartyPack(brief)
+  const validStrings = ['0', '1', '2', '3', ' 2 ']
+  const withStrings = structuredClone(base)
+  validStrings.forEach((val, idx) => {
+    withStrings.rounds.trivia[idx].answerIndex = val
+  })
+  const parsed = validatePartyPack(withStrings)
+  assert.ok(parsed)
+  assert.deepEqual(
+    parsed.rounds.trivia.map((c) => c.answerIndex),
+    [0, 1, 2, 3, 2]
+  )
+  for (const card of parsed.rounds.trivia) {
+    assert.equal(typeof card.answerIndex, 'number')
+  }
+
+  const invalidIndices = ['', '   ', '-1', '4', '2.5', '02', 'abc', null, true, [2], -1, 4, 1.5]
+  for (const bad of invalidIndices) {
+    const candidate = structuredClone(base)
+    candidate.rounds.trivia[0].answerIndex = bad
+    assert.equal(validatePartyPack(candidate), null, `expected null for answerIndex=${JSON.stringify(bad)}`)
+  }
+})
+
+test('AI_FALLBACK_MODEL retries once on primary failure, deduplicates identical models, and skips retry on success', async () => {
+  const envWithFallback = {
+    AI_API_KEY: 'mock-only',
+    AI_BASE_URL: 'https://model.invalid/v1',
+    AI_MODEL: 'primary-model',
+    AI_FALLBACK_MODEL: 'fallback-model',
+  }
+  const fallbackPack = { ...generateDeterministicPartyPack(brief), packTitle: 'Fallback Model Edition' }
+
+  // 1) Primary 503 -> fallback succeeds
+  const calls503 = []
+  const res503 = await postPack(brief, {}, envWithFallback, async (url, init) => {
+    const body = JSON.parse(init.body)
+    calls503.push({ url, model: body.model })
+    if (body.model === 'primary-model') return new Response('unavailable', { status: 503 })
+    return Response.json({ choices: [{ message: { content: JSON.stringify(fallbackPack) } }] })
+  })
+  assert.equal(res503.status, 200)
+  const json503 = await res503.json()
+  assert.equal(json503.mode, 'ai')
+  assert.equal(json503.pack.packTitle, 'Fallback Model Edition')
+  assert.deepEqual(calls503, [
+    { url: 'https://model.invalid/v1/chat/completions', model: 'primary-model' },
+    { url: 'https://model.invalid/v1/chat/completions', model: 'fallback-model' },
+  ])
+
+  // 2) Primary malformed JSON -> fallback succeeds
+  const callsBadJson = []
+  const resBadJson = await postPack(brief, {}, envWithFallback, async (_url, init) => {
+    const body = JSON.parse(init.body)
+    callsBadJson.push(body.model)
+    if (body.model === 'primary-model') {
+      return Response.json({ choices: [{ message: { content: '{"broken":true}' } }] })
+    }
+    return Response.json({ choices: [{ message: { content: JSON.stringify(fallbackPack) } }] })
+  })
+  assert.equal((await resBadJson.json()).mode, 'ai')
+  assert.deepEqual(callsBadJson, ['primary-model', 'fallback-model'])
+
+  // 3) Primary throws timeout/abort -> fallback succeeds
+  const callsAbort = []
+  const resAbort = await postPack(brief, {}, envWithFallback, async (_url, init) => {
+    const body = JSON.parse(init.body)
+    callsAbort.push(body.model)
+    if (body.model === 'primary-model') throw new Error('AbortError')
+    return Response.json({ choices: [{ message: { content: JSON.stringify(fallbackPack) } }] })
+  })
+  assert.equal((await resAbort.json()).mode, 'ai')
+  assert.deepEqual(callsAbort, ['primary-model', 'fallback-model'])
+
+  // 4) Primary succeeds -> fallback is NOT called
+  const callsPrimaryOk = []
+  const resOk = await postPack(brief, {}, envWithFallback, async (_url, init) => {
+    const body = JSON.parse(init.body)
+    callsPrimaryOk.push(body.model)
+    return Response.json({ choices: [{ message: { content: JSON.stringify(fallbackPack) } }] })
+  })
+  assert.equal((await resOk.json()).mode, 'ai')
+  assert.deepEqual(callsPrimaryOk, ['primary-model'])
+
+  // 5) AI_FALLBACK_MODEL matching AI_MODEL (with whitespace) -> only 1 call
+  const callsSameModel = []
+  const resSame = await postPack(
+    brief,
+    {},
+    { ...envWithFallback, AI_FALLBACK_MODEL: '  primary-model  ' },
+    async (_url, init) => {
+      callsSameModel.push(JSON.parse(init.body).model)
+      return new Response('err', { status: 500 })
+    }
+  )
+  assert.equal((await resSame.json()).mode, 'deterministic')
+  assert.deepEqual(callsSameModel, ['primary-model'])
+
+  // 6) Both primary and fallback fail -> deterministic with no-store
+  const callsBothFail = []
+  const resBothFail = await postPack(brief, {}, envWithFallback, async (_url, init) => {
+    callsBothFail.push(JSON.parse(init.body).model)
+    return new Response('down', { status: 502 })
+  })
+  assert.equal(resBothFail.status, 200)
+  assert.equal(resBothFail.headers.get('cache-control'), 'no-store')
+  assert.equal((await resBothFail.json()).mode, 'deterministic')
+  assert.deepEqual(callsBothFail, ['primary-model', 'fallback-model'])
+})
+
+test('extractJsonContent handles markdown fences and brief prose preamble around JSON', async () => {
+  const pack = { ...generateDeterministicPartyPack(brief), packTitle: 'Extracted Salon Pack' }
+  const wrappedSamples = [
+    '```json\n' + JSON.stringify(pack) + '\n```',
+    'Here is your party pack:\n' + JSON.stringify(pack) + '\nEnjoy tonight!',
+  ]
+  for (const content of wrappedSamples) {
+    const res = await postPack(brief, {}, mockEnv, async () =>
+      Response.json({ choices: [{ message: { content } }] })
+    )
+    assert.equal(res.status, 200)
+    const data = await res.json()
+    assert.equal(data.mode, 'ai')
+    assert.equal(data.pack.packTitle, 'Extracted Salon Pack')
+  }
 })

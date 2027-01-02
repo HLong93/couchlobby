@@ -10,6 +10,7 @@ export interface AiPartyPackEnv {
   DEEPSEEK_API_KEY?: string;
   AI_BASE_URL?: string;
   AI_MODEL?: string;
+  AI_FALLBACK_MODEL?: string;
 }
 
 export interface PartyPackInput {
@@ -92,7 +93,7 @@ const MAX_RAW_OCCASION_CHARS = 240;
 const MAX_RAW_VIBE_CHARS = 200;
 const MAX_RAW_JOKE_CHARS = 120;
 const LLM_MAX_TOKENS = 1800;
-const LLM_TIMEOUT_MS = 12_000;
+export const LLM_TIMEOUT_MS = 20_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const MAX_BUCKETS = 4096;
@@ -731,13 +732,32 @@ export function generateDeterministicPartyPack(input: PartyPackInput): PartyPack
 }
 
 function isSafeString(val: unknown, minLen: number, maxLen: number): string | null {
-  if (typeof val !== "string") return null;
-  const cleaned = scrubResidualPatterns(val, maxLen);
+  let raw: string;
+  if (typeof val === "string") {
+    raw = val;
+  } else if (Array.isArray(val) && val.length === 1 && typeof val[0] === "string") {
+    raw = val.join(" ");
+  } else {
+    return null;
+  }
+  const cleaned = scrubResidualPatterns(raw, maxLen);
   if (cleaned.length < minLen) return null;
   // Cleaning or clipping can expose a new match. Discard the whole model pack if so.
   if (containsPii(cleaned) || containsUnsafeContent(cleaned)) return null;
   if (BANNED_AI_CLICHES_RE.test(cleaned)) return null;
   return cleaned;
+}
+
+function parseAnswerIndex(val: unknown): number | null {
+  if (typeof val === "number") {
+    return Number.isInteger(val) && val >= 0 && val <= 3 ? val : null;
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!/^[0-3]$/.test(trimmed)) return null;
+    return Number(trimmed);
+  }
+  return null;
 }
 
 function shortWordLabel(raw: string, fallback: string, maxLen = 40): string {
@@ -870,8 +890,8 @@ export function validatePartyPack(raw: unknown): PartyPack | null {
       if (!safeOpt) return null;
       opts.push(safeOpt);
     }
-    const idx = card.answerIndex;
-    if (typeof idx !== "number" || !Number.isInteger(idx) || idx < 0 || idx > 3) return null;
+    const idx = parseAnswerIndex(card.answerIndex);
+    if (idx === null) return null;
     trivia.push({
       question,
       options: [opts[0], opts[1], opts[2], opts[3]],
@@ -912,7 +932,9 @@ export function validatePartyPack(raw: unknown): PartyPack | null {
   };
 }
 
-function resolveLlmConfig(env: AiPartyPackEnv): { apiKey: string; baseUrl: string; model: string } | null {
+function resolveLlmConfig(
+  env: AiPartyPackEnv
+): { apiKey: string; baseUrl: string; model: string; fallbackModel?: string } | null {
   const aiKey = typeof env.AI_API_KEY === "string" ? env.AI_API_KEY.trim() : "";
   const openAiKey = typeof env.OPENAI_API_KEY === "string" ? env.OPENAI_API_KEY.trim() : "";
   const deepSeekKey = typeof env.DEEPSEEK_API_KEY === "string" ? env.DEEPSEEK_API_KEY.trim() : "";
@@ -933,8 +955,10 @@ function resolveLlmConfig(env: AiPartyPackEnv): { apiKey: string; baseUrl: strin
       : baseUrl.includes("deepseek")
         ? "deepseek-chat"
         : "gpt-4o-mini";
+  const rawFallback = typeof env.AI_FALLBACK_MODEL === "string" ? env.AI_FALLBACK_MODEL.trim() : "";
+  const fallbackModel = rawFallback && rawFallback !== model ? rawFallback : undefined;
 
-  return { apiKey, baseUrl, model };
+  return { apiKey, baseUrl, model, fallbackModel };
 }
 
 function buildLlmPrompts(input: PartyPackInput): { system: string; user: string } {
@@ -945,18 +969,22 @@ function buildLlmPrompts(input: PartyPackInput): { system: string; user: string 
         ? "Friendly Roast (PG): sharp comedic banter, theatrical parlor courtroom flair, witty teasing — strictly PG and kind-hearted."
         : "Playful Chaos: lively living-room mischief, unexpected twists, high-laugh debate prompts, PG-safe.";
 
-  // KV-Cache friendly 100% static system prefix (anti-template comedy direction v2)
+  // KV-Cache friendly 100% static system prefix (concise comedy direction v2.1)
   const system = [
     "You are Barnaby, the sharp live-comedy writer and brass-owl host of CouchLobby's Grand Game Salon.",
-    "Write a bespoke, genuinely funny 15-card party pack strictly as ONE valid minified JSON object matching the exact schema requested.",
-    "COMEDY CRAFT v2 (ANTI-TEMPLATE):",
-    "- Twist every concrete inside-joke tag into a specific comedic contrast or absurd escalation. Never drop a joke into a generic fill-in-the-blank stem.",
-    "- Vary sentence openings across all 5 cards in EVERY round — never repeat the same opening phrase twice in one round (for example, do not start multiple Round 3 motions with 'The Court moves that').",
-    "- Keep punchlines crisp, read-aloud friendly, and specific to the player count (intimate sofa vs big crowd).",
-    "- For Round 3 verdictScale, separate the two poles clearly using ' ↔ ' or ' vs. ' (never '<->').",
-    "SAFETY & ANTI-CLICHE RULES:",
-    "- 100% PG-safe and zero PII (never invent emails, phone numbers, URLs, or street addresses). Zero markdown fences.",
-    "- BANNED AI CLICHES (never use): delve, tapestry, vibrant, embark, elevate, seamless, seamlessly, unlock the power, revolutionize, game-changer, testament, symphony, unleash, streamline, synergy, in today's fast-paced.",
+    "Output ONE valid minified JSON object for a 15-card party pack matching the exact schema. Zero markdown fences or extra text.",
+    "CONCISE CARD BUDGET (~20% TIGHTER, FAST READ-ALOUD):",
+    "- Keep every line punchy and brief: packTitle <=8 words; barnabyToast & pacingNote <=20 words each.",
+    "- trivia: question <=15 words; each of 4 options 3-7 words; answerIndex integer 0..3; barnabyQuip <=13 words.",
+    "- splitDilemma: prompt <=15 words; optionA & optionB <=10 words each; tableTwist <=13 words.",
+    "- hotTakeCourt: motion <=15 words; defenseBrief & prosecutionCurveball <=13 words each; verdictScale <=7 words using ' ↔ ' or ' vs. ' (never '<->').",
+    "COMEDY CRAFT (ANTI-TEMPLATE):",
+    "- Twist every inside-joke tag into a specific comedic contrast or absurd escalation; never use fill-in-the-blank stems.",
+    "- Vary openings across all 5 cards in EVERY round — never repeat an opening phrase twice in one round.",
+    "- Tailor pacing and banter to the player count (intimate sofa vs big crowd). Use plain strings for all text fields.",
+    "SAFETY & ANTI-CLICHE:",
+    "- 100% PG-safe, zero PII (no emails, phones, URLs, addresses).",
+    "- BANNED WORDS (never use): delve, tapestry, vibrant, embark, elevate, seamless, seamlessly, unlock the power, revolutionize, game-changer, testament, symphony, unleash, streamline, synergy, in today's fast-paced.",
     'EXACT JSON SHAPE: {"packTitle":string,"barnabyToast":string,"pacingNote":string,"rounds":{"trivia":[5 items of {"question":string,"options":[4 strings],"answerIndex":0..3,"barnabyQuip":string}],"splitDilemma":[5 items of {"prompt":string,"optionA":string,"optionB":string,"tableTwist":string}],"hotTakeCourt":[5 items of {"motion":string,"defenseBrief":string,"prosecutionCurveball":string,"verdictScale":string}]}}.',
   ].join("\n");
 
@@ -978,20 +1006,28 @@ function extractJsonContent(rawText: string): unknown {
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(unfenced);
+  try {
+    return JSON.parse(unfenced);
+  } catch (err) {
+    const firstBrace = unfenced.indexOf("{");
+    const lastBrace = unfenced.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(unfenced.slice(firstBrace, lastBrace + 1));
+    }
+    throw err;
+  }
 }
 
-async function tryGenerateWithLlm(
-  input: PartyPackInput,
-  env: AiPartyPackEnv,
+async function requestLlmPack(
+  cfg: { apiKey: string; baseUrl: string },
+  model: string,
+  system: string,
+  user: string,
+  timeoutMs: number,
   fetchImpl: typeof fetch
 ): Promise<PartyPack | null> {
-  const cfg = resolveLlmConfig(env);
-  if (!cfg) return null;
-
-  const { system, user } = buildLlmPrompts(input);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetchImpl(`${cfg.baseUrl}/chat/completions`, {
@@ -1002,7 +1038,7 @@ async function tryGenerateWithLlm(
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: cfg.model,
+        model,
         temperature: 0.85,
         max_tokens: LLM_MAX_TOKENS,
         response_format: { type: "json_object" },
@@ -1026,6 +1062,24 @@ async function tryGenerateWithLlm(
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function tryGenerateWithLlm(
+  input: PartyPackInput,
+  env: AiPartyPackEnv,
+  fetchImpl: typeof fetch
+): Promise<PartyPack | null> {
+  const cfg = resolveLlmConfig(env);
+  if (!cfg) return null;
+
+  const { system, user } = buildLlmPrompts(input);
+  const startedAt = Date.now();
+  const primary = await requestLlmPack(cfg, cfg.model, system, user, LLM_TIMEOUT_MS, fetchImpl);
+  if (primary || !cfg.fallbackModel) return primary;
+
+  const elapsed = Math.max(0, Date.now() - startedAt);
+  const fallbackTimeoutMs = Math.min(LLM_TIMEOUT_MS, Math.max(8_000, LLM_TIMEOUT_MS - elapsed));
+  return await requestLlmPack(cfg, cfg.fallbackModel, system, user, fallbackTimeoutMs, fetchImpl);
 }
 
 export async function handleAiPartyPack(
